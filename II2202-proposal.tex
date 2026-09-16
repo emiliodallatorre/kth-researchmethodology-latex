@@ -132,12 +132,12 @@
 
 \begin{document}
 
-\reporttitle{Simulation-Based Evaluation of Cooperative Localization and Resilient Task Allocation in FPV Drone Swarms}
+\reporttitle{Decentralized auction-based task allocation and resilience to drone failure in FPV swarms}
 
 \unnumberedheading{Authors}
 
-Andy Duly\par
-Emilio Dalla Torre\par
+Andy Duly <aduly@kth.se>\par
+Emilio Dalla Torre <emiliodt@kth.se>\par
 
 \vspace{2pt}
 
@@ -147,577 +147,157 @@ Emilio Dalla Torre\par
 
 \section{Introduction}
 
-\subsection{Background and Rationale}
+\subsection{Background, rationale, and related work}
 
-First-person-view, or FPV, drones are small aerial vehicles commonly operated using a live video feed and direct human control. Their comparatively low cost, mobility, and flexible payload capacity have also created interest in coordinating multiple FPV drones as a swarm.
+First-person-view (FPV) drones are small, highly maneuverable multirotors typically steered via real-time onboard video. While individual FPV platforms offer high agility at low unit cost, operating them collectively as an autonomous or semi-autonomous swarm enables expanded spatial coverage, operational redundancy, and continuous mission execution despite the loss of individual vehicles. In practical applications such as reconnaissance, infrastructure inspection, and disaster response, the swarm must distribute target locations, maintain safe vehicle separation, fuse distributed sensor readings, and recover when individual units suffer hardware or link failure.
 
-A drone swarm consists of several autonomous or semi-autonomous vehicles that exchange information and coordinate their behavior. Instead of controlling every drone independently, a swarm-management system can distribute tasks, preserve separation between vehicles, share observations, and respond when an individual drone becomes unavailable. This distributed approach can increase coverage, reduce dependence on a single vehicle, and allow a mission to continue after partial system failure.
+Developing autonomy for small drone swarms spans multiple intersecting research domains. Flocking models govern separation, alignment, and velocity matching across neighboring aircraft. Reynolds introduced decentralized behavioral rules showing how complex group motions emerge from purely local interactions \cite{reynolds1987}. Olfati-Saber formalized these dynamics for networked multi-agent systems using consensus and graph-theoretic stability criteria \cite{olfatisaber2006}, while V{\'a}s{\'a}rhelyi et al.\ demonstrated stable flocking in physical outdoor drone swarms operating without central control \cite{vasarhelyi2018}. In parallel, cooperative localization enables teams of robots to estimate target or team states by fusing noisy observations gathered from distributed vantage points \cite{roumeliotis2002}. In the present work, cooperative localization and flocking serve as the operational scenario and sensing framework under which coordination takes place, rather than the primary research object.
 
-The proposed project is motivated by a research direction discussed with RSI Europe concerning the current state and practical implementation of swarming technologies for small FPV quadcopters. Relevant technical questions include how individual drones decide which task to perform, how local behavior produces coordinated flocking, how observations from multiple drones can improve localization, and how the swarm should respond when one of its members fails.
+The core challenge examined here is multi-robot task allocation (MRTA) under vehicle failure. Gerkey and Matari{\'c} established a formal taxonomy classifying MRTA problems based on single versus multi-robot tasks, single versus multi-task robots, and instantaneous versus time-extended assignments \cite{gerkey2004}. In a recent survey, Aziz et al.\ contrasted centralized MRTA methods---which optimize global objectives but exhibit a single point of failure and high communication demands---with decentralized heuristics designed for distributed systems \cite{aziz2022}.
 
-Drone-swarm autonomy combines several research areas. Flocking algorithms regulate separation, alignment, and cohesion among neighboring agents. Reynolds demonstrated how simple local behavioral rules can generate coordinated group motion \cite{reynolds1987}. Later work formalized flocking and consensus behavior for networks of autonomous agents \cite{olfatisaber2006}. Experimental studies have also shown that decentralized aerial swarms can coordinate using local interactions without relying entirely on a central controller \cite{vasarhelyi2018}.
+Fault tolerance in multi-robot systems was pioneered through behavior-based architectures. Parker developed ALLIANCE, an architecture utilizing synthetic motivations of impatience and acquiescence to autonomously redistribute tasks when an assigned robot fails or stalls, without requiring a central coordinator \cite{parker1998,parker2016chapter}. Complementary to behavior-based models, market-based methods frame task distribution as an economic auction. The Contract Net Protocol (CNP) formulated by Smith defined the canonical negotiation sequence of announcement, bidding, award, and execution \cite{smith1980}. Gerkey and Matari{\'c} realized this concept in MURDOCH, employing first-price auctions with periodic contract monitoring for online fault recovery \cite{gerkey2002murdoch}. Botelho and Alami extended auction negotiation into the M+ architecture, combining contract assignment with incremental plan revision \cite{botelho1999}. Comprehensive surveys emphasize that market-based approaches offer favorable compromises between computational tractability and communication cost \cite{dias2006,khamis2015}. Recent advances further integrate consensus protocols into decentralized auctions, guaranteeing consistent winner selection across ad-hoc communication topologies without a designated central authority \cite{tavares2022}.
 
-Task allocation is another central component of swarm autonomy. When several tasks or observation points are available, the swarm must decide which drone should perform each one. Market-based and auction-based coordination methods assign tasks according to costs such as distance, estimated completion time, or remaining vehicle resources \cite{dias2006}. If a drone fails, its unfinished task must be detected and reassigned to another suitable drone.
+Small FPV swarms operate with severe payload constraints, low-power microcontrollers, and lossy communication links. Heavy centralized optimization risks catastrophic mission failure if the base station or communication coordinator drops out. Conversely, decentralized auction and consensus mechanisms distribute task assignment and failure recovery locally. Quantifying the trade-offs between centralized assignment efficiency, decentralized resilience, and communication overhead in realistic failure conditions represents a vital step toward resilient swarm architectures.
 
-Cooperative localization allows multiple robots to improve an estimate by combining observations. A drone may obtain only a noisy estimate of an object or point of interest from its own sensors. Measurements from several positions can be exchanged and fused to reduce uncertainty. Distributed localization methods allow robots to share information without requiring all observations to be processed by a single vehicle \cite{roumeliotis2002}.
+\subsection{Research problem, aim, and research questions}
 
-For this project, the term \textit{swarm-intelligent localization} refers specifically to the cooperative estimation of the position of stationary points of interest using noisy observations collected by multiple simulated FPV drones. It does not refer to the complete low-level navigation problem or to the replacement of GPS, visual odometry, or simultaneous localization and mapping.
+The research problem is understanding how decentralized auction-based task allocation compares with centralized and non-cooperative strategies regarding mission efficiency, workload distribution, and resilience to drone loss in FPV swarms, under identical sensing and localization conditions.
 
-A complete real-world FPV swarm would require flight-control integration, radio communication, collision avoidance, sensor calibration, embedded computing, safety validation, and extensive physical testing. Implementing this full system would not be feasible within eight weeks. The project will therefore use a controlled two-dimensional simulation to study a focused part of the problem: the relationship between cooperative localization, decentralized task allocation, flocking, and resilience to drone failure.
+A central coordinator computes globally optimal assignments with complete situational awareness, but forms a single point of failure and demands extensive network bandwidth. Decentralized auction-based strategies eliminate the single point of failure through local negotiation, yet can produce suboptimal assignments and impose message overhead as swarm size expands. Empirical evidence is needed to clarify when the fault tolerance of decentralized auctions justifies their computational and communication costs.
 
-\subsection{Related Work}
+The aim of this project is to implement a controlled simulation framework for an FPV drone swarm and empirically compare non-cooperative, centralized, and decentralized auction-based task allocation across scalability, workload balance, communication overhead, and resilience to random and targeted drone failures.
 
-Reynolds introduced three influential local rules for simulated flocking: separation, alignment, and cohesion \cite{reynolds1987}. Separation prevents agents from approaching each other too closely, alignment encourages similar velocity, and cohesion attracts agents toward nearby group members. These principles provide a simple foundation for visualizing swarm behavior.
+The project investigates one primary and four secondary research questions:
 
-Olfati-Saber developed a theoretical framework for flocking and consensus in multi-agent systems \cite{olfatisaber2006}. The framework shows how local interactions and graph-based communication can produce coordinated movement while maintaining group structure. These ideas are applicable to drone swarms because communication is often limited to nearby agents rather than every drone having continuous access to the entire swarm.
+\textbf{RQ1 (Primary):} How do decentralized auction-based task-allocation strategies compare to centralized and non-cooperative baselines in terms of mission efficiency and resilience to drone failure in FPV swarms?
 
-Vasarhelyi et al.\ demonstrated decentralized outdoor flocking with autonomous drones \cite{vasarhelyi2018}. Their work emphasizes collision avoidance, velocity alignment, and robust local control. However, physical drone experiments require hardware, outdoor testing, and safety procedures that fall outside the scope of the present project.
+\textbf{RQ2:} How do the task-allocation strategies compare in task-completion time and total distance traveled?
 
-Task allocation in multi-robot systems has been studied through centralized optimization, auctions, behavior-based control, and market mechanisms. Market-based approaches allow robots to bid for tasks using local cost estimates and can support reassignment as conditions change \cite{dias2006}. Parker's ALLIANCE architecture also demonstrates how multi-robot teams can adapt task selection when robots fail or become unavailable \cite{parker1998}.
+\textbf{RQ3:} How balanced is the workload distribution across active drones under each allocation method?
 
-Distributed multi-robot localization uses information exchanged among robots to improve estimates that would otherwise be based only on individual observations. Roumeliotis and Bekey showed how multiple robots can combine localization information in a distributed manner \cite{roumeliotis2002}. The current project adopts the general principle of distributed information sharing but applies it to the localization of stationary points of interest rather than attempting full robot-state estimation.
+\textbf{RQ4:} What is the failure cost, measured as the relative increase in mission-completion time after drone loss?
 
-The literature provides established methods for flocking, task assignment, and cooperative estimation. However, these components are frequently evaluated separately or in larger systems that are too complex for an eight-week student project. The proposed study will integrate simplified versions of these principles in one reproducible FPV swarm simulation and evaluate their combined behavior under controlled drone-failure scenarios.
+\textbf{RQ5:} How does communication overhead scale with swarm size and communication range across the coordination strategies?
 
-\subsection{Research Problem}
+\textbf{Hypothesis:} While centralized allocation achieves the shortest mission completion times in nominal conditions, decentralized auction-based allocation will exhibit lower failure costs (smaller relative increases in completion time) and complete more tasks when coordinator or high-centrality drones fail, while scaling with communication overhead bounded by local neighbor degree.
 
-The research problem is the lack of a small, reproducible evaluation showing how cooperative localization and decentralized task allocation interact in an FPV drone swarm when one or more drones fail.
+\textbf{Scope and limitations:} The study evaluates coordination mechanisms in a simulated two-dimensional environment using point-mass vehicle dynamics. The study does not evaluate physical drone aerodynamics, embedded flight-stack firmware, raw video pipelines, electronic warfare countermeasures, or weaponization. The coordination models apply broadly to civilian swarm missions such as environmental monitoring, disaster mapping, and industrial inspection.
 
-A single drone can attempt to localize a point of interest from its own noisy observations, but the resulting estimate may be inaccurate. Multiple drones can potentially improve the estimate by combining measurements from different positions. This benefit depends on whether tasks are distributed effectively, whether the swarm maintains sufficient spatial coverage, and whether observations continue to be collected after a drone is removed.
+\section{Proposed research method}
 
-A central controller may produce efficient assignments because it has global information, but it also creates a single point of coordination. A decentralized strategy may be more resilient and scalable, although its decisions may be less globally efficient. The practical trade-off between these approaches should be measured under identical simulated conditions.
+\subsection{Research design and methodological rationale}
 
-\subsection{Aim}
+The project uses a quantitative, simulation-based experimental design. An experimental simulation is chosen over physical multi-drone flight testing because systematic evaluation of hardware failures, diverse communication topologies, and multi-seed statistical trials with 5 to 20 drones would be prohibitive in cost, safety risk, and hardware attrition within an eight-week project. Simulation enables precise control over initial positions, observation noise, and failure injection, guaranteeing that observed performance differences arise strictly from the coordination algorithm.
 
-The aim of this project is to design and evaluate a simulation of an FPV drone swarm that:
-
-\begin{itemize}
-    \item moves according to simplified flocking and collision-avoidance rules;
-    \item distributes localization tasks among available drones;
-    \item combines noisy observations to estimate the positions of stationary points of interest;
-    \item detects simulated drone failures and reassigns unfinished tasks; and
-    \item visualizes the resulting swarm behavior and mission progress.
-\end{itemize}
-
-The study will compare a decentralized swarm strategy with simpler baseline approaches. Performance will be evaluated according to localization accuracy, task completion, reassignment speed, path length, collision violations, and communication overhead.
-
-\subsection{Research Questions}
-
-The primary research question is:
-
-\textbf{RQ1:} How does decentralized cooperative localization affect point-of-interest localization accuracy and mission completion in a simulated FPV drone swarm?
-
-The following secondary research questions will be investigated:
-
-\textbf{RQ2:} How does decentralized task allocation compare with centralized assignment and non-cooperative operation in terms of task completion time, distance traveled, and workload distribution?
-
-\textbf{RQ3:} How effectively can the decentralized swarm continue its mission after one or more drones become unavailable?
-
-\textbf{RQ4:} How do swarm size, observation noise, communication range, and drone-failure rate affect localization accuracy and mission performance?
-
-\textbf{RQ5:} What trade-offs arise between localization accuracy, communication overhead, collision avoidance, and mission completion time?
-
-\subsection{Scope}
-
-To remain feasible within eight weeks, the project will use a two-dimensional discrete-time simulation. The drones will be represented as point agents with position, velocity, sensing range, and communication range.
-
-The simulated mission will contain a finite number of stationary points of interest. Each point will require observations from one or more drones. Individual observations will include configurable noise. The swarm will combine observations to estimate each point's position.
-
-The project will implement:
-
-\begin{itemize}
-    \item one non-cooperative baseline;
-    \item one centralized task-assignment baseline;
-    \item one decentralized task-allocation method;
-    \item simplified flocking and collision avoidance;
-    \item cooperative fusion of noisy position observations;
-    \item random and targeted drone-failure scenarios; and
-    \item a visual simulation and quantitative evaluation.
-\end{itemize}
-
-The project will not implement physical FPV drones, radio hardware, computer vision, real-time video processing, weapon systems, obstacle-rich three-dimensional flight, GPS-denied vehicle-state estimation, or a production-ready swarm controller.
-
-\section{Proposed Research Method}
-
-\subsection{Research Design}
-
-The project will use a quantitative simulation-based experimental design. A common simulator will generate missions containing drones, points of interest, observation noise, communication constraints, and drone failures.
-
-Three coordination approaches will be compared:
-
+Three coordination strategies are evaluated in a paired experimental setup:
 \begin{enumerate}
-    \item \textbf{Non-cooperative baseline:}
-    Drones receive fixed tasks at the beginning of the simulation. They do not exchange localization estimates or reassign tasks after failure.
-
-    \item \textbf{Centralized baseline:}
-    A central coordinator has access to the positions and status of all active drones. It assigns each available task to the drone with the lowest estimated travel cost and reassigns tasks after a failure.
-
-    \item \textbf{Decentralized swarm method:}
-    Drones exchange local task bids, status messages, and localization estimates with neighbors inside a configurable communication range. Tasks are assigned through a distributed auction or consensus process. If a drone stops transmitting, its unfinished task returns to the available task set and can be claimed by another drone.
+    \item \textbf{Non-cooperative baseline:} Drones execute fixed target assignments determined at mission start with no inter-agent task negotiation or failure recovery
+    \item \textbf{Centralized baseline:} A central station receives periodic state broadcasts from all drones, solves a global assignment optimization problem, and reassigns tasks upon detecting drone silence
+    \item \textbf{Decentralized auction-based method:} Drones conduct local auctions and consensus rounds across ad-hoc communication links, detecting drone loss via neighbor heartbeats and automatically re-auctioning abandoned tasks
 \end{enumerate}
 
-All three methods will be evaluated using the same mission layouts, initial drone positions, noise realizations, and failure events. This paired design will make it possible to attribute differences in performance to the coordination strategy rather than to different simulated environments.
+Every trial evaluates all three methods under identical spatial layouts, point-of-interest distributions, sensor noise realizations, and failure schedules, ensuring high internal validity.
 
-\subsection{Simulation Environment}
+\subsection{Data, materials, participants, or other sources}
 
-The simulator will be implemented in Python. NumPy will be used for numerical operations, Pandas for experiment output, and Matplotlib or Pygame for visualization. NetworkX may be used to represent the communication graph.
+Because the investigation focuses on autonomous algorithmic coordination, no human participants or external datasets are involved. All empirical data is generated synthetically within a custom, reproducible Python simulation testbed using NumPy, SciPy, and NetworkX for communication topology tracking.
 
-The environment will initially be a bounded two-dimensional area. Each drone \(i\) will have a position \(p_i(t)\) and velocity \(v_i(t)\) at simulation time \(t\). A simplified discrete motion model will be used:
-
+The simulated environment consists of a continuous 2D area containing $N$ drones ($N \in \{5, 10, 20\}$) and $K$ stationary points of interest requiring inspection. Drone movement follows discrete-time point-mass dynamics:
 \[
-v_i(t+1) =
-\operatorname{clip}
-\left(
-v_i(t) + a_i(t)\Delta t,
-v_{\max}
-\right),
+v_i(t+1) = \operatorname{clip}\left(v_i(t) + a_i(t)\Delta t, \, v_{\max}\right), \quad p_i(t+1) = p_i(t) + v_i(t+1)\Delta t,
+\]
+where acceleration $a_i(t)$ combines flocking formation maintenance (Reynolds separation, alignment, and cohesion) with target navigation:
+\[
+a_i(t) = w_t a_i^{\mathrm{task}} + w_s a_i^{\mathrm{sep}} + w_a a_i^{\mathrm{align}} + w_c a_i^{\mathrm{cohesion}}.
 \]
 
+When inside sensing radius $R_s$, a drone acquires noisy position observations of target $k$:
 \[
-p_i(t+1) =
-p_i(t) + v_i(t+1)\Delta t,
+z_{ik} = x_k + \varepsilon_{ik}, \quad \varepsilon_{ik} \sim \mathcal{N}(0, \sigma^2 I).
 \]
+Observations are fused either centrally or via distributed linear consensus to achieve a target localization uncertainty threshold, which marks task completion.
 
-where \(a_i(t)\) is the acceleration command generated by the flocking and task-navigation logic, \(\Delta t\) is the simulation time step, and \(v_{\max}\) is the maximum simulated speed.
-
-This model is not intended to reproduce complete FPV flight dynamics. Its purpose is to provide a consistent environment for evaluating swarm-level decisions.
-
-Each simulated scenario will define:
-
+Independent variables systematically varied across experiments include:
 \begin{itemize}
-    \item the number of drones;
-    \item the number and positions of points of interest;
-    \item the initial position and velocity of each drone;
-    \item sensing and communication ranges;
-    \item observation-noise parameters;
-    \item drone-failure times and affected drones; and
-    \item the mission time limit.
+    \item coordination strategy (non-cooperative, centralized, decentralized auction-based)
+    \item swarm size ($N \in \{5, 10, 20\}$ drones)
+    \item communication range ($R_c$, modulating network connectivity from fully connected to sparse ad-hoc graphs)
+    \item failure condition (baseline nominal operation, random drone dropouts, and targeted failure of the highest-workload or most-central drone)
 \end{itemize}
 
-\subsection{Flocking and Collision Avoidance}
+Primary sources of logged data consist of time-series event logs recording vehicle trajectories, message headers and byte counts, auction negotiation events, heartbeat status, and task completion timestamps.
 
-Each active drone will calculate a flocking command using simplified separation, alignment, and cohesion components:
+\subsection{Work procedure and data collection}
 
-\[
-a_i^{\mathrm{flock}} =
-w_s a_i^{\mathrm{sep}}
-+
-w_a a_i^{\mathrm{align}}
-+
-w_c a_i^{\mathrm{cohesion}},
-\]
-
-where \(w_s\), \(w_a\), and \(w_c\) are configurable weights.
-
-The separation component will direct the drone away from nearby neighbors:
-
-\[
-a_i^{\mathrm{sep}}
-=
-\sum_{j \in \mathcal{N}_i}
-\frac{p_i-p_j}
-{\left\|p_i-p_j\right\|^2 + \epsilon}.
-\]
-
-The alignment component will encourage the drone to match the average velocity of its neighbors:
-
-\[
-a_i^{\mathrm{align}}
-=
-\frac{1}{|\mathcal{N}_i|}
-\sum_{j \in \mathcal{N}_i}
-v_j-v_i.
-\]
-
-The cohesion component will direct the drone toward the average neighboring position:
-
-\[
-a_i^{\mathrm{cohesion}}
-=
-\frac{1}{|\mathcal{N}_i|}
-\sum_{j \in \mathcal{N}_i}
-p_j-p_i.
-\]
-
-The task-navigation command will attract the drone toward its assigned point of interest. The final acceleration command will combine task navigation with flocking:
-
-\[
-a_i =
-w_t a_i^{\mathrm{task}}
-+
-a_i^{\mathrm{flock}},
-\]
-
-where \(w_t\) controls the relative priority of mission progress.
-
-A safety-distance violation will be recorded whenever two active drones are closer than a specified minimum separation. Full physical collision dynamics will not be simulated.
-
-\subsection{Task Representation and Allocation}
-
-A task will represent the collection of an observation from a stationary point of interest. Each task will have:
-
+The decentralized auction protocol follows the canonical phases of market-based allocation with consensus:
 \begin{itemize}
-    \item a true position known to the simulator but not directly to the drones;
-    \item a current estimated position;
-    \item a required number of observations;
-    \item an assignment status;
-    \item an assigned drone, when applicable; and
-    \item a completion status.
+    \item \textbf{Task announcement:} An unassigned or orphaned task is broadcast by an initiating drone to its communication neighborhood
+    \item \textbf{Bid computation:} Eligible neighbor drones calculate marginal costs based on flight distance, current workload, and remaining battery capacity
+    \item \textbf{Winner selection and award:} The auctioneer selects the lowest-cost bid and issues a temporary lease
+    \item \textbf{Consensus verification:} In sparse or multi-hop topologies, agents exchange winning bid lists over local max-consensus rounds to ensure conflict-free global assignment \cite{tavares2022}
+    \item \textbf{Heartbeat monitoring and failure recovery:} Agents emit periodic heartbeats; if an agent stops transmitting during an active task, neighbors timeout, declare the contract void, and initiate a re-auction
 \end{itemize}
 
-For the centralized baseline, the coordinator will assign tasks according to a cost function such as:
+The project is structured into eight weekly development and experimental milestones, summarized in Table~\ref{tab:workplan}.
 
-\[
-C_{ik}
-=
-\alpha d_{ik}
-+
-\beta q_i
-+
-\gamma r_k,
-\]
-
-where \(d_{ik}\) is the distance between drone \(i\) and task \(k\), \(q_i\) is the number of tasks already assigned to drone \(i\), \(r_k\) is the estimated uncertainty of task \(k\), and \(\alpha\), \(\beta\), and \(\gamma\) are configurable weights.
-
-For the decentralized method, each drone will calculate a bid for an available task using the same local cost factors. Drones will exchange bids with neighbors. The lowest-cost bidder observed during the auction window will claim the task. Conflicts will be resolved using a deterministic rule based on bid value and drone identifier.
-
-The initial implementation will use one active task per drone. This constraint simplifies the allocation logic and prevents a single drone from claiming the entire mission. If a drone completes its task, it can bid for another unfinished task.
-
-\subsection{Cooperative Localization}
-
-Each point of interest will have a true position \(x_k\), known only to the simulation for evaluation. When a drone enters sensing range, it will receive a noisy position observation:
-
-\[
-z_{ik}
-=
-x_k + \varepsilon_{ik},
-\]
-
-where
-
-\[
-\varepsilon_{ik}
-\sim
-\mathcal{N}(0,\sigma^2 I).
-\]
-
-The parameter \(\sigma\) controls observation uncertainty. This simplified observation model allows the study to focus on distributed information fusion rather than sensor-specific signal processing.
-
-For the non-cooperative baseline, each drone will retain only its own most recent observation.
-
-For centralized localization, the coordinator will calculate a weighted average of all observations for point \(k\):
-
-\[
-\hat{x}_k
-=
-\frac{
-\sum_{m=1}^{M_k} w_m z_{mk}
-}{
-\sum_{m=1}^{M_k} w_m
-},
-\]
-
-where \(M_k\) is the number of available observations and \(w_m\) is the inverse of the assumed observation variance.
-
-For decentralized localization, drones will share their current estimate, observation count, and estimated uncertainty with communication neighbors. When two estimates are combined, the updated estimate will be:
-
-\[
-\hat{x}_{k}^{\,\mathrm{new}}
-=
-\frac{
-n_a\hat{x}_{k}^{\,a}
-+
-n_b\hat{x}_{k}^{\,b}
-}{
-n_a+n_b
-},
-\]
-
-where \(n_a\) and \(n_b\) are the numbers of observations represented by the two estimates. Duplicate observations will be identified using observation identifiers so that the same measurement is not counted repeatedly.
-
-The localization error for point \(k\) will be calculated as:
-
-\[
-e_k
-=
-\left\|
-\hat{x}_k-x_k
-\right\|_2.
-\]
-
-This deliberately simple cooperative estimator is feasible to implement and validate within the project timeline. More complex Bayesian filters or factor-graph methods will be treated as possible future work.
-
-\subsection{Drone Failure and Mission Recovery}
-
-A simulated drone failure will remove a drone from the active swarm. The failed drone will stop moving, collecting observations, bidding for tasks, and exchanging messages.
-
-Two failure conditions will be tested:
-
-\begin{enumerate}
-    \item \textbf{Random failure:}
-    One or more active drones are selected randomly at a predefined simulation time.
-
-    \item \textbf{Targeted failure:}
-    The drone with the largest workload or most central position in the communication graph is removed.
-\end{enumerate}
-
-In the centralized baseline, the coordinator will detect the failure immediately or after a configurable timeout and reassign the unfinished task.
-
-In the decentralized method, neighboring drones will detect missing heartbeat messages. After the timeout, the failed drone's assigned task will be released and advertised again. Active drones will then submit new bids.
-
-The following recovery measurements will be recorded:
-
-\begin{itemize}
-    \item time required to detect the failure;
-    \item time required to reassign the unfinished task;
-    \item additional distance caused by reassignment;
-    \item change in total mission-completion time;
-    \item number of tasks left incomplete; and
-    \item change in final localization accuracy.
-\end{itemize}
-
-The study will not simulate the physical cause of failure or any adversarial engagement. Failure is represented only as the loss of a participating agent.
-
-\subsection{Experimental Variables}
-
-The independent variables will include:
-
-\begin{itemize}
-    \item coordination method;
-    \item swarm size;
-    \item number of localization tasks;
-    \item observation-noise level;
-    \item communication range;
-    \item number and timing of drone failures; and
-    \item random or targeted failure selection.
-\end{itemize}
-
-Initial experiments will use swarm sizes of 5, 10, and 20 drones. Observation noise will be tested at low, medium, and high levels. Communication range will be varied to produce connected, intermittently connected, and fragmented communication graphs.
-
-The number of points of interest will scale with the swarm size so that the workload remains comparable across scenarios. Exact values will be finalized after pilot experiments identify configurations that complete within the available computation time.
-
-The dependent variables will include:
-
-\begin{itemize}
-    \item localization root mean square error;
-    \item median and 95th-percentile localization error;
-    \item mission-completion time;
-    \item percentage of completed tasks;
-    \item distance traveled per drone;
-    \item workload distribution;
-    \item task-reassignment latency;
-    \item number of safety-distance violations;
-    \item number of messages exchanged; and
-    \item percentage of simulation time with a connected communication graph.
-\end{itemize}
-
-\subsection{Experimental Procedure}
-
-The project will follow these stages.
-
-\textbf{1. Literature review and formal scope definition}
-
-The team will review flocking, distributed task allocation, cooperative localization, and fault-tolerant multi-robot coordination. The simulation assumptions and final experimental factors will be documented before the main implementation.
-
-\textbf{2. Simulator and scenario development}
-
-A deterministic two-dimensional simulation environment will be implemented. Basic motion, mission boundaries, task generation, random seeds, logging, and visualization will be validated.
-
-\textbf{3. Flocking implementation}
-
-Separation, alignment, cohesion, and task attraction will be implemented. Pilot simulations will be used to select stable parameter ranges.
-
-\textbf{4. Baseline implementation}
-
-The non-cooperative and centralized task-allocation methods will be implemented. Single-drone and multi-drone localization tests will verify that the observation and fusion models behave as expected.
-
-\textbf{5. Decentralized allocation and localization}
-
-The distributed auction, communication-neighbor model, heartbeat mechanism, and cooperative-estimate exchange will be implemented.
-
-\textbf{6. Failure recovery}
-
-Random and targeted drone failures will be added. Task release, reassignment, and mission-continuation behavior will be tested.
-
-\textbf{7. Main experiments}
-
-Each configuration will be repeated using multiple random seeds. The same seeds, task layouts, noise samples, and failure events will be used across coordination methods.
-
-\textbf{8. Analysis and reproducibility}
-
-Results will be exported automatically to structured files. Figures and tables will be generated from scripts. Configurations, software dependencies, and random seeds will be documented.
-
-\subsection{Planned Data Analysis}
-
-For a scenario containing \(K\) localized points, the localization root mean square error will be calculated as:
-
-\[
-\mathrm{RMSE}
-=
-\sqrt{
-\frac{1}{K}
-\sum_{k=1}^{K}
-\left\|
-\hat{x}_k-x_k
-\right\|_2^2
-}.
-\]
-
-Task-completion rate will be calculated as:
-
-\[
-R_{\mathrm{completion}}
-=
-\frac{
-N_{\mathrm{completed}}
-}{
-N_{\mathrm{total}}
-}.
-\]
-
-Workload balance will be measured using the coefficient of variation of completed tasks per active drone:
-
-\[
-\mathrm{CV}
-=
-\frac{
-s_{\mathrm{tasks}}
-}{
-\bar{n}_{\mathrm{tasks}}
-},
-\]
-
-where \(s_{\mathrm{tasks}}\) is the standard deviation and \(\bar{n}_{\mathrm{tasks}}\) is the average number of completed tasks per drone.
-
-The failure cost will be expressed as the relative increase in mission-completion time:
-
-\[
-C_{\mathrm{failure}}
-=
-\frac{
-T_{\mathrm{failure}}-T_{\mathrm{normal}}
-}{
-T_{\mathrm{normal}}
-}.
-\]
-
-Each experimental configuration will be repeated with at least 30 random seeds where computation time permits. Results will be reported using the mean, median, standard deviation, and 95\% confidence intervals.
-
-Because every coordination method will be tested using identical scenario seeds, the observations will be paired. If the differences are approximately normally distributed, paired \(t\)-tests may be used. Otherwise, the Wilcoxon signed-rank test or bootstrap confidence intervals will be used.
-
-The analysis will emphasize effect sizes and confidence intervals rather than relying only on statistical significance. For example, a statistically detectable improvement in localization error may not be practically useful if it requires substantially more communication or mission time.
-
-Visualizations will include:
-
-\begin{itemize}
-    \item animated drone trajectories;
-    \item communication links between neighboring drones;
-    \item task ownership and reassignment;
-    \item true and estimated point-of-interest positions;
-    \item localization error over time;
-    \item completion time by coordination method;
-    \item mission performance before and after drone failure; and
-    \item communication cost as swarm size increases.
-\end{itemize}
-
-\subsection{Validity and Reliability}
-
-Several threats to validity will be considered.
-
-First, the two-dimensional point-agent model does not represent complete FPV drone dynamics. Results will therefore concern swarm-level coordination logic rather than physical flight performance.
-
-Second, the Gaussian observation model is simpler than real camera, radio, radar, or visual-localization measurements. The study will test several noise levels but will not claim that they reproduce a specific physical sensor.
-
-Third, communication will initially be modeled according to range and optional random message loss. Real radio networks may also experience interference, delay, bandwidth limits, and asymmetric connectivity.
-
-Fourth, algorithm parameters may affect the conclusions. Flocking weights, auction duration, failure timeout, and communication range will therefore be documented and included in sensitivity experiments.
-
-Fifth, simulated failure is represented as the disappearance of an agent. This model does not include gradual battery degradation, partial sensor failure, malicious communication, or incorrect data sent by a compromised drone.
-
-Reliability will be supported through deterministic random seeds, automated experiments, shared configuration files, unit tests for core functions, and repeated simulations. The source code will separate simulation logic, coordination algorithms, configurations, visualization, and analysis.
-
-\subsection{Ethical and Safety Considerations}
-
-The project is a software simulation and will not involve physical drone operation, weapons, human participants, personal data, or real-world targeting.
-
-The research focuses on general multi-agent coordination principles that are also relevant to environmental monitoring, search and rescue, infrastructure inspection, and disaster response. The report will avoid operational claims that exceed the simplified simulation.
-
-Any non-public information supplied by the project partner will be handled according to the agreed confidentiality requirements. Confidential material will not be included in a public repository or published without authorization.
-
-\section{Expected Contribution}
-
-The project is expected to produce:
-
-\begin{itemize}
-    \item a reproducible two-dimensional simulation of an FPV drone swarm;
-    \item an implementation of simplified flocking and collision avoidance;
-    \item centralized and decentralized task-allocation methods;
-    \item a cooperative point-of-interest localization method;
-    \item failure detection and task-reassignment behavior;
-    \item quantitative evidence concerning resilience after drone loss;
-    \item a visualization of swarm decisions and mission progress; and
-    \item recommendations for further research and physical validation.
-\end{itemize}
-
-The scientific contribution will be a controlled comparison of coordination methods under identical localization and failure conditions. The practical contribution will be a compact simulation framework that can be used to explore FPV swarm principles before committing to hardware development.
-
-The project will remain valuable even if the decentralized method does not outperform the centralized baseline. Such a result would identify the cost of decentralization and show which technical limitations require further work.
-
-\section{Preliminary Work Plan}
-
-\renewcommand{\arraystretch}{1.25}
-
+\renewcommand{\arraystretch}{1.2}
 \begin{table}[ht]
 \centering
 \small
+\caption{Project work plan and milestone schedule}
+\label{tab:workplan}
 \begin{tabularx}{\textwidth}{
   >{\raggedright\arraybackslash}p{0.14\textwidth}
   >{\raggedright\arraybackslash}X
-  >{\raggedright\arraybackslash}p{0.27\textwidth}
+  >{\raggedright\arraybackslash}p{0.28\textwidth}
 }
 \toprule
-\textbf{Period} & \textbf{Activity} & \textbf{Output} \\
+\textbf{Period} & \textbf{Activity} & \textbf{Deliverable} \\
 \midrule
-
-Week 1
-& Literature review, research questions, and simulation specification
-& Final project scope and experiment plan \\
-
-Week 2
-& Two-dimensional simulator, scenario generation, logging, and visualization
-& Reproducible simulation environment \\
-
-Week 3
-& Flocking, task navigation, and collision-avoidance implementation
-& Stable multi-drone movement model \\
-
-Week 4
-& Non-cooperative and centralized task-allocation baselines
-& Baseline coordination results \\
-
-Week 5
-& Decentralized auction and cooperative localization
-& Integrated swarm method \\
-
-Week 6
-& Failure detection, task reassignment, and pilot experiments
-& Fault-recovery implementation \\
-
-Week 7
-& Main experiments, sensitivity analysis, and statistical comparison
-& Final experimental results \\
-
-Week 8
-& Report revision, reproducibility check, and final demonstration
-& Final report, figures, and software \\
-
+Week 1 & Literature review, parameter formulation, and experimental design & Final proposal and formal specification \\
+Week 2 & Simulator framework, kinematics, logging, and scenario generator & Tested 2D simulation environment \\
+Week 3 & Flocking behaviors, collision avoidance, and sensor noise models & Coordinated multi-drone flight model \\
+Week 4 & Implementation of non-cooperative and centralized assignment baselines & Baseline benchmark results \\
+Week 5 & Implementation of decentralized auction and local consensus mechanisms & Functional decentralized allocation engine \\
+Week 6 & Failure injection engine, heartbeat timeouts, and task re-auctioning & Validated fault-recovery routines \\
+Week 7 & Batch simulation runs (30 seeds per setting) and metric extraction & Raw experimental dataset \\
+Week 8 & Statistical testing, hypothesis validation, and report writing & Final report and public code repository \\
 \bottomrule
 \end{tabularx}
 \end{table}
 
-\clearpage
+Data collection runs in automated batch scripts across 30 pseudorandom seeds per parameter combination to achieve adequate statistical power.
 
-\section*{References}
+\subsection{Planned data analysis}
+
+The collected data will be analyzed using standard quantitative robotics and systems metrics:
+
+\begin{itemize}
+    \item \textbf{Task-completion rate ($R_{\mathrm{comp}}$):} Proportion of points of interest successfully localized to the required precision threshold within the time limit
+    \item \textbf{Mission-completion time ($T_{\mathrm{mission}}$):} Total simulation elapsed time until all tasks are completed
+    \item \textbf{Total distance traveled ($D_{\mathrm{total}}$):} Sum of path integrals across all vehicles, characterizing energy efficiency
+    \item \textbf{Workload balance (CV):} Coefficient of variation of completed tasks per active drone, $CV = s_{\mathrm{tasks}} / \bar{n}_{\mathrm{tasks}}$, assessing equitable utilization
+    \item \textbf{Failure cost ($C_{\mathrm{fail}}$):} Relative elongation in completion time due to drone loss, defined as:
+    \[
+    C_{\mathrm{fail}} = \frac{T_{\mathrm{failure}} - T_{\mathrm{nominal}}}{T_{\mathrm{nominal}}}
+    \]
+    \item \textbf{Communication overhead ($M_{\mathrm{comm}}$):} Total messages and byte volume transmitted per task, analyzed as a function of swarm size $N$
+    \item \textbf{Localization error (RMSE):} Root mean square error between fused estimates and ground truth:
+    \[
+    \mathrm{RMSE} = \sqrt{\frac{1}{K} \sum_{k=1}^K \|\hat{x}_k - x_k\|_2^2}
+    \]
+\end{itemize}
+
+Pairwise statistical differences between allocation strategies will be assessed using paired Student's $t$-tests for normally distributed metrics and Wilcoxon signed-rank tests when normality assumptions are violated (verified via Shapiro-Wilk tests). Effect sizes (Cohen's $d$ or rank-biserial correlations) and 95\% confidence intervals will accompany all comparisons.
+
+The presentation of results will center on three planned analytical figures:
+\begin{enumerate}
+    \item Grouped bar plots comparing mission-completion time and distance traveled across the three allocation methods under nominal, random failure, and targeted failure conditions
+    \item Workload distribution box plots highlighting the dispersion of completed tasks per drone to demonstrate workload balancing
+    \item Scaling curves plotting total transmitted bytes versus swarm size $N$, illustrating the communication growth rates of centralized broadcasts versus localized auction-consensus rounds
+\end{enumerate}
+
+Threats to construct and internal validity are mitigated by fixed random seeding, identical mission initializations across baselines, and parameter sensitivity sweeps. Ethical and dual-use implications are addressed by bounding the scope to abstract point-mass kinematics and peaceful, civilian applications.
 
 \begin{thebibliography}{9}
 
@@ -755,6 +335,22 @@ vol. 94, no. 7, pp. 1257--1270, 2006.
 Available:
 \url{https://doi.org/10.1109/JPROC.2006.876939}
 
+\bibitem{gerkey2004}
+B. P. Gerkey and M. J. Matari{\'c},
+``A formal analysis and taxonomy of task allocation in multi-robot systems,''
+\textit{The International Journal of Robotics Research},
+vol. 23, no. 9, pp. 939--954, 2004.
+Available:
+\url{https://doi.org/10.1177/0278364904045564}
+
+\bibitem{aziz2022}
+S. Aziz, M. U. Khan, M. F. A. Latif, and S. Ghafoor,
+``Task allocation using a team of robots: A survey,''
+\textit{Current Robotics Reports},
+vol. 3, no. 3, pp. 165--179, 2022.
+Available:
+\url{https://doi.org/10.1007/s43154-022-00087-4}
+
 \bibitem{parker1998}
 L. E. Parker,
 ``ALLIANCE: An architecture for fault tolerant multirobot cooperation,''
@@ -762,6 +358,54 @@ L. E. Parker,
 vol. 14, no. 2, pp. 220--240, 1998.
 Available:
 \url{https://doi.org/10.1109/70.681242}
+
+\bibitem{parker2016chapter}
+L. E. Parker,
+``Multiple mobile robot systems,''
+in \textit{Springer Handbook of Robotics},
+B. Siciliano and O. Khatib, Eds.
+Cham: Springer, 2016, pp. 1335--1384.
+Available:
+\url{https://doi.org/10.1007/978-3-319-32552-1_53}
+
+\bibitem{smith1980}
+R. G. Smith,
+``The contract net protocol: High-level communication and control in a distributed problem solver,''
+\textit{IEEE Transactions on Computers},
+vol. C-29, no. 12, pp. 1104--1113, 1980.
+Available:
+\url{https://doi.org/10.1109/TC.1980.1675516}
+
+\bibitem{gerkey2002murdoch}
+B. P. Gerkey and M. J. Matari{\'c},
+``Sold!: Auction methods for multirobot coordination,''
+\textit{IEEE Transactions on Robotics and Automation},
+vol. 18, no. 5, pp. 758--768, 2002.
+Available:
+\url{https://doi.org/10.1109/TRA.2002.803462}
+
+\bibitem{botelho1999}
+S. S. C. Botelho and R. Alami,
+``M+: A distributed architecture for multi-robot cooperation,''
+in \textit{Proceedings of 1999 IEEE/RSJ International Conference on Intelligent Robots and Systems (IROS)},
+vol. 2, 1999, pp. 829--836.
+Available:
+\url{https://ieeexplore.ieee.org/document/772530}
+
+\bibitem{khamis2015}
+A. Khamis, A. Hussein, and A. Elmogy,
+``Multi-robot task allocation: A review of the state-of-the-art,''
+in \textit{Cooperative Robots and Sensor Networks 2015},
+A. Koub{\^a}a and J. R. Mart{\'i}nez-de Dios, Eds.
+Cham: Springer, 2015, pp. 31--51.
+Available:
+\url{https://link.springer.com/chapter/10.1007/978-3-319-18299-5_2}
+
+\bibitem{tavares2022}
+J. Tavares, J. F. Ferreira, and P. Lima,
+``Decentralized market-based task allocation for a fleet of mobile robots,''
+in \textit{Proceedings of the 21st International Conference on Autonomous Agents and Multiagent Systems (AAMAS)},
+2022, pp. 1827--1829.
 
 \bibitem{roumeliotis2002}
 S. I. Roumeliotis and G. A. Bekey,
