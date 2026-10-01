@@ -7,21 +7,15 @@
 \usepackage[margin=1in,headheight=15pt,headsep=24pt,footskip=28pt]{geometry}
 \usepackage[default]{sourcesanspro}
 \usepackage{setspace}
-\usepackage{xcolor}
-\usepackage{mdframed}
 \usepackage{titlesec}
 \usepackage{fancyhdr}
 \usepackage{lastpage}
 \usepackage{microtype}
 \usepackage{enumitem}
 \usepackage{amsmath}
-\usepackage{booktabs}
 \usepackage{array}
 \usepackage{longtable}
 \usepackage[hidelinks]{hyperref}
-
-\definecolor{guidancetext}{HTML}{595959}
-\definecolor{guidancebg}{HTML}{F1F3F5}
 
 \setstretch{1}
 \setlength{\parindent}{0pt}
@@ -46,17 +40,6 @@
 \newcommand{\reporttitle}[1]{%
   {\fontsize{16}{19}\selectfont\bfseries #1\par}\vspace{12pt}%
 }
-\newcommand{\guidance}[1]{%
-  {\setstretch{1.0}\fontsize{9}{11}\selectfont\color{guidancetext}\itshape #1\par}%
-  \vspace{-6pt}%
-}
-\newenvironment{guidancebox}
-  {\begin{mdframed}[backgroundcolor=guidancebg,linecolor=guidancebg,linewidth=0pt,
-    innerleftmargin=3pt,innerrightmargin=3pt,innertopmargin=2pt,innerbottommargin=2pt,
-    skipabove=6pt,skipbelow=10pt]
-   \setstretch{1.0}\fontsize{9}{11}\selectfont\color{guidancetext}\itshape\setlength{\parskip}{6pt}}
-  {\end{mdframed}}
-\newcommand{\placeholder}[1]{#1\par}
 
 \pagestyle{fancy}
 \fancyhf{}
@@ -78,9 +61,7 @@ Emilio Dalla Torre <emiliodt@kth.se>\par
 
 \unnumberedheading{Abstract}
 
-\guidance{Summarize the planned study concisely: context, specific problem/question, intended research method, the evidence to be collected, the planned analysis, and the intended contribution. Use the future tense where appropriate, do not present expected findings as established results, and keep the door open for alternative outcomes.}
-
-\placeholder{[Write the abstract here.]}
+Small FPV drone swarms must keep completing their missions when drones fail. We will use a test-driven Python simulation to compare non-cooperative, centralized, and decentralized auction-based task allocation in terms of mission efficiency (RQ1) and resilience to random and targeted drone failures (RQ2). We will vary strategy, swarm size, communication range, and failure condition, with at least 30 seeds per setting, and analyze the results with a factorial ANOVA followed by corrected pairwise tests. Our results may show that centralized allocation remains preferable even under failures.
 
 \section{Introduction}
 
@@ -92,23 +73,23 @@ Small FPV swarms are limited in payload and computing power, and their communica
 
 \subsection{Theory and related work}
 
-Swarm autonomy draws on several research areas. Flocking models let neighboring aircraft keep their distance and match each other's velocity. Reynolds introduced decentralized behavioral rules showing how complex group motion emerges from purely local interactions \cite{reynolds1987}. Olfati-Saber formalized these dynamics for networked multi-agent systems using consensus and graph-theoretic stability criteria \cite{olfatisaber2006}, and V{\'a}s{\'a}rhelyi et al.\ demonstrated stable flocking in outdoor drone swarms without central control \cite{vasarhelyi2018}. Cooperative localization lets robots estimate the state of a target or of the team by fusing noisy observations from different vantage points \cite{roumeliotis2002}. In this work, flocking and cooperative localization only provide the scenario and the sensing setup in which the coordination takes place; they are not the object of study.
+Swarm autonomy draws on several research areas. Flocking models let neighboring aircraft keep their distance and match each other's velocity. Reynolds introduced decentralized behavioral rules showing how complex group motion emerges from purely local interactions \cite{reynolds1987}. Olfati-Saber formalized these dynamics for networked multi-agent systems using consensus and graph-theoretic stability criteria \cite{olfatisaber2006}, and V{\'a}s{\'a}rhelyi et al.\ demonstrated stable flocking in outdoor drone swarms without central control \cite{vasarhelyi2018}. Cooperative localization lets robots estimate the state of a target or of the team by fusing noisy observations from different vantage points \cite{roumeliotis2002}. In our work, flocking and cooperative localization only provide the scenario and the sensing setup in which the coordination takes place; they are not our object of study.
 
-The problem examined here is multi-robot task allocation (MRTA) under vehicle failure. Gerkey and Matari{\'c} proposed a formal taxonomy of MRTA problems based on single versus multi-robot tasks, single versus multi-task robots, and instantaneous versus time-extended assignments \cite{gerkey2004}. In a recent survey, Aziz et al.\ contrasted centralized MRTA methods, which optimize a global objective but have a single point of failure and high communication demands, with decentralized heuristics designed for distributed systems \cite{aziz2022}.
+The problem we examine is multi-robot task allocation (MRTA) under vehicle failure. Gerkey and Matari{\'c} proposed a formal taxonomy of MRTA problems based on single versus multi-robot tasks, single versus multi-task robots, and instantaneous versus time-extended assignments \cite{gerkey2004}. In a recent survey, Aziz et al.\ contrasted centralized MRTA methods, which optimize a global objective but have a single point of failure and high communication demands, with decentralized heuristics designed for distributed systems \cite{aziz2022}.
 
 Early work on fault tolerance in multi-robot systems used behavior-based architectures. Parker's ALLIANCE relies on the motivations of impatience and acquiescence to redistribute tasks when an assigned robot fails or stalls, without a central coordinator \cite{parker1998,parker2016chapter}. Market-based methods instead treat task distribution as an auction. The Contract Net Protocol (CNP) by Smith defines the negotiation sequence of announcement, bidding, award, and execution \cite{smith1980}. Gerkey and Matari{\'c} implemented it in MURDOCH, which uses first-price auctions and periodic contract monitoring to recover from failures online \cite{gerkey2002murdoch}. Botelho and Alami extended auction negotiation in the M+ architecture by combining contract assignment with incremental plan revision \cite{botelho1999}. Surveys find that market-based approaches are a good compromise between computational cost and communication cost \cite{dias2006,khamis2015}. More recently, consensus protocols have been combined with decentralized auctions so that the drones agree on the winner even in ad-hoc topologies without a central authority \cite{tavares2022}.
 
 \subsection{Research problem, aim, and research questions}
 
-The research problem is understanding how decentralized auction-based task allocation compares with centralized and non-cooperative strategies regarding mission efficiency and resilience to drone loss in FPV swarms, under identical sensing and localization conditions.
+Our research problem is to understand how decentralized auction-based task allocation compares with centralized and non-cooperative strategies regarding mission efficiency and resilience to drone loss in FPV swarms, under identical sensing and localization conditions.
 
 A central coordinator computes globally optimal assignments with complete situational awareness, but forms a single point of failure\footnote{
   A failure, in this context, might mean either a failure of the node as well as the disconnection from the network.
 } and demands extensive network bandwidth. Decentralized auction-based strategies eliminate the single point of failure through local negotiation, yet can produce suboptimal assignments and impose message overhead as swarm size expands. Empirical evidence is needed to clarify when the fault tolerance of decentralized auctions justifies their computational and communication costs.
 
-The aim of this project is to implement a controlled simulation framework for an FPV drone swarm and empirically compare non-cooperative, centralized, and decentralized auction-based task allocation in terms of mission efficiency and resilience to random and targeted drone failures, while recording workload balance and communication overhead as supporting measures.
+Our aim is to implement a controlled simulation framework for an FPV drone swarm and to empirically compare non-cooperative, centralized, and decentralized auction-based task allocation in terms of mission efficiency and resilience to random and targeted drone failures, while recording workload balance and communication overhead as supporting measures.
 
-The project investigates two research questions:
+We investigate two research questions:
 
 \textbf{RQ1 (efficiency):} How do decentralized auction-based, centralized, and non-cooperative task-allocation strategies compare in mission efficiency under nominal operating conditions in FPV swarms?
 
@@ -118,42 +99,42 @@ The project investigates two research questions:
 
 \textbf{H2:} Under random and targeted failures, in particular when the coordinator or a high-centrality drone fails, decentralized auction-based allocation exhibits a lower failure cost (smaller relative increase in completion time) and a higher task-completion rate than the centralized and non-cooperative baselines.
 
-Workload balance and communication overhead, including its growth with swarm size and communication range, are recorded as supporting measures that contextualize the answers to both questions. No hypothesis is tested on them; decentralized communication overhead is expected to be bounded by local neighbor degree.
+We record workload balance and communication overhead, including its growth with swarm size and communication range, as supporting measures that contextualize the answers to both questions. We test no hypothesis on them, but we expect decentralized communication overhead to be bounded by local neighbor degree.
 
-\textbf{Scope and limitations:} The study evaluates coordination mechanisms in a simulated two-dimensional environment using point-mass vehicle dynamics. The study does not model aerodynamics, flight-stack firmware, or video pipelines, and it does not address electronic warfare or weaponization. The coordination models are relevant to civilian missions such as environmental monitoring or industrial inspection.
+\textbf{Scope and limitations:} We evaluate coordination mechanisms in a simulated two-dimensional environment using point-mass vehicle dynamics. We do not model aerodynamics, flight-stack firmware, or video pipelines, and we do not address electronic warfare or weaponization. The coordination models are relevant to civilian missions such as environmental monitoring or industrial inspection.
 
-The objectives are the actions needed to answer RQ1 and RQ2. Each one has a measurable completion criterion and a deadline that matches a milestone in Table~\ref{tab:milestones}. O1 to O5 build the simulation testbed, and O6 and O7 produce and analyze the evidence. All implementation objectives are developed test-first and are checked by the continuous integration pipeline.
+The objectives are the actions we need to take to answer RQ1 and RQ2. Each one has a measurable completion criterion and a deadline that matches a milestone in Table~\ref{tab:milestones}. O1 to O5 build the simulation testbed, and O6 and O7 produce and analyze the evidence. We develop all implementation objectives test-first and check them with the continuous integration pipeline.
 
 \begin{enumerate}[label=\textbf{O\arabic*:}]
-    \item By 15 October, implement a 2D simulator with point-mass dynamics, a scenario generator, and event logging, and verify with unit tests that the same seed always gives identical logs
-    \item By 22 October, add flocking, collision avoidance, noisy sensing, and cooperative localization, and verify that the drones complete nominal test missions for $N \in \{5, 10, 20\}$ without collisions
-    \item By 29 October, implement the non-cooperative and centralized baselines, and obtain benchmark results for $T_{\mathrm{mission}}$, $D_{\mathrm{total}}$, and $R_{\mathrm{comp}}$ under nominal conditions
-    \item By 5 November, implement the decentralized auction with consensus, and verify that it gives conflict-free assignments in all test scenarios across the communication ranges
-    \item By 12 November, implement failure injection, heartbeat monitoring, and re-auctioning, and run a pilot to confirm or adjust the number of seeds
-    \item By 19 November, run the full batch of all strategies, swarm sizes, communication ranges, and failure conditions with the confirmed number of seeds, and extract all metrics into a single dataset
-    \item By 26 November, run the factorial ANOVA and the pairwise tests, produce the three planned figures, and report whether H1 and H2 are supported, as answers to RQ1 and RQ2
+    \item By 15 October, we will implement a 2D simulator with point-mass dynamics, a scenario generator, and event logging, and verify with unit tests that the same seed always gives identical logs
+    \item By 22 October, we will add flocking, collision avoidance, noisy sensing, and cooperative localization, and verify that the drones complete nominal test missions for $N \in \{5, 10, 20\}$ without collisions
+    \item By 29 October, we will implement the non-cooperative and centralized baselines, and obtain benchmark results for $T_{\mathrm{mission}}$, $D_{\mathrm{total}}$, and $R_{\mathrm{comp}}$ under nominal conditions
+    \item By 5 November, we will implement the decentralized auction with consensus, and verify that it gives conflict-free assignments in all test scenarios across the communication ranges
+    \item By 12 November, we will implement failure injection, heartbeat monitoring, and re-auctioning, and run a pilot to confirm or adjust the number of seeds
+    \item By 19 November, we will run the full batch of all strategies, swarm sizes, communication ranges, and failure conditions with the confirmed number of seeds, and extract all metrics into a single dataset
+    \item By 26 November, we will run the factorial ANOVA and the pairwise tests, produce the three planned figures, and report whether H1 and H2 are supported, as answers to RQ1 and RQ2
 \end{enumerate}
 
 \section{Research method}
 
 \subsection{Research design and methodological rationale}
 
-The project uses a quantitative, simulation-based experimental design. Simulation is chosen over physical flight tests because testing hardware failures, different communication topologies, and many random seeds with 5 to 20 drones would be too expensive and unsafe, and could not be done within an eight-week project. Simulation also gives precise control over initial positions, observation noise, and failure injection, so differences in performance can be attributed to the coordination algorithm.
+We use a quantitative, simulation-based experimental design. We choose simulation over physical flight tests because testing hardware failures, different communication topologies, and many random seeds with 5 to 20 drones would be too expensive and unsafe, and could not be done within an eight-week project. Simulation also gives us precise control over initial positions, observation noise, and failure injection, so we can attribute differences in performance to the coordination algorithm.
 
-Three coordination strategies are evaluated in a paired experimental setup:
+We evaluate three coordination strategies in a paired experimental setup:
 \begin{enumerate}
     \item \textbf{Non-cooperative baseline:} Drones execute fixed target assignments determined at mission start with no inter-agent task negotiation or failure recovery
     \item \textbf{Centralized baseline:} A central station receives periodic state broadcasts from all drones, solves a global assignment optimization problem, and reassigns tasks upon detecting drone silence
     \item \textbf{Decentralized auction-based method:} Drones conduct local auctions and consensus rounds across ad-hoc communication links, detecting drone loss via neighbor heartbeats and automatically re-auctioning abandoned tasks
 \end{enumerate}
 
-Every trial evaluates all three methods under identical spatial layouts, point-of-interest distributions, sensor noise realizations, and failure schedules, which supports internal validity.
+In every trial we evaluate all three methods under identical spatial layouts, point-of-interest distributions, sensor noise realizations, and failure schedules, which supports internal validity.
 
 \subsection{Data, materials, participants, or other sources}
 
-Because the investigation focuses on autonomous algorithmic coordination, no human participants or external datasets are involved. All empirical data is generated synthetically within a custom, reproducible Python simulation testbed using NumPy, SciPy, and NetworkX for communication topology tracking (this stack might vary during the actual implementation, and some High Performance Computing libraries may be incorporated as needed. The simulation itself may require more compute power and therefore be moved to a high-performance computing cluster).
+Because we focus on autonomous algorithmic coordination, we need no human participants or external datasets. We generate all empirical data synthetically within a custom, reproducible Python simulation testbed using NumPy, SciPy, and NetworkX for communication topology tracking (this stack might vary during the actual implementation, and some High Performance Computing libraries may be incorporated as needed. The simulation itself may require more compute power and therefore be moved to a high-performance computing cluster).
 
-The simulated environment consists of a continuous 2D area containing $N$ drones ($N \in \{5, 10, 20\}$) and $K$ stationary points of interest requiring inspection. Drone movement follows discrete-time point-mass dynamics:
+Our simulated environment consists of a continuous 2D area containing $N$ drones ($N \in \{5, 10, 20\}$) and $K$ stationary points of interest requiring inspection. Drone movement follows discrete-time point-mass dynamics:
 \[
 v_i(t+1) = \operatorname{clip}\left(v_i(t) + a_i(t)\Delta t, \, v_{\max}\right), \quad p_i(t+1) = p_i(t) + v_i(t+1)\Delta t,
 \]
@@ -168,7 +149,7 @@ z_{ik} = x_k + \varepsilon_{ik}, \quad \varepsilon_{ik} \sim \mathcal{N}(0, \sig
 \]
 Observations are fused either centrally or via distributed linear consensus to achieve a target localization uncertainty threshold, which marks task completion.
 
-Independent variables systematically varied across experiments include:
+We systematically vary the following independent variables across experiments:
 \begin{itemize}
     \item coordination strategy (non-cooperative, centralized, decentralized auction-based)
     \item swarm size ($N \in \{5, 10, 20\}$ drones)
@@ -176,9 +157,9 @@ Independent variables systematically varied across experiments include:
     \item failure condition (baseline nominal operation, random drone dropouts, and targeted failure of the highest-workload or most-central drone)
 \end{itemize}
 
-The simulator will log vehicle trajectories, message counts and sizes, auction events, heartbeats, and task completion times as time-stamped events.
+We will log vehicle trajectories, message counts and sizes, auction events, heartbeats, and task completion times as time-stamped events.
 
-The simulator will be written in Python on top of modern, actively maintained open-source scientific libraries. The performance-critical kernels, such as the neighbor searches, the flocking forces, and the bid computations, will be compiled with Numba or Taichi. Numba provides just-in-time compilation and parallelization on multicore CPUs, and Taichi can additionally run the kernels on a GPU. The final choice between them will be made when the first kernels are profiled. Library versions will be pinned so that the experiments can be reproduced.
+We will write the simulator in Python on top of modern, actively maintained open-source scientific libraries, and compile the performance-critical kernels, such as the neighbor searches, the flocking forces, and the bid computations, with Numba or Taichi. Numba provides just-in-time compilation and parallelization on multicore CPUs, and Taichi can additionally run the kernels on a GPU. We will make the final choice between them when we profile the first kernels. We will pin library versions so that the experiments can be reproduced.
 
 \subsection{Work procedure and data collection}
 \label{sec:procedure}
@@ -192,13 +173,13 @@ The decentralized auction protocol follows the usual phases of market-based allo
     \item \textbf{Heartbeat monitoring and failure recovery:} Agents emit periodic heartbeats; if an agent stops transmitting during an active task, neighbors timeout, declare the contract void, and initiate a re-auction
 \end{itemize}
 
-Data collection will run in automated batch scripts, with 30 pseudorandom seeds per parameter combination as the initial number of repetitions. The justification and the verification of this number are described in Section~\ref{sec:analysis}.
+We will run data collection in automated batch scripts, starting with 30 pseudorandom seeds per parameter combination. We justify and verify this number in Section~\ref{sec:analysis}.
 
-The software will be developed following test-driven development. For each component, such as the dynamics, the flocking model, the allocation strategies, and the failure injection, the automated tests are written first, and the implementation is then written to pass them. The tests cover, for example, the reproducibility of runs for a given seed, collision-free flight in reference scenarios, and conflict-free assignments in the auction. A continuous integration pipeline will run the full test suite and a set of short reference simulations on every commit, so that regressions are detected immediately. A continuous delivery pipeline will build the versioned simulator, run the batch experiments, and generate the datasets and figures from the tagged versions of the repository, so that every reported result can be traced to a specific version of the code and of its configuration.
+We will develop the software test-first. For each component, such as the dynamics, the flocking model, the allocation strategies, and the failure injection, we first write the automated tests and then write the implementation to pass them. The tests cover, for example, the reproducibility of runs for a given seed, collision-free flight in reference scenarios, and conflict-free assignments in the auction. A continuous integration pipeline will run the full test suite and a set of short reference simulations on every commit, so that we detect regressions immediately. A continuous delivery pipeline will build the versioned simulator, run the batch experiments, and generate the datasets and figures from the tagged versions of the repository, so that we can trace every reported result to a specific version of the code and of its configuration.
 
 \subsection{Data analysis and quality assurance}
 \label{sec:analysis}
-The collected data will be analyzed using standard quantitative robotics and systems metrics, which are mapped to the research questions as follows:
+We will analyze the collected data using standard quantitative robotics and systems metrics, which we map to the research questions as follows:
 
 \begin{itemize}
     \item RQ1: $T_{\mathrm{mission}}$, $D_{\mathrm{total}}$, and $R_{\mathrm{comp}}$ under nominal conditions
@@ -224,24 +205,24 @@ The metrics are defined as follows:
     \]
 \end{itemize}
 
-Because the effect of the allocation strategy may depend on swarm size and failure condition, the primary statistical analysis will be a full-factorial ANOVA per metric, with strategy, swarm size $N$, and failure condition as factors, all interaction terms included, and the random seed as a blocking factor (all strategies are run on the same seeds). RQ1 will use the nominal data, with strategy and $N$ as factors. RQ2 will use the failure data, with strategy, $N$, and failure type (random or targeted) as factors. The communication range $R_c$ will be fixed at a reference level in these models, and its effect will be analyzed separately for $M_{\mathrm{comm}}$ and for the decentralized strategy. Residual normality and homoscedasticity will be checked with Shapiro-Wilk tests and residual plots, and time and distance metrics will be log-transformed when needed. If the assumptions still do not hold, the aligned rank transform ANOVA will be used instead.
+Because the effect of the allocation strategy may depend on swarm size and failure condition, our primary statistical analysis will be a full-factorial ANOVA per metric, with strategy, swarm size $N$, and failure condition as factors, all interaction terms included, and the random seed as a blocking factor (we run all strategies on the same seeds). For RQ1 we will use the nominal data, with strategy and $N$ as factors. For RQ2 we will use the failure data, with strategy, $N$, and failure type (random or targeted) as factors. We will fix the communication range $R_c$ at a reference level in these models and analyze its effect separately for $M_{\mathrm{comm}}$ and for the decentralized strategy. We will check residual normality and homoscedasticity with Shapiro-Wilk tests and residual plots, and log-transform time and distance metrics when needed. If the assumptions still do not hold, we will use the aligned rank transform ANOVA instead.
 
-A significant interaction will be examined through pairwise comparisons of the strategies within each combination of $N$ and failure condition, using paired Student's $t$-tests when the differences are normally distributed and Wilcoxon signed-rank tests otherwise, with Holm correction. Main effects will be interpreted on their own only when the related interactions are not significant. Partial $\eta^2$ will be reported for the ANOVA terms, and Cohen's $d$ or the rank-biserial correlation, with 95\% confidence intervals, for the pairwise comparisons.
+We will examine a significant interaction through pairwise comparisons of the strategies within each combination of $N$ and failure condition, using paired Student's $t$-tests when the differences are normally distributed and Wilcoxon signed-rank tests otherwise, with Holm correction. We will interpret main effects on their own only when the related interactions are not significant. We will report partial $\eta^2$ for the ANOVA terms, and Cohen's $d$ or the rank-biserial correlation, with 95\% confidence intervals, for the pairwise comparisons.
 
-Thirty seeds is the initial choice, and it will be checked against pilot data. For a paired comparison with a two-sided significance level of 0.05 and a power of 0.80, 30 seeds can detect an effect of approximately Cohen's $d = 0.5$ (a medium effect). Before the main batch, once failure injection works, a pilot run with a small number of seeds on a representative subset of conditions will estimate the standard deviation of the paired differences for $T_{\mathrm{mission}}$, $C_{\mathrm{fail}}$, and $R_{\mathrm{comp}}$. From these estimates, the number of seeds needed to detect the smallest effect of interest will be recomputed, and if it exceeds 30 the number of seeds will be increased, within the compute budget. After the main batch, the width of the 95\% confidence intervals will be checked to confirm that it is narrow enough to separate the strategies. The final number of seeds and its justification will be documented in the report.
+Thirty seeds is our initial choice, and we will check it against pilot data. For a paired comparison with a two-sided significance level of 0.05 and a power of 0.80, 30 seeds can detect an effect of approximately Cohen's $d = 0.5$ (a medium effect). Before the main batch, once failure injection works, we will run a pilot with a small number of seeds on a representative subset of conditions to estimate the standard deviation of the paired differences for $T_{\mathrm{mission}}$, $C_{\mathrm{fail}}$, and $R_{\mathrm{comp}}$. From these estimates, we will recompute the number of seeds needed to detect the smallest effect of interest, and if it exceeds 30 we will increase the number of seeds, within the compute budget. After the main batch, we will check that the width of the 95\% confidence intervals is narrow enough to separate the strategies. We will document the final number of seeds and its justification in the report.
 
-The results will be presented in three main figures:
+We will present the results in three main figures:
 \begin{enumerate}
     \item Grouped bar plots comparing mission-completion time and distance traveled across the three allocation methods under nominal, random failure, and targeted failure conditions
     \item Workload distribution box plots highlighting the dispersion of completed tasks per drone to show how evenly the work is shared
     \item Scaling curves plotting total transmitted bytes versus swarm size $N$, to compare how communication grows for centralized broadcasts and for local auction-consensus rounds
 \end{enumerate}
 
-Threats to validity will be reduced by fixing the random seeds, using identical initial conditions for all strategies, and running sensitivity sweeps over the main parameters. Coding errors will be limited by the test-driven development and the continuous integration pipeline described in Section~\ref{sec:procedure}. Ethical and dual-use concerns are limited by keeping the scope to abstract point-mass kinematics and civilian applications.
+We will reduce threats to validity by fixing the random seeds, using identical initial conditions for all strategies, and running sensitivity sweeps over the main parameters. We will limit coding errors through the test-driven development and the continuous integration pipeline described in Section~\ref{sec:procedure}, and limit ethical and dual-use concerns by keeping the scope to abstract point-mass kinematics and civilian applications.
 
 \subsection{Use of AI tools}
 
-We will use AI tools in four ways, summarized in Table~\ref{tab:ai}. The upper row lists what the tools are used for, and the lower row states how we retain responsibility for the content in each case. Copilot will be used for coding support, and general-purpose large language models (LLMs) for the writing-related uses. The design, the analysis, and the text of the report remain our own work.
+We will use AI tools in four ways, summarized in Table~\ref{tab:ai}. The upper row lists what we use the tools for, and the lower row states how we retain responsibility for the content in each case. We will use Copilot for coding support and general-purpose large language models (LLMs) for the writing-related uses. The design, the analysis, and the text of the report remain our own work.
 
 \renewcommand{\arraystretch}{1.3}
 {\small
@@ -275,7 +256,7 @@ Proofreading covers language uniformity and coherence checks. For error spotting
 
 \subsection{Work tasks and milestones}
 
-The project runs for eight weeks, from 2 October to 26 November 2026. The implementation tasks are sequential, since each one builds on the previous one: the simulator, then the flocking and sensing models, then the baselines, then the decentralized auction, and finally the failure injection. Report writing runs in parallel with all of them. Table~\ref{tab:milestones} lists the milestones, their dates, and the cumulative completion of the experiment. The percentages are estimates based on planned effort and will be revisited at each mentor check-in.
+Our project runs for eight weeks, from 2 October to 26 November 2026. The implementation tasks are sequential, since each one builds on the previous one: the simulator, then the flocking and sensing models, then the baselines, then the decentralized auction, and finally the failure injection. Report writing runs in parallel with all of them. Table~\ref{tab:milestones} lists the milestones, their dates, and the cumulative completion of the experiment. We estimate the percentages from planned effort and will revisit them at each mentor check-in.
 
 \renewcommand{\arraystretch}{1.2}
 {\small
@@ -304,11 +285,11 @@ M7 & 20--26 Nov (week 8) & Statistical analysis and figures completed, final rep
 \end{longtable}
 }
 
-The first week also includes the mentor's feedback on this plan. Meetings with the mentor take place every second week.
+In the first week we also expect the mentor's feedback on this plan, and we meet the mentor every second week.
 
 \subsection{Allocation of responsibilities}
 
-The tasks are carried out in parallel along the lines shown in Table~\ref{tab:responsibilities}. Emilio writes the code, and Andy maintains the relationship with the project partner and mainly focuses on the report. Both check the results and proofread each other's work.
+We carry out the tasks in parallel along the lines shown in Table~\ref{tab:responsibilities}. Emilio writes the code, Andy maintains the relationship with the project partner and mainly focuses on the report, and we both check the results and proofread each other's work.
 
 \renewcommand{\arraystretch}{1.2}
 {\small
@@ -336,7 +317,7 @@ Synchronization meetings and mentor check-ins & \multicolumn{2}{c|}{Joint} \\ \h
 \end{longtable}
 }
 
-Alignment and progress monitoring are done through the existing Git repository, two synchronization meetings per week, and a check-in with the mentor every second week. Because both of us check the results and proofread each other's work, we will both be able to explain the entire project at the final examination.
+We monitor alignment and progress through the existing Git repository, two synchronization meetings per week, and a check-in with the mentor every second week. Because both of us check the results and proofread each other's work, we will both be able to explain the entire project at the final examination.
 
 \subsection{Implementational risks and mitigation strategies}
 
@@ -487,11 +468,5 @@ Available:
 \url{https://doi.org/10.1109/TRA.2002.803461}
 
 \end{thebibliography}
-
-\unnumberedheading{Appendix/Appendices (Optional)}
-
-\guidance{Use appendices for supporting material such as detailed parameter lists, questionnaires/interview guides, or additional methodological details. Call this part Appendix if there is only one section, while you should call it Appendices if there are multiple sections.}
-
-\placeholder{[Optional appendix material]}
 
 \end{document}
