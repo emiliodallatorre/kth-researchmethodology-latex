@@ -97,25 +97,23 @@ Fault tolerance in multi-robot systems was pioneered through behavior-based arch
 
 \subsection{Research problem, aim, and research questions}
 
-The research problem is understanding how decentralized auction-based task allocation compares with centralized and non-cooperative strategies regarding mission efficiency, workload distribution, and resilience to drone loss in FPV swarms, under identical sensing and localization conditions.
+The research problem is understanding how decentralized auction-based task allocation compares with centralized and non-cooperative strategies regarding mission efficiency and resilience to drone loss in FPV swarms, under identical sensing and localization conditions.
 
 A central coordinator computes globally optimal assignments with complete situational awareness, but forms a single point of failure and demands extensive network bandwidth. Decentralized auction-based strategies eliminate the single point of failure through local negotiation, yet can produce suboptimal assignments and impose message overhead as swarm size expands. Empirical evidence is needed to clarify when the fault tolerance of decentralized auctions justifies their computational and communication costs.
 
-The aim of this project is to implement a controlled simulation framework for an FPV drone swarm and empirically compare non-cooperative, centralized, and decentralized auction-based task allocation across scalability, workload balance, communication overhead, and resilience to random and targeted drone failures.
+The aim of this project is to implement a controlled simulation framework for an FPV drone swarm and empirically compare non-cooperative, centralized, and decentralized auction-based task allocation in terms of mission efficiency and resilience to random and targeted drone failures, while recording workload balance and communication overhead as supporting measures.
 
-The project investigates one primary and four secondary research questions:
+The project investigates two research questions:
 
-\textbf{RQ1 (primary):} How do decentralized auction-based task-allocation strategies compare to centralized and non-cooperative baselines in terms of mission efficiency and resilience to drone failure in FPV swarms?
+\textbf{RQ1 (efficiency):} How do decentralized auction-based, centralized, and non-cooperative task-allocation strategies compare in mission efficiency under nominal operating conditions in FPV swarms?
 
-\textbf{RQ2:} How do the task-allocation strategies compare in task-completion time and total distance traveled?
+\textbf{RQ2 (resilience):} How do decentralized auction-based, centralized, and non-cooperative task-allocation strategies compare in resilience to random and targeted drone failures in FPV swarms?
 
-\textbf{RQ3:} How balanced is the workload distribution across active drones under each allocation method?
+\textbf{H1:} Under nominal conditions, centralized allocation achieves the shortest mission-completion time.
 
-\textbf{RQ4:} What is the failure cost, measured as the relative increase in mission-completion time after drone loss?
+\textbf{H2:} Under random and targeted failures, in particular when the coordinator or a high-centrality drone fails, decentralized auction-based allocation exhibits a lower failure cost (smaller relative increase in completion time) and a higher task-completion rate than the centralized and non-cooperative baselines.
 
-\textbf{RQ5:} How does communication overhead scale with swarm size and communication range across the coordination strategies?
-
-\textbf{Hypothesis:} While centralized allocation achieves the shortest mission completion times in nominal conditions, decentralized auction-based allocation will exhibit lower failure costs (smaller relative increases in completion time) and complete more tasks when coordinator or high-centrality drones fail, while scaling with communication overhead bounded by local neighbor degree.
+Workload balance and communication overhead, including its growth with swarm size and communication range, are recorded as supporting measures that contextualize the answers to both questions. No hypothesis is tested on them; decentralized communication overhead is expected to be bounded by local neighbor degree.
 
 \textbf{Scope and limitations:} The study evaluates coordination mechanisms in a simulated two-dimensional environment using point-mass vehicle dynamics. The study does not evaluate physical drone aerodynamics, embedded flight-stack firmware, raw video pipelines, electronic warfare countermeasures, or weaponization. The coordination models apply broadly to civilian swarm missions such as environmental monitoring, disaster mapping, and industrial inspection.
 
@@ -180,7 +178,15 @@ Data collection runs in automated batch scripts across 30 pseudorandom seeds per
 
 \subsection{Data analysis and quality assurance}
 
-The collected data will be analyzed using standard quantitative robotics and systems metrics:
+The collected data will be analyzed using standard quantitative robotics and systems metrics, which are mapped to the research questions as follows:
+
+\begin{itemize}
+    \item RQ1: $T_{\mathrm{mission}}$, $D_{\mathrm{total}}$, and $R_{\mathrm{comp}}$ under nominal conditions
+    \item RQ2: $C_{\mathrm{fail}}$ and $R_{\mathrm{comp}}$ under random and targeted failure conditions
+    \item Supporting measures for both: workload balance (CV), $M_{\mathrm{comm}}$, and localization error (RMSE)
+\end{itemize}
+
+The metrics are defined as follows:
 
 \begin{itemize}
     \item \textbf{Task-completion rate ($R_{\mathrm{comp}}$):} Proportion of points of interest successfully localized to the required precision threshold within the time limit
