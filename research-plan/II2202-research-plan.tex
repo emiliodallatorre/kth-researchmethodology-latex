@@ -15,6 +15,9 @@
 \usepackage{microtype}
 \usepackage{enumitem}
 \usepackage{amsmath}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{longtable}
 \usepackage[hidelinks]{hyperref}
 
 \definecolor{guidancetext}{HTML}{595959}
@@ -223,33 +226,134 @@ Threats to validity will be reduced by fixing the random seeds, using identical 
 
 \subsection{Use of AI tools}
 
-\guidance{Describe how the group intends to use AI-assisted tools while carrying out the project, such as for literature discovery, language feedback, coding support, and data analysis. Explain how outputs will be verified and how the group will retain responsibility for the intellectual content. If no AI tools are planned to be used, it is sufficient to only state that.}
+We will use AI tools in four ways, summarized in Table~\ref{tab:ai}. The upper row lists what the tools are used for, and the lower row states how we retain responsibility for the content in each case. Copilot will be used for coding support, and general-purpose large language models (LLMs) for the writing-related uses. The design, the analysis, and the text of the report remain our own work.
 
-\placeholder{[Planned use of AI tools]}
+\renewcommand{\arraystretch}{1.3}
+{\small
+\begin{longtable}{|*{4}{>{\raggedright\arraybackslash}p{0.215\textwidth}|}}
+\caption{Planned use of AI tools and retention of responsibility}\label{tab:ai}\\
+\hline
+\textbf{Code writing (Copilot)} &
+\textbf{Literature discovery (LLM)} &
+\textbf{Proofreading of the report (LLM)} &
+\textbf{Spotting errors in the report (LLM)} \\
+\hline
+\endfirsthead
+\hline
+\textbf{Code writing (Copilot)} &
+\textbf{Literature discovery (LLM)} &
+\textbf{Proofreading of the report (LLM)} &
+\textbf{Spotting errors in the report (LLM)} \\
+\hline
+\endhead
+Test-based assessment of code quality, with a test base scaffolded by us, plus human re-reading of the code &
+Human re-reading of the literature that is found &
+Human check of the text after proofreading &
+No content is taken from the AI, and we only verify the claims it raises \\
+\hline
+\end{longtable}
+}
+
+Proofreading covers language uniformity and coherence checks. For error spotting, the LLM is asked to challenge what we write in the report.
 
 \section{Project planning and feasibility}
 
-\guidance{The purpose of this section is to make the research plan concrete and actionable, so you can start your work as soon as you receive the “green light” from your mentor. This material will not be part of the final report unless it is scientifically relevant to the conducted method.}
-
 \subsection{Work tasks and milestones}
 
-\guidance{Describe how to carry out the research work by breaking it down into tasks that can be carried out in sequence or in parallel. You can explain with words or in a graph how these tasks are connected to each other. The completion of each task (or the most important ones) should be associated with milestones. Specify the milestones and when you plan to reach them, so you can track your progress throughout the project.}
+The project runs for eight weeks, from 2 October to 26 November 2026. The implementation tasks are sequential, since each one builds on the previous one: the simulator, then the flocking and sensing models, then the baselines, then the decentralized auction, and finally the failure injection. Report writing runs in parallel with all of them. Table~\ref{tab:milestones} lists the milestones, their dates, and the cumulative completion of the experiment. The percentages are estimates based on planned effort and will be revisited at each mentor check-in.
 
-\placeholder{[Work tasks, milestones, and rough schedule]}
+\renewcommand{\arraystretch}{1.2}
+{\small
+\begin{longtable}{
+  |>{\raggedright\arraybackslash}p{0.07\textwidth}
+  |>{\raggedright\arraybackslash}p{0.17\textwidth}
+  |>{\raggedright\arraybackslash}p{0.50\textwidth}
+  |>{\raggedleft\arraybackslash}p{0.12\textwidth}|
+}
+\caption{Milestones, schedule, and cumulative completion of the experiment}\label{tab:milestones}\\
+\hline
+\textbf{No.} & \textbf{Period} & \textbf{Milestone} & \textbf{Completion} \\
+\hline
+\endfirsthead
+\hline
+\textbf{No.} & \textbf{Period} & \textbf{Milestone} & \textbf{Completion} \\
+\hline
+\endhead
+M1 & 2--15 Oct (weeks 1--2) & Simulation context set up, and code that simulates the drones (kinematics, logging, scenario generator) and gives first insights from the simulation & 15\% \\ \hline
+M2 & 16--22 Oct (week 3) & Flocking, collision avoidance, sensor noise, and cooperative localization, giving a coordinated multi-drone flight model & 30\% \\ \hline
+M3 & 23--29 Oct (week 4) & Non-cooperative and centralized baselines implemented, with baseline benchmark results & 45\% \\ \hline
+M4 & 30 Oct--5 Nov (week 5) & Decentralized auction with consensus implemented and working & 60\% \\ \hline
+M5 & 6--12 Nov (week 6) & Failure injection, heartbeat timeouts, and re-auctioning validated, and pilot run completed to check the number of seeds & 75\% \\ \hline
+M6 & 13--19 Nov (week 7) & Main batch run for all conditions, and metrics extracted into the raw dataset & 90\% \\ \hline
+M7 & 20--26 Nov (week 8) & Statistical analysis and figures completed, final report submitted, and code repository made public & 100\% \\ \hline
+\end{longtable}
+}
+
+The first week also includes the mentor's feedback on this plan. Meetings with the mentor take place every second week.
 
 \subsection{Allocation of responsibilities}
 
-\guidance{Specify how the work will be divided within the group. Which work tasks from Section 3.1 are carried out jointly and which are done separately (e.g., in parallel)? How will alignment between the tasks and progress monitoring be done? Even if the work is divided among the group members, both students must be able to explain the entire project during the final examination and be actively involved in analyzing the results.}
+The tasks are carried out in parallel along the lines shown in Table~\ref{tab:responsibilities}. Emilio writes the code, and Andy maintains the relationship with the project partner and mainly focuses on the report. Both check the results and proofread each other's work.
 
-\placeholder{[Allocation of responsibilities and means of collaboration]}
+\renewcommand{\arraystretch}{1.2}
+{\small
+\begin{longtable}{
+  |>{\raggedright\arraybackslash}p{0.38\textwidth}
+  |>{\raggedright\arraybackslash}p{0.25\textwidth}
+  |>{\raggedright\arraybackslash}p{0.25\textwidth}|
+}
+\caption{Allocation of responsibilities}\label{tab:responsibilities}\\
+\hline
+\textbf{Activity} & \textbf{Emilio} & \textbf{Andy} \\
+\hline
+\endfirsthead
+\hline
+\textbf{Activity} & \textbf{Emilio} & \textbf{Andy} \\
+\hline
+\endhead
+Code: simulator, allocation strategies, failure injection, and experiment scripts & Writes & Checks the results \\ \hline
+Running the experiments and extracting metrics & Responsible & Checks the results \\ \hline
+Relationship with the project partner (RSI Europe) & Informed & Responsible \\ \hline
+Analysis and interpretation of the results & \multicolumn{2}{c|}{Joint} \\ \hline
+Report writing & Contributes & Mainly responsible \\ \hline
+Proofreading & Proofreads Andy's work & Proofreads Emilio's work \\ \hline
+Synchronization meetings and mentor check-ins & \multicolumn{2}{c|}{Joint} \\ \hline
+\end{longtable}
+}
+
+Alignment and progress monitoring are done through the existing Git repository, two synchronization meetings per week, and a check-in with the mentor every second week. Because both of us check the results and proofread each other's work, we will both be able to explain the entire project at the final examination.
 
 \subsection{Implementational risks and mitigation strategies}
 
-\guidance{Describe the largest risks and uncertainties in the implementation of the project. This could be experiments that fail, high computational complexity making it hard to run algorithms, or errors in interview questions. Identify approximately three such risks and describe a mitigation strategy for each one, answering the questions: How can you minimize the risk of it happening? What is the backup plan if it indeed happens?}
+Table~\ref{tab:risks} lists the three main risks, how we will reduce the chance that each occurs, and the backup plan if it does.
 
-\placeholder{[Risks and mitigation]}
-
-\unnumberedheading{References}
+\renewcommand{\arraystretch}{1.2}
+{\small
+\begin{longtable}{
+  |>{\raggedright\arraybackslash}p{0.20\textwidth}
+  |>{\raggedright\arraybackslash}p{0.34\textwidth}
+  |>{\raggedright\arraybackslash}p{0.34\textwidth}|
+}
+\caption{Implementational risks and mitigation strategies}\label{tab:risks}\\
+\hline
+\textbf{Risk} & \textbf{Prevention} & \textbf{Backup plan} \\
+\hline
+\endfirsthead
+\hline
+\textbf{Risk} & \textbf{Prevention} & \textbf{Backup plan} \\
+\hline
+\endhead
+High computational complexity of the simulations &
+Use GPU computing on the AMD Radeon Pro 5300M of Emilio's MacBook, and estimate the run time early with the pilot run &
+If the compute is still insufficient, use the HPC clusters of KTH or Politecnico di Milano. If that is also insufficient, run a smaller simulation, with fewer drones and shorter simulated time spans \\ \hline
+Instability of the decentralized auction, such as conflicting assignments or repeated re-auctions &
+Use leases, tie-breaking by drone identifier, and consensus rounds, and test the protocol on small scenarios before the full runs &
+Simplify the protocol to single-hop first-price auctions without multi-hop consensus, and report the restriction \\ \hline
+Delays in the implementation &
+Build a minimal version of each component first, and track progress against the milestones at the weekly synchronization meetings &
+Drop secondary elements, such as the detailed sensor noise model or distributed fusion, and use a simpler localization model for all strategies \\ \hline
+\end{longtable}
+}
 
 \begin{thebibliography}{9}
 
