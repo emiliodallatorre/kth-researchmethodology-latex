@@ -204,7 +204,9 @@ The metrics are defined as follows:
     \]
 \end{itemize}
 
-Pairwise statistical differences between allocation strategies will be assessed using paired Student's $t$-tests for normally distributed metrics and Wilcoxon signed-rank tests when normality assumptions are violated (verified via Shapiro-Wilk tests). Effect sizes (Cohen's $d$ or rank-biserial correlations) and 95\% confidence intervals will accompany all comparisons.
+Because the effect of the allocation strategy may depend on swarm size and failure condition, the primary statistical analysis is a full-factorial ANOVA per metric, with strategy, swarm size $N$, and failure condition as factors, including all interaction terms, and the random seed as a blocking factor, since all strategies are evaluated on the same seeds. RQ1 uses the nominal-condition data with strategy and $N$ as factors, while RQ2 uses the failure-condition data with strategy, $N$, and failure type (random or targeted) as factors. The communication range $R_c$ is held at a fixed reference level in these models and its effect is analyzed separately for $M_{\mathrm{comm}}$ and for the decentralized strategy. Residual normality and homoscedasticity are checked with Shapiro-Wilk tests and residual plots, and a log transformation is applied to time and distance metrics when needed. If the assumptions remain violated, the aligned rank transform ANOVA is used as the non-parametric alternative.
+
+A significant interaction is interpreted through simple-effects comparisons: pairwise differences between strategies are tested within each combination of $N$ and failure condition using paired Student's $t$-tests for normally distributed differences and Wilcoxon signed-rank tests otherwise, with Holm correction for multiple comparisons. Main effects are interpreted on their own only when the corresponding interactions are not significant. Partial $\eta^2$ is reported for the ANOVA terms, and Cohen's $d$ or rank-biserial correlations together with 95\% confidence intervals accompany all pairwise comparisons.
 
 The presentation of results will center on three planned analytical figures:
 \begin{enumerate}
