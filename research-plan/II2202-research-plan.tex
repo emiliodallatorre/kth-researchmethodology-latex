@@ -122,7 +122,17 @@ Workload balance and communication overhead, including its growth with swarm siz
 
 \textbf{Scope and limitations:} The study evaluates coordination mechanisms in a simulated two-dimensional environment using point-mass vehicle dynamics. The study does not model aerodynamics, flight-stack firmware, or video pipelines, and it does not address electronic warfare or weaponization. The coordination models are relevant to civilian missions such as environmental monitoring or industrial inspection.
 
-\placeholder{[Objectives (SMART): to be defined]}
+The objectives are the actions needed to answer RQ1 and RQ2. Each one has a measurable completion criterion and a deadline that matches a milestone in Table~\ref{tab:milestones}. O1 to O5 build the simulation testbed, and O6 and O7 produce and analyze the evidence. All implementation objectives are developed test-first and are checked by the continuous integration pipeline.
+
+\begin{enumerate}[label=\textbf{O\arabic*:}]
+    \item By 15 October, implement a 2D simulator with point-mass dynamics, a scenario generator, and event logging, and verify with unit tests that the same seed always gives identical logs
+    \item By 22 October, add flocking, collision avoidance, noisy sensing, and cooperative localization, and verify that the drones complete nominal test missions for $N \in \{5, 10, 20\}$ without collisions
+    \item By 29 October, implement the non-cooperative and centralized baselines, and obtain benchmark results for $T_{\mathrm{mission}}$, $D_{\mathrm{total}}$, and $R_{\mathrm{comp}}$ under nominal conditions
+    \item By 5 November, implement the decentralized auction with consensus, and verify that it gives conflict-free assignments in all test scenarios across the communication ranges
+    \item By 12 November, implement failure injection, heartbeat monitoring, and re-auctioning, and run a pilot to confirm or adjust the number of seeds
+    \item By 19 November, run the full batch of all strategies, swarm sizes, communication ranges, and failure conditions with the confirmed number of seeds, and extract all metrics into a single dataset
+    \item By 26 November, run the factorial ANOVA and the pairwise tests, produce the three planned figures, and report whether H1 and H2 are supported, as answers to RQ1 and RQ2
+\end{enumerate}
 
 \section{Research method}
 
@@ -168,7 +178,10 @@ Independent variables systematically varied across experiments include:
 
 The simulator will log vehicle trajectories, message counts and sizes, auction events, heartbeats, and task completion times as time-stamped events.
 
+The simulator will be written in Python on top of modern, actively maintained open-source scientific libraries. The performance-critical kernels, such as the neighbor searches, the flocking forces, and the bid computations, will be compiled with Numba or Taichi. Numba provides just-in-time compilation and parallelization on multicore CPUs, and Taichi can additionally run the kernels on a GPU. The final choice between them will be made when the first kernels are profiled. Library versions will be pinned so that the experiments can be reproduced.
+
 \subsection{Work procedure and data collection}
+\label{sec:procedure}
 
 The decentralized auction protocol follows the usual phases of market-based allocation, extended with a consensus step:
 \begin{itemize}
@@ -180,6 +193,8 @@ The decentralized auction protocol follows the usual phases of market-based allo
 \end{itemize}
 
 Data collection will run in automated batch scripts, with 30 pseudorandom seeds per parameter combination as the initial number of repetitions. The justification and the verification of this number are described in Section~\ref{sec:analysis}.
+
+The software will be developed following test-driven development. For each component, such as the dynamics, the flocking model, the allocation strategies, and the failure injection, the automated tests are written first, and the implementation is then written to pass them. The tests cover, for example, the reproducibility of runs for a given seed, collision-free flight in reference scenarios, and conflict-free assignments in the auction. A continuous integration pipeline will run the full test suite and a set of short reference simulations on every commit, so that regressions are detected immediately. A continuous delivery pipeline will build the versioned simulator, run the batch experiments, and generate the datasets and figures from the tagged versions of the repository, so that every reported result can be traced to a specific version of the code and of its configuration.
 
 \subsection{Data analysis and quality assurance}
 \label{sec:analysis}
@@ -222,7 +237,7 @@ The results will be presented in three main figures:
     \item Scaling curves plotting total transmitted bytes versus swarm size $N$, to compare how communication grows for centralized broadcasts and for local auction-consensus rounds
 \end{enumerate}
 
-Threats to validity will be reduced by fixing the random seeds, using identical initial conditions for all strategies, and running sensitivity sweeps over the main parameters. Ethical and dual-use concerns are limited by keeping the scope to abstract point-mass kinematics and civilian applications.
+Threats to validity will be reduced by fixing the random seeds, using identical initial conditions for all strategies, and running sensitivity sweeps over the main parameters. Coding errors will be limited by the test-driven development and the continuous integration pipeline described in Section~\ref{sec:procedure}. Ethical and dual-use concerns are limited by keeping the scope to abstract point-mass kinematics and civilian applications.
 
 \subsection{Use of AI tools}
 
@@ -344,7 +359,7 @@ Table~\ref{tab:risks} lists the three main risks, how we will reduce the chance 
 \hline
 \endhead
 High computational complexity of the simulations &
-Use GPU computing on the AMD Radeon Pro 5300M of Emilio's MacBook, and estimate the run time early with the pilot run &
+Use GPU computing on the AMD Radeon Pro 5300M of Emilio's MacBook, compile the simulation kernels with Numba or Taichi, and estimate the run time early with the pilot run &
 If the compute is still insufficient, use the HPC clusters of KTH or Politecnico di Milano. If that is also insufficient, run a smaller simulation, with fewer drones and shorter simulated time spans \\ \hline
 Instability of the decentralized auction, such as conflicting assignments or repeated re-auctions &
 Use leases, tie-breaking by drone identifier, and consensus rounds, and test the protocol on small scenarios before the full runs &
