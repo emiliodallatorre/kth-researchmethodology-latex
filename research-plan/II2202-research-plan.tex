@@ -174,10 +174,10 @@ The decentralized auction protocol follows the canonical phases of market-based 
     \item \textbf{Heartbeat monitoring and failure recovery:} Agents emit periodic heartbeats; if an agent stops transmitting during an active task, neighbors timeout, declare the contract void, and initiate a re-auction
 \end{itemize}
 
-Data collection runs in automated batch scripts across 30 pseudorandom seeds per parameter combination to achieve adequate statistical power.
+Data collection runs in automated batch scripts across 30 pseudorandom seeds per parameter combination as the initial number of repetitions. The justification and the verification of this number are described in Section~\ref{sec:analysis}.
 
 \subsection{Data analysis and quality assurance}
-
+\label{sec:analysis}
 The collected data will be analyzed using standard quantitative robotics and systems metrics, which are mapped to the research questions as follows:
 
 \begin{itemize}
@@ -207,6 +207,8 @@ The metrics are defined as follows:
 Because the effect of the allocation strategy may depend on swarm size and failure condition, the primary statistical analysis is a full-factorial ANOVA per metric, with strategy, swarm size $N$, and failure condition as factors, including all interaction terms, and the random seed as a blocking factor, since all strategies are evaluated on the same seeds. RQ1 uses the nominal-condition data with strategy and $N$ as factors, while RQ2 uses the failure-condition data with strategy, $N$, and failure type (random or targeted) as factors. The communication range $R_c$ is held at a fixed reference level in these models and its effect is analyzed separately for $M_{\mathrm{comm}}$ and for the decentralized strategy. Residual normality and homoscedasticity are checked with Shapiro-Wilk tests and residual plots, and a log transformation is applied to time and distance metrics when needed. If the assumptions remain violated, the aligned rank transform ANOVA is used as the non-parametric alternative.
 
 A significant interaction is interpreted through simple-effects comparisons: pairwise differences between strategies are tested within each combination of $N$ and failure condition using paired Student's $t$-tests for normally distributed differences and Wilcoxon signed-rank tests otherwise, with Holm correction for multiple comparisons. Main effects are interpreted on their own only when the corresponding interactions are not significant. Partial $\eta^2$ is reported for the ANOVA terms, and Cohen's $d$ or rank-biserial correlations together with 95\% confidence intervals accompany all pairwise comparisons.
+
+The number of seeds is a practical starting point that is verified, not assumed. For a paired comparison with a two-sided significance level of 0.05 and a power of 0.80, 30 seeds can detect an effect of approximately Cohen's $d = 0.5$, a medium effect. Before the main batch, and once failure injection is working, a pilot run with a small number of seeds on a representative subset of conditions estimates the standard deviation of the paired differences for $T_{\mathrm{mission}}$, $C_{\mathrm{fail}}$, and $R_{\mathrm{comp}}$. From these estimates the number of seeds required to detect the smallest effect of interest is recomputed. If it exceeds 30, the number of seeds is increased accordingly, within the limit set by the compute budget. After the main batch, the width of the 95\% confidence intervals is checked to confirm that the precision is sufficient to separate the strategies. The final number of seeds and its justification are documented in the report.
 
 The presentation of results will center on three planned analytical figures:
 \begin{enumerate}
