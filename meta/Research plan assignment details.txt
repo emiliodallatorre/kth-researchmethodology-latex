@@ -1,0 +1,86 @@
+01/10/26, 10:57
+
+Research Plan
+
+Research Plan
+01/10/2026
+
+Attempt 1
+
+In Progress
+NEXT UP: Submit assignment
+
+Add comment
+
+Unlimited Attempts Allowed
+Details
+The research plan is a formative assignment, but the important second step in your project work, where you turn the
+previous project proposal and the feedback you received into a detailed and implementable plan for the remainder of the
+project period. Revise the scientific framing and research questions, then describe the research design, data, or other
+sources of evidence/data, work procedure, planned analysis, quality-assurance measures, and intended use of AI tools in
+enough detail that you and your mentor can judge whether the project can realistically answer the research questions and
+be carried out within the scope of this course. You will also practice important practicalities such as creating a detailed
+work plan, allocating responsibilities within the group, and identifying the main implementation risks and mitigation
+strategies.
+Major concerns about feasibility or methodology may require revision and resubmission before the project proceeds.
+Note: You are most welcome to reuse text and images from your project proposal whenever relevant - no rephrasing is
+needed. It is recommended that you meet with your mentor teacher a few days before the deadline and ask for feedback
+on anything that you are uncertain about.
+You must use one of the following templates:
+Word template: II2202_Research_plan_Template_2026.docx (https://canvas.kth.se/courses/63857/files/10717730?
+wrap=1)
+
+LaTeX template: https://www.overleaf.com/read/hqtjjsjmfdgt#2a84db
+(https://www.overleaf.com/read/hqtjjsjmfdgt#2a84db)
+
+Hint: When you have a full draft, please follow the important steps mentioned in the assignment Project proposal
+(https://canvas.kth.se/courses/63857/assignments/393680) to further enhance it. This includes deleting the instructions and
+having a correct file header, date, document name, etc.
+Before the deadline of this assignment, you must have done all the quizzes that have earlier deadlines.
+
+Next step (after the deadline)
+You will receive feedback from your mentor teacher after the deadline, and you are expected to revise your research plan
+accordingly. If you are uncertain about how to handle the feedback, then you should prepare different options and show
+them to your mentor.
+There are two main outcomes:
+A) Accepted: Your report is deemed sufficiently clear and realistic to be implementable. You can then go ahead and carry
+out your project based on your (revised) research plan.
+B) Revise and resubmit: Your mentor teacher finds the project plan too vague, unrealistic, or unimplementable. In this
+case, you need to resubmit your revised research plan to this assignment for another review. Do not worry that the
+deadline has passed since Canvas accepts submissions even after it. However, please notify your mentor by email when
+you have submitted it.
+Outcome B is not a failure but occurs in many groups and is part of the learning process. It frequently happens when the
+research problem/questions are missing or stated in such a way that the proposed methodology cannot give a scientific
+
+https://canvas.kth.se/courses/63857/assignments/393684
+
+1/2
+
+01/10/26, 10:57
+
+Research Plan
+
+solution/answer. Take the feedback that you have received seriously—otherwise, you might get your report rejected
+multiple times, and then it will become challenging to catch up with the rest of the course's timeline.
+
+Keep in mind, this submission will count for everyone in your Project Groups group.
+
+Choose a file to upload
+
+or
+
+Webcam Photo
+Canvas Files
+
+(https://canvas.kth.se/courses/63857/modules/items/1540872)
+
+https://canvas.kth.se/courses/63857/assignments/393684
+
+Submit
+assignment
+
+(https://canvas.kth.se/courses/63857/modules/items/1540874
+
+2/2
+
+
