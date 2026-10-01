@@ -1,4 +1,7 @@
-# GitHub Copilot Instructions
+# Copilot Instructions
 
-- **Do not compile the PDF:** Never compile the LaTeX documents or generate PDFs automatically (e.g., do not run `pdflatex`, `latexmk`, `xelatex`, `lualatex`, or build tools to produce PDFs).
-- **Ask before compiling:** If compiling the PDF is needed or would be helpful to verify changes or diagnose errors, always ask the user for permission first before executing any compilation command.
+- **Never compile LaTeX**: Do not run `latexmk`, `pdflatex`, or any other compilation commands.
+- **Title casing**: Always use sentence casing for all headings and titles (e.g. `\section{Analysis and strategic options}`, not Title Casing or Word Casing).
+- **List punctuation**: Do not end bullet points (`itemize`) or numbered items (`enumerate`) with periods or commas.
+- **Appendix spacing & layout**: Space is not constrained in the appendix, so tables and visual artifacts can be anchored more aggressively (`[htbp]`, `[h!]`) and presented with detailed, schematic tabular layouts.
+- **Tone & Style**: Keep language simple, formal, and objective. Never invent data or claims. Clarify anything uncertain with the user.
