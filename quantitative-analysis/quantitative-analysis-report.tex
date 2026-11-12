@@ -1,0 +1,212 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[margin=0.85in,headheight=15pt,headsep=22pt,footskip=26pt]{geometry}
+\usepackage[default]{sourcesanspro}
+\usepackage{setspace}
+\usepackage{titlesec}
+\usepackage{fancyhdr}
+\usepackage{lastpage}
+\usepackage{microtype}
+\usepackage{enumitem}
+\usepackage{amsmath}
+\usepackage{array}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{caption}
+\usepackage[hidelinks]{hyperref}
+
+\definecolor{reportblue}{HTML}{005A8D}
+\setstretch{1}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{6pt}
+\raggedbottom
+
+\setlist[itemize]{leftmargin=1.5em,itemsep=2pt,topsep=3pt,parsep=0pt}
+\setlist[enumerate]{leftmargin=1.7em,itemsep=4pt,topsep=3pt,parsep=0pt}
+\titleformat{\section}
+  {\color{reportblue}\fontsize{14}{16.5}\selectfont\bfseries}
+  {\thesection}{0.8em}{}
+\titlespacing*{\section}{0pt}{10pt}{3pt}
+\titleformat{\subsection}
+  {\color{reportblue}\fontsize{12}{14}\selectfont\bfseries}
+  {\thesubsection}{0.8em}{}
+\titlespacing*{\subsection}{0pt}{7pt}{2pt}
+\captionsetup{font=small,labelfont={bf,color=reportblue},skip=4pt}
+
+\pagestyle{fancy}
+\fancyhf{}
+\renewcommand{\headrulewidth}{0pt}
+\renewcommand{\footrulewidth}{0pt}
+\fancyhead[L]{\fontsize{9}{11}\selectfont Quantitative methods exercise}
+\fancyhead[R]{\fontsize{9}{11}\selectfont Sailing performance analysis}
+\fancyfoot[R]{\fontsize{8.5}{10}\selectfont \thepage\ (\pageref{LastPage})}
+
+\begin{document}
+
+{\color{reportblue}\fontsize{18}{21}\selectfont\bfseries
+Exploring sailing performance with a generalized additive model\par}
+\vspace{4pt}
+{\fontsize{10}{12}\selectfont
+\textbf{Authors:} Emilio Dalla Torre and Andy Duly\hfill
+\textbf{Dataset:} Vakaros Atlas 2 sailing logs\par}
+\vspace{8pt}
+\hrule height 0.6pt
+\vspace{8pt}
+
+\textbf{Abstract.}
+We examine how measured sailing conditions relate to speed over ground (SOG) in a Vakaros Atlas 2 data log used by the PoliMi Sailing Team project. The log contains 34,830 timestamped observations from a sailing session on 12 July 2025. We describe the data collection, variables, preprocessing, exploratory plots, and a generalized additive model (GAM) fitted to the processed data. We evaluate the model using a sequential split, training on earlier observations and testing on later ones. The results are exploratory because the data cover a limited set of sailing conditions.
+
+\section{Introduction}
+
+The PoliMi Sailing Team develops high-performance sailing prototypes for the Foiling SuMoth Challenge, including its 2025 prototype ALTEA. A Moth-class boat can sail in displacement mode or foil above the water. By analyzing how sailing conditions relate to speed, we can study performance beyond isolated top-speed observations and provide a basis for later velocity-made-good (VMG) analysis.
+
+We use sailing measurements recorded on a Wasp with a \href{https://vakaros.com/en-eu/products/atlas2}{Vakaros Atlas 2}. The device combines a dual-band GNSS receiver, capable of 25 Hz, with an inertial measurement unit (IMU). It logs position and motion measurements onboard, including acceleration, rotation, and heading-related data, for analysis after sailing. The resulting data also contain wind-related measurements. They include maneuvers and changes of sailing mode, while wind readings are missing at some timestamps.
+
+Our analysis question is: \emph{How are measured sailing-state variables associated with SOG in the available session, and how well does a flexible statistical model describe that relationship?} We explore the recorded variables, fit and interpret a statistical model, and consider what additional data would help us draw more reliable conclusions.
+
+\section{Dataset and variables}
+
+We analyze a CSV export with 34,830 rows spanning 11:38:08 to 13:34:15 UTC on 12 July 2025. Each row contains timestamped position, SOG, course over ground (COG), heading, Heel, Trim, and wind-related fields, including true wind angle (TWA), true wind direction (TWD), and true wind speed (TWS). The median interval between timestamps is about 0.20 seconds, or approximately 5 observations per second, with occasional longer gaps. This describes the spacing in our exported data, rather than the GNSS receiver's maximum frequency.
+
+Figure~\ref{fig:route} shows the route derived from the recorded coordinates, which place the session near Dervio on Lake Como. The speed scale shows that SOG varies along the route. Table~\ref{tab:variables} defines the outcome and predictors used in our analysis and summarizes their expected properties.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.70\linewidth]{figures/notebook_track_map.png}
+\caption{Route from the July CSV, with SOG shown by colour. The embedded basemap credits OpenStreetMap contributors.}
+\label{fig:route}
+\end{figure}
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{Variables considered for the exploratory model}
+\label{tab:variables}
+\begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}p{1.15in} >{\raggedright\arraybackslash}p{0.8in} X X}
+\toprule
+\textbf{Variable} & \textbf{Role} & \textbf{Meaning and unit} & \textbf{Expected properties before analysis} \\
+\midrule
+SOG & Dependent & Speed over ground, knots & Continuous and non-negative; likely to vary with sailing state, with transient dips during maneuvers or transitions \\
+Heel & Independent & Lateral boat tilt, degrees & Continuous; an association with speed is plausible but likely nonlinear and dependent on sailing mode \\
+Trim & Independent & Fore-aft boat pitch, degrees & Continuous; boat attitude may have a useful operating range rather than a monotonic effect \\
+TWA & Independent & True wind angle, degrees & Signed angle; speed may vary across points of sail, and the circular boundary needs careful treatment \\
+TWS & Independent & True wind speed, knots & Expected to help explain speed if it is sufficiently complete and varies across the session \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Before inspecting the data, we expected SOG to vary nonlinearly with wind angle and boat attitude. We expected TWS to provide useful context, but not necessarily to explain much if the session covered only a narrow wind range. We also expected the observations to include short-lived speed changes during maneuvers and transitions. These expectations guide the exploratory analysis; they are not conclusions to impose on the data.
+
+\section{Data preparation and exploratory analysis}
+
+\subsection{Loading and preprocessing}
+
+We use Python in a Jupyter Notebook to load and analyze the data. We initially restrict \(|\mathrm{TWA}|\) to between \(30^\circ\) and \(150^\circ\), leaving 19,841 rows from the original 34,830 before further processing. We remove observations with missing TWA, recalculate TWA from TWD and COG, and smooth SOG with an 11-sample rolling mean. At the timestamp-derived median interval of 0.20 seconds, the smoothing window represents roughly 2.2 seconds and reduces brief fluctuations while preserving broader changes in speed.
+
+We fit the GAM to the processed data, using Heel, Trim, TWA, and TWS as predictors and SOG as the response. We use signed TWA as a numeric predictor rather than the sine and cosine columns produced during preprocessing. This representation does not explicitly encode the circular nature of the angle.
+
+\subsection{Exploratory observations}
+
+Table~\ref{tab:summary} summarizes the raw variables. SOG has a broad range, including zero-speed observations, while Heel and Trim contain extreme values that are inconsistent with ordinary steady sailing. Those extremes support checking measurement quality and explicitly documenting any filters. TWA and TWS are incomplete: 12,988 rows lack a finite TWA value and 3,337 lack a finite TWS value. TWS varies in the observed records, but most observations lie in a relatively narrow range compared with its overall possible range.
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{Descriptive statistics in the July CSV before model filtering}
+\label{tab:summary}
+\begin{tabular}{lrrrrr}
+\toprule
+\textbf{Variable} & \textbf{Valid \(n\)} & \shortstack{\textbf{Missing /}\\\textbf{non-finite}} & \textbf{Mean} & \textbf{SD} & \textbf{Range} \\
+\midrule
+SOG (knots) & 34,830 & 0 & 10.38 & 6.51 & 0--23.00 \\
+Heel (degrees) & 34,830 & 0 & 0.00 & 28.09 & \(-99.13\)--105.12 \\
+Trim (degrees) & 34,830 & 0 & 0.28 & 3.20 & \(-34.16\)--15.59 \\
+TWA (degrees) & 21,842 & 12,988 & \(-4.09\) & 78.47 & \(-179.96\)--179.66 \\
+TWS (knots) & 31,493 & 3,337 & 14.95 & 1.68 & 12.00--18.00 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Figure~\ref{fig:smoothing} compares original and smoothed SOG. The smoothed series follows the main high- and low-speed periods while reducing short-lived variation. It also makes clear that the session includes sustained slow periods and abrupt transitions, rather than only steady foiling conditions.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\linewidth]{figures/notebook_sog_smoothing.png}
+\caption{Original and smoothed SOG over the recorded session. Short-lived fluctuations are reduced, while transitions between higher- and lower-speed periods remain visible.}
+\label{fig:smoothing}
+\end{figure}
+
+Figure~\ref{fig:tws} shows the distribution of TWS in the processed data. Wind speed is not constant in the July CSV, but observations cluster around 15 knots and the session does not provide a broad range of wind conditions. The predictor can contribute to the fitted model within this sample, but these data alone provide limited evidence about performance at substantially different wind speeds.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.78\linewidth]{figures/notebook_tws_distribution.png}
+\caption{TWS histogram for the processed data. Most observations are concentrated in a limited wind-speed range.}
+\label{fig:tws}
+\end{figure}
+
+The initial TWA filter leaves 19,841 observations before further processing. TWS varies within the available data, but the concentration of observations means that model behavior outside the observed range would be extrapolation. In addition, measurements sampled repeatedly within one session are temporally related, so the number of rows should not be interpreted as the number of independent trials.
+
+\section{Statistical method}
+
+We use a generalized additive model to allow nonlinear relationships between the candidate variables and SOG. In simplified form, the model is
+\[
+\begin{aligned}
+\mathrm{SOG}_i =\; &\beta_0
++ s_1(\mathrm{Heel}_i)
++ s_2(\mathrm{Trim}_i) \\
+&+ s_3(\mathrm{TWA}_i)
++ s_4(\mathrm{TWS}_i)
++ \varepsilon_i,
+\end{aligned}
+\]
+where each \(s_j\) is a smooth function estimated from the data and \(\varepsilon_i\) represents variation not captured by the model. The additive form allows each predictor to have a curved association with SOG. Representing TWA as a signed numeric angle may introduce a discontinuity near the angular boundary.
+
+We divide the processed observations sequentially into training and test sets, using earlier observations for training and later observations for evaluation. We summarize performance with mean absolute error (MAE), root mean squared error (RMSE), and \(R^2\). MAE is the average absolute prediction error, RMSE gives larger errors more influence, and \(R^2\) compares predictive fit with a constant-mean baseline. A sequential split preserves time order, but adjacent observations can still be related and a held-out session would provide a stronger test of generalization.
+
+\section{Results}
+
+Our GAM achieved a training pseudo-\(R^2\) of 0.662. On the later observations in the sequential test split, it achieved \(R^2=0.591\), RMSE \(=3.915\) knots, and MAE \(=3.042\) knots. These results indicate that the fitted model captures part of the observed variation, while prediction errors remain meaningful relative to the SOG range.
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{Training and test results for our GAM}
+\label{tab:metrics}
+\begin{tabular}{lr}
+\toprule
+\textbf{Measure} & \textbf{Reported value} \\
+\midrule
+Observations after initial TWA filter & 19,841 \\
+Training observations after Heel/Trim filter & 13,418 \\
+Test observations & 3,969 \\
+Training pseudo-\(R^2\) & 0.662 \\
+Test \(R^2\) & 0.591 \\
+Test RMSE & 3.915 knots \\
+Test MAE & 3.042 knots \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Our model is descriptive and predictive, not causal: it identifies associations among the recorded variables but cannot show that changing one sailing variable alone will produce the predicted change in SOG. The test \(R^2\) does not establish that the model will generalize to another session, particularly because training and test observations come from the same sailing session.
+
+Figure~\ref{fig:predictions} shows measured and predicted SOG for the sequential test split. The displayed traces include raw values and smoothed visualizations of the test observations and predictions. The predictions follow some broad speed changes but do not capture every transition or short-lived fluctuation. Residual diagnostics and validation on an independent session would help determine whether errors are systematic and generalize to new conditions.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\linewidth]{figures/notebook_actual_vs_pred.png}
+\caption{Measured and predicted SOG for the sequential test split, shown in time order.}
+\label{fig:predictions}
+\end{figure}
+
+We can use modeled speed as a later step toward VMG optimization.
+
+\section{Discussion and conclusion}
+
+The results partly match our expectations. SOG varies substantially, and the time plot shows both sustained faster sailing and slow or transitional periods. Heel, Trim, TWA, and TWS all have plausible links to speed, and a GAM is suitable for representing curved associations. However, our results do not establish which predictor contributes most, and the test errors show that the model does not capture all the variation. The most useful measurements for this question are SOG as the outcome, TWA as a description of sailing direction relative to the wind, and Heel and Trim as indicators of boat attitude. TWS adds environmental context, but its missing values and concentration around a relatively narrow range limit what this single session can reveal about wind-strength effects.
+
+More data would be beneficial if it added independent sessions, a broader range of wind speeds and angles, and clearly identified sailing modes—not merely more adjacent measurements from the same interval. Additional sessions could show whether the observed associations recur across days, conditions, and equipment setups. More reliable wind measurements would help separate wind effects from changes in handling and environment. We should not generalize these results beyond this log and its preprocessing: although our sequential split preserves time order, observations within the test period may remain dependent, and performance on other sessions is unknown. Our model is therefore a useful exploratory result, not a validated performance or tactical recommendation.
+
+\end{document}
