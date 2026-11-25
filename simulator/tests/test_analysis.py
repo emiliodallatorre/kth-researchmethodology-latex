@@ -104,6 +104,20 @@ def test_analysis_validates_manifest_and_dirty_code(tmp_path):
         load_trials(path, allow_dirty=True)
 
 
+def test_analysis_rejects_partially_completed_batch(tmp_path):
+    path = build_batch(tmp_path)
+    data = pd.read_csv(path)
+    removed = data.iloc[-1]["configuration_hash"]
+    data.iloc[:-1].to_csv(path, index=False)
+    manifest = path.with_name("configurations.jsonl")
+    import json
+    records = manifest.read_text().splitlines()
+    manifest.write_text("\n".join(line for line in records
+                                  if json.loads(line)["configuration_hash"] != removed) + "\n")
+    with pytest.raises(ValueError, match="batch is incomplete"):
+        load_trials(path)
+
+
 def test_analysis_cli_handles_incomplete_trials_and_writes_figures(tmp_path):
     path = build_batch(tmp_path / "trials")
     output = tmp_path / "analysis"

@@ -1,5 +1,6 @@
 import csv
 import fcntl
+from dataclasses import asdict
 import json
 import subprocess
 import sys
@@ -90,6 +91,7 @@ def test_nominal_pilot_example_covers_the_planned_grid():
     config = BatchConfig.from_dict(json.loads(path.read_text(encoding="utf-8")))
     assert len(list(trial_configs(config))) == 75
     assert config.failure_conditions == ("nominal",)
+    assert BatchConfig.from_dict(json.loads(json.dumps(asdict(config)))) == config
 
 
 def test_resume_preserves_completed_rows_and_rejects_mismatched_configuration(tmp_path, monkeypatch):

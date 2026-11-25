@@ -125,13 +125,15 @@ standard deviations. `--effect-size` sets the standardized effect; its default
 of 0.5 is provisional and must be confirmed before the main study. Cells with
 insufficient pairs or zero paired variance are explicitly marked.
 
-The analysis requires `configurations.jsonl` beside the trial CSV, rejects
-mixed commits or incompatible settings, and refuses dirty-code runs unless
+The analysis requires `configurations.jsonl` beside the trial CSV, checks batch
+completeness when `batch.json` is present, rejects mixed commits or incompatible
+settings, and refuses dirty-code runs unless
 `--allow-dirty` is explicitly supplied. Mission time and failure cost summaries
 use seeds where all three reference strategies completed; the exclusion file
 reports the number of unmatched seeds. Communication scaling includes every
 configured decentralized radius. The aligned-rank fallback has not been
-selected or implemented.
+selected or implemented. For older batches without `batch.json`, completeness
+cannot be verified automatically.
 
 For the nominal pilot, use seeds 100-104, swarm sizes 5, 10 and 20, all three
 strategies and decentralized radii 4, 8 and 16 in a batch configuration. Set

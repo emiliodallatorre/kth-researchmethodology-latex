@@ -90,7 +90,7 @@ class BatchConfig:
             failure_steps = _steps(data.get("failure_steps"), "failure_steps", sizes, 0)
         else:
             failure_steps = (_steps(data["failure_steps"], "failure_steps", sizes, 0)
-                             if "failure_steps" in data else {})
+                             if "failure_steps" in data and data["failure_steps"] != {} else {})
         sensing_data = data.get("sensing", {})
         movement_data = data.get("movement", {})
         if not isinstance(sensing_data, dict) or not isinstance(movement_data, dict):

@@ -15,7 +15,7 @@ import numpy as np
 import pandas as pd
 from statsmodels.stats.power import TTestPower
 
-from drone_swarm_sim.experiment import STRATEGIES, configuration_hash
+from drone_swarm_sim.experiment import BatchConfig, STRATEGIES, configuration_hash, trial_configs
 
 KEYS = ["strategy", "N", "seed", "R_c"]
 REQUIRED = {
@@ -91,6 +91,19 @@ def load_trials(path: Path, *, allow_dirty: bool = False) -> pd.DataFrame:
             failure_steps.setdefault(spec["N"], set()).add(spec["failure_step"])
     if set(data["configuration_hash"]) != set(manifest):
         raise ValueError("trial rows and configuration manifest do not match")
+    batch_path = path.with_name("batch.json")
+    if batch_path.exists():
+        batch = json.loads(batch_path.read_text(encoding="utf-8"))
+        if (not isinstance(batch, dict) or batch.get("schema") != 1
+                or not isinstance(batch.get("configuration"), dict)
+                or type(batch.get("code_dirty")) is not bool
+                or type(batch.get("record")) is not bool
+                or batch.get("code_version") != data["code_version"].iloc[0]
+                or not (data["code_dirty"] == batch["code_dirty"]).all()):
+            raise ValueError("invalid batch descriptor or trial code version")
+        expected = {configuration_hash(spec) for spec in trial_configs(BatchConfig.from_dict(batch["configuration"]))}
+        if set(manifest) != expected:
+            raise ValueError("batch is incomplete or does not match its configuration")
     if (len(shared) != 1 or any(len(values) != 1 for values in limits.values())
             or any(len(values) != 1 for values in failure_steps.values())):
         raise ValueError("batch mixes movement, sensing, heartbeat, run-limit or failure-time settings")
