@@ -4,7 +4,9 @@ version = "0.1.0"
 description = "Reproducible 2D drone-swarm task-allocation simulation"
 requires-python = ">=3.10"
 dependencies = [
+    "networkx",
     "numpy",
+    "scipy",
     "swarm-drone-sim",
 ]
 
