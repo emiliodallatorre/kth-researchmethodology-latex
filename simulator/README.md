@@ -122,8 +122,28 @@ reports the number of unmatched seeds. Communication scaling includes every
 configured decentralized radius. The aligned-rank fallback has not been
 selected or implemented.
 
-The JSON summary includes message counts and compact-JSON payload byte totals.
-The pilot has not been run. Do not use the reference output as experimental
-results. Commands for the pilot, main experiment and sensitivity sweeps will be
-added with those components. Open questions in `PLAN.md` must be settled before
+For the nominal pilot, use seeds 100-104, swarm sizes 5, 10 and 20, all three
+strategies and decentralized radii 4, 8 and 16 in a batch configuration. Set
+explicit provisional movement parameters and run limits; the reference
+configuration is not a suitable pilot. Once the batch completes, derive
+provisional failure and run-limit steps with:
+
+```sh
+uv run python -m drone_swarm_sim.pilot --input results/pilot-nominal/trials.csv --output results/pilot-timing
+```
+
+The candidate failure step is the median one-third-completion step across all
+nominal pilot trials, including each decentralized radius, rounded to the
+nearest step with halves rounded up. The candidate run limit is three times
+the longest completed nominal trial. Missing or incomplete pilot trials are
+flagged and do not produce a candidate run limit. These values are proposals,
+not frozen settings; review and confirm the open questions before using them in
 the main study.
+
+The JSON summary includes message counts and compact-JSON payload byte totals.
+The full pilot has not been run. Do not use the reference output as experimental
+results. The main experiment and sensitivity sweep settings must be confirmed
+before use. Open questions in `PLAN.md` must be settled before the main study.
+In an exploratory run with seed 100, 20 drones, decentralized radius 16 and
+movement weights 1.0/0.1/0.05 (seek/alignment/cohesion), 37 of 40 tasks
+completed within 3,000 steps. These weights are not validated or frozen.
