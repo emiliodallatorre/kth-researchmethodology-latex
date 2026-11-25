@@ -105,7 +105,7 @@ The research plan defines task completion as localizing a point of interest to a
 - At each planning event, the station globally matches idle drones to pending targets by Euclidean distance with `linear_sum_assignment`, then sends one `assignment` per matched drone
 - Planning events: mission start, a task completion, and a drone declared failed after silence of `τ`
 - A failed drone's task returns to the pending set only after the station detects it
-- The station is the only fusion point and declares completions
+- While the station is active it is the only fusion point and declares completions; after station loss drones use their own observations, including observations collected before the loss
 
 ### Decentralized auction with consensus
 
@@ -167,6 +167,7 @@ One CSV row per trial, at `simulator/results/trials.csv`:
 - Workload CV: sample standard deviation divided by mean of completed tasks per drone active at the end; empty with fewer than two active drones or zero mean
 - `M_comm` messages and bytes, total and per task, plus counts by message type
 - Localization RMSE and the number of tasks contributing to it
+- Duplicate local completions after station loss
 - Collision count, minimum pairwise distance, safety-layer overrides
 - Auction rounds, re-auctions, conflicts, and failure-detection latency
 

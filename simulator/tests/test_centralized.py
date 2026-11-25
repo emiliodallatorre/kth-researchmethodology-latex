@@ -44,7 +44,7 @@ def test_station_fuses_multiple_drones_observations_only_on_report():
     assert allocator.messages.by_type["completion"] == 1
 
 
-def test_station_loss_stops_reporting_fusion_and_planning():
+def test_station_loss_uses_local_fusion_and_local_nearest_assignment():
     scenario = Scenario.create(1, 0)
     allocator = Centralized(scenario, SensingConfig())
     allocator.heartbeat(scenario, 0)
@@ -57,9 +57,10 @@ def test_station_loss_stops_reporting_fusion_and_planning():
     assert allocator.messages.messages == messages
     assert not allocator.estimates
     scenario.world.swarm.positions[0] = scenario.targets[target]
-    assert allocator.assignments(scenario) == {}
-    scenario.world.swarm.positions[0] += 5
-    assert allocator.assignments(scenario) == {}
+    assert allocator.assignments(scenario) == {0: target}
+    allocator.record_observation(0, target, np.zeros(2))
+    assert target in allocator.estimates
+    assert allocator.assignments(scenario)[0] != target
 
 
 def test_coordinator_failure_is_nominal_for_non_cooperative():
@@ -70,9 +71,19 @@ def test_coordinator_failure_is_nominal_for_non_cooperative():
     assert not coordinator.failure_injected
     central = run_trial(1, 2, 100, strategy="centralized", failure=FailureConfig("coordinator", 0))
     assert central.failure_injected
+    assert run_trial(1, 1, 1200, strategy="centralized",
+                     failure=FailureConfig("coordinator", 0)).completed
     assert central.messages == 0
-    assert central.completed_targets == 0
-    assert not central.completed
+
+
+def test_station_loss_counts_duplicate_local_completions():
+    scenario = Scenario.create(2, 0)
+    allocator = Centralized(scenario, SensingConfig(sigma=0.1))
+    allocator.lose_station()
+    allocator.record_observation(0, 0, np.zeros(2))
+    allocator.record_observation(1, 0, np.ones(2))
+    assert allocator.duplicate_completions == 1
+    np.testing.assert_array_equal(allocator.estimates[0], np.zeros(2))
 
 
 def test_centralized_trial_finishes_and_is_reproducible():

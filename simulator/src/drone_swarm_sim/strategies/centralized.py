@@ -30,7 +30,9 @@ class Centralized(AllocationStrategy):
     _last_heard: dict[int, int] = field(default_factory=dict)
     _buffers: dict[int, list[tuple[int, FloatArray]]] = field(default_factory=dict)
     _fusions: dict[int, Fusion] = field(default_factory=dict)
-    _hovering_after_station_loss: set[int] = field(default_factory=set)
+    _local_fusions: dict[tuple[int, int], Fusion] = field(default_factory=dict)
+    _known_completed: dict[int, set[int]] = field(init=False)
+    duplicate_completions: int = 0
     _planning_needed: bool = True
 
     def __post_init__(self) -> None:
@@ -38,11 +40,25 @@ class Centralized(AllocationStrategy):
             raise ValueError("heartbeat and timeout must be positive step counts")
         self._last_heard = {drone_id: 0 for drone_id in self.scenario.active_ids}
         self._buffers = {drone_id: [] for drone_id in self.scenario.active_ids}
+        self._known_completed = {drone_id: set() for drone_id in self.scenario.active_ids}
         self._fusions = {task: Fusion(self.sensing) for task in range(len(self.scenario.targets))}
 
     def record_observation(self, drone_id: int, target_id: int, observation: FloatArray) -> None:
+        if target_id in self._known_completed[drone_id]:
+            return
+        local = self._local_fusions.setdefault((drone_id, target_id), Fusion(self.sensing))
+        local.add(observation)
         if self.station_alive and target_id not in self.estimates:
             self._buffers[drone_id].append((target_id, observation))
+        elif not self.station_alive and local.complete:
+            self._known_completed[drone_id].add(target_id)
+            if target_id in self.estimates:
+                self.duplicate_completions += 1
+            else:
+                self.estimates[target_id] = local.estimate
+                self.completion_owners[target_id] = drone_id
+            if self.assigned.get(drone_id) == target_id:
+                self.complete(drone_id, target_id)
 
     def heartbeat(self, scenario: Scenario, step: int) -> None:
         if not self.station_alive or step % self.heartbeat_steps:
@@ -67,6 +83,7 @@ class Centralized(AllocationStrategy):
                         owners = [owner for owner, task in self.assigned.items() if task == target]
                         self.completion_owners[target] = owners[0] if owners else None
                         for owner in owners:
+                            self._known_completed[owner].add(target)
                             self.complete(owner, target)
                             self.messages.send("completion", {
                                 "sender": "station", "recipient": owner, "target": target, "step": step,
@@ -104,13 +121,14 @@ class Centralized(AllocationStrategy):
                        if drone_id in scenario.active_ids}
         if not self.station_alive:
             for index, drone_id in enumerate(scenario.active_ids):
-                target = assignments.get(drone_id)
-                if target is not None and np.linalg.norm(
-                    scenario.world.swarm.positions[index] - scenario.targets[target]
-                ) <= self.sensing.radius:
-                    self._hovering_after_station_loss.add(drone_id)
-            assignments = {drone_id: target for drone_id, target in assignments.items()
-                           if drone_id not in self._hovering_after_station_loss}
+                if drone_id not in assignments:
+                    pending = set(range(len(scenario.targets))) - self._known_completed[drone_id]
+                    if pending:
+                        position = scenario.world.swarm.positions[index]
+                        target = min(pending, key=lambda task: (
+                            float(np.linalg.norm(position - scenario.targets[task])), task))
+                        self.assigned[drone_id] = target
+                        assignments[drone_id] = target
         return assignments
 
     def complete(self, drone_id: int, target_id: int) -> None:

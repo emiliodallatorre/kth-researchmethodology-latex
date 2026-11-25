@@ -35,6 +35,7 @@ class TrialResult:
     workload_cv: float | None = None
     workloads: dict[int, int] = field(default_factory=dict)
     unattributed_completions: int = 0
+    duplicate_completions: int = 0
     one_third_time: float | None = None
     completion_steps: dict[int, int] = field(default_factory=dict)
     failure_injected: bool = False
@@ -157,8 +158,6 @@ def run_trial(seed: int, drones: int, max_steps: int,
         observation_counts: dict[int, int] = {}
         for index, drone_id in enumerate(scenario.active_ids):
             if isinstance(allocator, Centralized):
-                if not allocator.station_alive:
-                    continue
                 candidates = range(len(scenario.targets))
             elif isinstance(allocator, Decentralized):
                 candidates = range(len(scenario.targets))
@@ -169,7 +168,9 @@ def run_trial(seed: int, drones: int, max_steps: int,
                 if isinstance(allocator, Decentralized):
                     if allocator.tables[drone_id][target_id].status == "completed":
                         continue
-                elif target_id in estimates:
+                elif target_id in estimates and not (
+                    isinstance(allocator, Centralized) and not allocator.station_alive
+                ):
                     continue
                 target = scenario.targets[target_id]
                 if np.linalg.norm(scenario.world.swarm.positions[index] - target) <= sensing.radius:
@@ -225,6 +226,7 @@ def run_trial(seed: int, drones: int, max_steps: int,
         localization_rmse=localization_rmse(estimates, scenario.targets),
         localization_count=len(estimates), workload_cv=workload_cv, workloads=workloads,
         unattributed_completions=sum(owner is None for owner in completion_owners.values()),
+        duplicate_completions=allocator.duplicate_completions if isinstance(allocator, Centralized) else 0,
         one_third_time=one_third_time, completion_steps=completion_steps,
         failure_injected=failure_injected, failed_drone_id=failed_id if failure_injected else None,
         detection_latency=detection_latency, messages=messages.messages if messages else 0,

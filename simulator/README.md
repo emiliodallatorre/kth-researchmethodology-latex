@@ -42,6 +42,10 @@ Centralized observations are buffered until the next state report; unsent
 observations from a failed drone are lost. Silence is checked at heartbeat
 steps, so detection may occur later than the timeout. The default heartbeat
 and timeout are five and fifteen simulation steps, respectively.
+After station loss, each drone fuses its own observations, including those
+collected before the loss, and pursues the nearest target it does not know
+is complete when idle. Completions are not communicated; repeated local
+completions are recorded as `duplicate_completions`.
 
 Decentralized drones forward buffered observations to the locally known owner
 when a path exists. The owner fuses its own observations immediately and
