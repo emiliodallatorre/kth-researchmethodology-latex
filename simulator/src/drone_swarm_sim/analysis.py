@@ -1,0 +1,242 @@
+"""Reproducible descriptive analysis and paired failure-cost preparation."""
+
+import argparse
+import json
+import math
+from pathlib import Path
+
+import matplotlib
+
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+import numpy as np
+import pandas as pd
+from statsmodels.stats.power import TTestPower
+
+from drone_swarm_sim.experiment import STRATEGIES, configuration_hash
+
+KEYS = ["strategy", "N", "seed", "R_c"]
+REQUIRED = {
+    *KEYS, "failure_condition", "completed", "T_mission", "R_comp", "D_total",
+    "M_comm_bytes", "workloads", "configuration_hash", "code_version", "code_dirty",
+    "failure_step", "completed_targets", "total_targets",
+}
+
+
+def load_trials(path: Path, *, allow_dirty: bool = False) -> pd.DataFrame:
+    data = pd.read_csv(path)
+    if not REQUIRED.issubset(data.columns):
+        raise ValueError(f"missing trial columns: {sorted(REQUIRED - set(data.columns))}")
+    if data.empty:
+        raise ValueError("the trial file is empty")
+    if not data["completed"].isin([True, False]).all() or not data["code_dirty"].isin([True, False]).all():
+        raise ValueError("completed and code_dirty must be boolean")
+    if data["code_dirty"].any() and not allow_dirty:
+        raise ValueError("dirty-code trials require --allow-dirty and are not reproducible from the commit")
+    if data["code_version"].isna().any() or data["code_version"].nunique() != 1:
+        raise ValueError("all trials must have the same recorded code version")
+    if not data["strategy"].isin(STRATEGIES).all():
+        raise ValueError("unknown allocation strategy")
+    if not data["failure_condition"].isin(["nominal", "random", "targeted", "coordinator"]).all():
+        raise ValueError("unknown failure condition")
+    decentralized = data["strategy"] == "decentralized"
+    if (data.loc[decentralized, "R_c"].isna().any()
+            or (data.loc[decentralized, "R_c"] <= 0).any()
+            or not np.isfinite(data.loc[decentralized, "R_c"].to_numpy(dtype=float)).all()
+            or data.loc[~decentralized, "R_c"].notna().any()):
+        raise ValueError("R_c must be positive for decentralized trials and empty for other strategies")
+    if data.duplicated(KEYS + ["failure_condition"]).any():
+        raise ValueError("duplicate trial identifiers")
+    if data["T_mission"].loc[data["completed"]].isna().any() or (
+        data["T_mission"].loc[~data["completed"]].notna().any()
+    ):
+        raise ValueError("mission time must be present only for completed trials")
+    numeric = data[["N", "seed", "R_comp", "D_total", "M_comm_bytes"]]
+    if not np.isfinite(numeric.to_numpy(dtype=float)).all():
+        raise ValueError("trial identifiers and metrics must be finite")
+    if ((data["N"] < 1).any() or (data["seed"] < 0).any()
+            or not data["R_comp"].between(0, 1).all()
+            or (data["D_total"] < 0).any() or (data["M_comm_bytes"] < 0).any()
+            or (data.loc[data["completed"], "T_mission"] <= 0).any()):
+        raise ValueError("trial identifiers or metrics are outside their valid range")
+    if not np.isfinite(data.loc[data["completed"], "T_mission"].to_numpy(dtype=float)).all():
+        raise ValueError("completed mission times must be finite")
+    if (data.loc[data["completed"], "R_comp"] != 1).any() or (
+        data.loc[~data["completed"], "R_comp"] >= 1
+    ).any():
+        raise ValueError("completion status and completion rate disagree")
+    if ((data["total_targets"] != 2 * data["N"]).any()
+            or (data["completed_targets"] < 0).any()
+            or (data["completed_targets"] > data["total_targets"]).any()
+            or not np.allclose(data["R_comp"], data["completed_targets"] / data["total_targets"])):
+        raise ValueError("completion counts and completion rate disagree")
+    manifest_path = path.with_name("configurations.jsonl")
+    records = [json.loads(line) for line in manifest_path.read_text(encoding="utf-8").splitlines()]
+    manifest = {}
+    shared = set()
+    limits: dict[int, set[int]] = {}
+    failure_steps: dict[int, set[int]] = {}
+    for record in records:
+        spec = record["configuration"]
+        digest = record["configuration_hash"]
+        if digest != configuration_hash(spec) or digest in manifest:
+            raise ValueError("configuration manifest has an invalid or duplicate hash")
+        manifest[digest] = spec
+        shared.add(json.dumps({key: spec[key] for key in ("movement", "sensing", "heartbeat_steps",
+                                                           "timeout_steps")}, sort_keys=True))
+        limits.setdefault(spec["N"], set()).add(spec["max_steps"])
+        if spec["failure_step"] is not None:
+            failure_steps.setdefault(spec["N"], set()).add(spec["failure_step"])
+    if set(data["configuration_hash"]) != set(manifest):
+        raise ValueError("trial rows and configuration manifest do not match")
+    if (len(shared) != 1 or any(len(values) != 1 for values in limits.values())
+            or any(len(values) != 1 for values in failure_steps.values())):
+        raise ValueError("batch mixes movement, sensing, heartbeat, run-limit or failure-time settings")
+    for row in data.itertuples(index=False):
+        spec = manifest[row.configuration_hash]
+        radius_matches = (pd.isna(row.R_c) and spec["R_c"] is None) or row.R_c == spec["R_c"]
+        failure_step_matches = ((pd.isna(row.failure_step) and spec["failure_step"] is None)
+                                or row.failure_step == spec["failure_step"])
+        if (row.seed != spec["seed"] or row.N != spec["N"] or row.strategy != spec["strategy"]
+                or row.failure_condition != spec["failure_condition"] or not radius_matches
+                or not failure_step_matches):
+            raise ValueError("trial identifiers do not match their configuration")
+    return data
+
+
+def reference_trials(data: pd.DataFrame, radius: float = 8.0) -> pd.DataFrame:
+    return data[(data["strategy"] != "decentralized") | (data["R_c"] == radius)].copy()
+
+
+def add_failure_cost(data: pd.DataFrame) -> pd.DataFrame:
+    nominal = data.loc[data["failure_condition"] == "nominal", KEYS + ["T_mission"]].rename(
+        columns={"T_mission": "T_nominal"}
+    )
+    result = data.merge(nominal, on=KEYS, how="left", validate="many_to_one")
+    valid = (result["failure_condition"] != "nominal") & result["T_mission"].notna() & result["T_nominal"].notna()
+    if (result.loc[valid, "T_nominal"] <= 0).any():
+        raise ValueError("nominal completion time must be positive")
+    result["C_fail"] = np.nan
+    result.loc[valid, "C_fail"] = (
+        result.loc[valid, "T_mission"] - result.loc[valid, "T_nominal"]
+    ) / result.loc[valid, "T_nominal"]
+    return result
+
+
+def matched_complete(data: pd.DataFrame, metric: str) -> tuple[pd.DataFrame, pd.DataFrame]:
+    if metric not in ("T_mission", "C_fail"):
+        raise ValueError("matched filtering is only defined for mission time or failure cost")
+    groups = ["N", "failure_condition", "seed"]
+    valid = data[data[metric].notna()]
+    eligible = valid.groupby(groups, dropna=False)["strategy"].agg(lambda values: set(values) == set(STRATEGIES))
+    included = eligible[eligible].reset_index()[groups]
+    selected = valid.merge(included, on=groups, how="inner", validate="many_to_one")
+    available = data[groups].drop_duplicates()
+    available = available.merge(included.assign(included=True), on=groups, how="left")
+    available["included"] = available["included"].fillna(False).astype(bool)
+    audit = available.groupby(["N", "failure_condition"], as_index=False).agg(
+        seeds_total=("seed", "size"), seeds_included=("included", "sum")
+    )
+    audit["seeds_excluded"] = audit["seeds_total"] - audit["seeds_included"]
+    audit["metric"] = metric
+    return selected, audit
+
+
+def descriptive_table(data: pd.DataFrame, mission: pd.DataFrame, failure_cost: pd.DataFrame) -> pd.DataFrame:
+    groups = ["strategy", "N", "failure_condition", "R_c"]
+    tables = []
+    for metric, frame in (("T_mission", mission), ("C_fail", failure_cost),
+                          ("R_comp", data), ("D_total", data), ("M_comm_bytes", data)):
+        grouped = frame.groupby(groups, dropna=False)[metric].agg(["count", "mean", "std"]).reset_index()
+        grouped.insert(len(groups), "metric", metric)
+        tables.append(grouped)
+    return pd.concat(tables, ignore_index=True)
+
+
+def paired_power(differences: np.ndarray, effect_size: float = 0.5,
+                 alpha: float = 0.05, power: float = 0.8) -> dict[str, float | int]:
+    values = np.asarray(differences, dtype=float)
+    if values.ndim != 1 or len(values) < 2 or not np.isfinite(values).all():
+        raise ValueError("at least two finite paired differences are required")
+    if not math.isfinite(effect_size) or effect_size <= 0 or not 0 < alpha < 1 or not 0 < power < 1:
+        raise ValueError("effect size, alpha and power are invalid")
+    standard_deviation = float(np.std(values, ddof=1))
+    required = math.ceil(float(TTestPower().solve_power(effect_size=effect_size, alpha=alpha,
+                                                        power=power, alternative="two-sided")))
+    return {"pairs": len(values), "paired_sd": standard_deviation, "effect_size": effect_size,
+            "absolute_effect": effect_size * standard_deviation, "required_pairs": required,
+            "alpha": alpha, "power": power}
+
+
+def _strategy_pivot(frame: pd.DataFrame, metric: str) -> pd.DataFrame:
+    return frame.groupby(["failure_condition", "strategy"], observed=True)[metric].mean().unstack()
+
+
+def write_figures(data: pd.DataFrame, mission: pd.DataFrame, scaling_data: pd.DataFrame, output: Path) -> None:
+    output.mkdir(parents=True, exist_ok=True)
+    conditions = ["nominal", "random", "targeted", "coordinator"]
+    for size in sorted(data["N"].unique()):
+        figure, axes = plt.subplots(1, 2, figsize=(11, 4), constrained_layout=True)
+        for axis, (metric, frame, label) in zip(axes, [
+            ("T_mission", mission, "Mission time"), ("D_total", data, "Total distance")
+        ]):
+            table = _strategy_pivot(frame[frame["N"] == size], metric).reindex(conditions)
+            for index, strategy in enumerate(STRATEGIES):
+                values = table[strategy].to_numpy() if strategy in table else np.full(len(conditions), np.nan)
+                axis.bar(np.arange(len(conditions)) + (index - 1) * 0.24, values, width=0.24, label=strategy)
+            axis.set_xticks(np.arange(len(conditions)), conditions, rotation=20)
+            axis.set_ylabel(label)
+            axis.set_title(f"{label}, N={size}")
+        axes[0].legend()
+        figure.savefig(output / f"efficiency_n{size}.png", dpi=150)
+        plt.close(figure)
+    figure, axis = plt.subplots(figsize=(7, 4), constrained_layout=True)
+    for (strategy, radius), group in scaling_data.groupby(["strategy", "R_c"], dropna=False):
+        if strategy == "non_cooperative":
+            continue
+        points = group.groupby("N")["M_comm_bytes"].mean().sort_index()
+        label = strategy if pd.isna(radius) else f"{strategy}, R_c={radius:g}"
+        axis.plot(points.index, points.values, marker="o", label=label)
+    axis.set_xlabel("Swarm size")
+    axis.set_ylabel("Mean transmitted bytes")
+    axis.set_title("Communication scaling")
+    if axis.lines:
+        axis.legend()
+    figure.savefig(output / "communication_scaling.png", dpi=150)
+    plt.close(figure)
+    workloads = {strategy: [] for strategy in STRATEGIES}
+    for row in data.itertuples(index=False):
+        counts = json.loads(row.workloads)
+        workloads[row.strategy].extend(counts.values())
+    available = [(name, workloads[name]) for name in STRATEGIES if workloads[name]]
+    if available:
+        figure, axis = plt.subplots(figsize=(7, 4), constrained_layout=True)
+        axis.boxplot([values for _, values in available], tick_labels=[name for name, _ in available])
+        axis.set_ylabel("Completed tasks per surviving drone")
+        axis.set_title("Workload distribution")
+        figure.savefig(output / "workload.png", dpi=150)
+        plt.close(figure)
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Prepare paired and descriptive simulator results")
+    parser.add_argument("--input", type=Path, required=True, help="path to trials.csv")
+    parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--allow-dirty", action="store_true")
+    args = parser.parse_args()
+    data = add_failure_cost(load_trials(args.input, allow_dirty=args.allow_dirty))
+    reference = reference_trials(data)
+    mission, mission_audit = matched_complete(reference, "T_mission")
+    failure_cost, failure_audit = matched_complete(
+        reference[reference["failure_condition"].isin(["random", "targeted", "coordinator"])], "C_fail"
+    )
+    args.output.mkdir(parents=True, exist_ok=False)
+    data.to_csv(args.output / "paired_trials.csv", index=False)
+    descriptive_table(reference, mission, failure_cost).to_csv(args.output / "descriptive.csv", index=False)
+    pd.concat([mission_audit, failure_audit]).to_csv(args.output / "matched_seed_exclusions.csv", index=False)
+    write_figures(reference, mission, data, args.output / "figures")
+    print(f"Wrote descriptive analysis to {args.output}")
+
+
+if __name__ == "__main__":
+    main()

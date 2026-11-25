@@ -93,8 +93,23 @@ conditions, failure steps by swarm size. `movement`, `sensing`,
 Communication messages and bytes per task are divided by the total number of
 planned targets, including incomplete ones.
 
+Prepare paired failure costs, descriptive summaries, seed-exclusion counts and
+figures from a completed batch:
+
+```sh
+uv run python -m drone_swarm_sim.analysis --input results/trials.csv --output results/analysis
+```
+
+The analysis requires `configurations.jsonl` beside the trial CSV, rejects
+mixed commits or incompatible settings, and refuses dirty-code runs unless
+`--allow-dirty` is explicitly supplied. Mission time and failure cost summaries
+use seeds where all three reference strategies completed; the exclusion file
+reports the number of unmatched seeds. Communication scaling includes every
+configured decentralized radius. The analysis does not yet perform the planned
+inferential tests or decide the aligned-rank fallback.
+
 The JSON summary includes message counts and compact-JSON payload byte totals.
-The analysis and pilot are not implemented. Do not use the current output as
-experimental results. Commands for the pilot, main experiment, sensitivity
-sweeps and analysis will be added with those components. Open questions in
-`PLAN.md` must be settled before the main study.
+The pilot and inferential analysis are not implemented. Do not use the
+reference output as experimental results. Commands for the pilot, main
+experiment and sensitivity sweeps will be added with those components. Open
+questions in `PLAN.md` must be settled before the main study.

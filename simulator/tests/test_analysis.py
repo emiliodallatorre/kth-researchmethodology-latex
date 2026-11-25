@@ -1,0 +1,93 @@
+import csv
+import subprocess
+import sys
+
+import numpy as np
+import pandas as pd
+import pytest
+
+from drone_swarm_sim.analysis import add_failure_cost, load_trials, matched_complete, paired_power, reference_trials
+from drone_swarm_sim.experiment import BatchConfig, CodeVersion, run_batch
+
+
+def paired_data():
+    rows = []
+    for seed in (0, 1):
+        for strategy in ("non_cooperative", "centralized", "decentralized"):
+            for condition in ("nominal", "targeted"):
+                time = 10.0 if condition == "nominal" else 12.0
+                if seed == 1 and strategy == "centralized" and condition == "nominal":
+                    time = np.nan
+                rows.append({"strategy": strategy, "N": 5, "seed": seed,
+                             "R_c": 8.0 if strategy == "decentralized" else np.nan,
+                             "failure_condition": condition, "T_mission": time})
+    rows.append({"strategy": "decentralized", "N": 5, "seed": 0, "R_c": 16.0,
+                 "failure_condition": "nominal", "T_mission": 7.0})
+    return pd.DataFrame(rows)
+
+
+def test_failure_cost_pairs_by_strategy_size_seed_and_radius():
+    data = add_failure_cost(paired_data())
+    target = data[(data["seed"] == 0) & (data["failure_condition"] == "targeted")]
+    np.testing.assert_allclose(target["C_fail"], [0.2, 0.2, 0.2])
+    central = data[(data["seed"] == 1) & (data["strategy"] == "centralized")
+                     & (data["failure_condition"] == "targeted")]
+    assert central["C_fail"].isna().all()
+    assert data.loc[data["failure_condition"] == "nominal", "C_fail"].isna().all()
+
+
+def test_complete_case_filter_excludes_unmatched_seeds_for_each_cell():
+    data = reference_trials(add_failure_cost(paired_data()))
+    selected, audit = matched_complete(data[data["failure_condition"] == "targeted"], "C_fail")
+    assert set(selected["seed"]) == {0}
+    assert set(selected["strategy"]) == {"non_cooperative", "centralized", "decentralized"}
+    assert audit.iloc[0]["seeds_total"] == 2
+    assert audit.iloc[0]["seeds_excluded"] == 1
+    mission, audit = matched_complete(data[data["failure_condition"] == "nominal"], "T_mission")
+    assert set(mission["seed"]) == {0}
+    assert audit.iloc[0]["seeds_excluded"] == 1
+
+
+def test_paired_power_reports_standardized_and_absolute_effect():
+    result = paired_power(np.array([1.0, 2.0, 3.0]), effect_size=0.5)
+    assert result["paired_sd"] == pytest.approx(1.0)
+    assert result["absolute_effect"] == pytest.approx(0.5)
+    assert result["required_pairs"] == 34
+    with pytest.raises(ValueError):
+        paired_power(np.array([1.0]))
+
+
+def build_batch(tmp_path, *, dirty=False):
+    config = BatchConfig.from_dict({
+        "seeds": [0], "swarm_sizes": [1],
+        "strategies": ["non_cooperative", "centralized", "decentralized"],
+        "failure_conditions": ["nominal", "targeted"], "communication_radii": [8, 16],
+        "max_steps": {"1": 6}, "failure_steps": {"1": 2},
+    })
+    run_batch(config, tmp_path, CodeVersion("0123456789abcdef", dirty))
+    return tmp_path / "trials.csv"
+
+
+def test_analysis_validates_manifest_and_dirty_code(tmp_path):
+    path = build_batch(tmp_path, dirty=True)
+    with pytest.raises(ValueError, match="dirty-code"):
+        load_trials(path)
+    assert len(load_trials(path, allow_dirty=True)) == 8
+    manifest = path.with_name("configurations.jsonl")
+    manifest.write_text(manifest.read_text().replace('"max_steps":6', '"max_steps":7', 1))
+    with pytest.raises(ValueError, match="invalid or duplicate hash"):
+        load_trials(path, allow_dirty=True)
+
+
+def test_analysis_cli_handles_incomplete_trials_and_writes_figures(tmp_path):
+    path = build_batch(tmp_path / "trials")
+    output = tmp_path / "analysis"
+    subprocess.run([sys.executable, "-m", "drone_swarm_sim.analysis",
+                    "--input", str(path), "--output", str(output)],
+                   check=True, capture_output=True)
+    with (output / "matched_seed_exclusions.csv").open(newline="", encoding="utf-8") as stream:
+        rows = list(csv.DictReader(stream))
+    assert all(int(row["seeds_excluded"]) == 1 for row in rows)
+    assert (output / "figures" / "efficiency_n1.png").is_file()
+    assert (output / "figures" / "workload.png").is_file()
+    assert (output / "figures" / "communication_scaling.png").is_file()

@@ -4,9 +4,12 @@ version = "0.1.0"
 description = "Reproducible 2D drone-swarm task-allocation simulation"
 requires-python = ">=3.10"
 dependencies = [
+    "matplotlib",
     "networkx",
     "numpy",
+    "pandas",
     "scipy",
+    "statsmodels",
     "swarm-drone-sim",
 ]
 
