@@ -6,7 +6,7 @@ requires-python = ">=3.10"
 dependencies = [
     "matplotlib",
     "networkx",
-    "numba>=0.68.1",
+    "numba>=0.61.2,<0.62",
     "numpy",
     "pandas",
     "scipy",
