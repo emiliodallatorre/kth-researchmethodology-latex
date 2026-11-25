@@ -35,6 +35,19 @@ def test_factorial_model_includes_interactions_and_seed_block():
     assert 0 <= result.diagnostics["levene_p"] <= 1
 
 
+def test_range_model_uses_radius_factor_and_range_pairwise_comparisons():
+    data = factorial_data()
+    data["R_c"] = data["strategy"].map({"non_cooperative": 4.0, "centralized": 8.0, "decentralized": 16.0})
+    result = factorial_model(data, "D_total", failure=True, range_model=True)
+    assert "C(R_c):C(N):C(failure_condition)" in result.table.index
+    assert result.diagnostics["comparison_factor"] == "R_c"
+    result.interactions_significant = True
+    result.diagnostics["assumptions_pass"] = True
+    comparisons = paired_comparisons(result, failure=True)
+    assert set(comparisons["left"]) == {4, 8}
+    assert set(comparisons["right"]) == {8, 16}
+
+
 def test_factorial_model_rejects_missing_cells_instead_of_fitting_singular_design():
     data = factorial_data()
     data = data[~((data["N"] == 20) & (data["strategy"] == "centralized")

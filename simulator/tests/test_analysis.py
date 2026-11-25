@@ -7,7 +7,7 @@ import pandas as pd
 import pytest
 
 from drone_swarm_sim.analysis import (
-    add_failure_cost, load_trials, matched_complete, paired_power, power_summary, reference_trials,
+    add_failure_cost, load_trials, matched_complete, matched_ranges, paired_power, power_summary, reference_trials,
 )
 from drone_swarm_sim.experiment import BatchConfig, CodeVersion, run_batch
 
@@ -47,6 +47,18 @@ def test_complete_case_filter_excludes_unmatched_seeds_for_each_cell():
     assert audit.iloc[0]["seeds_excluded"] == 1
     mission, audit = matched_complete(data[data["failure_condition"] == "nominal"], "T_mission")
     assert set(mission["seed"]) == {0}
+    assert audit.iloc[0]["seeds_excluded"] == 1
+
+
+def test_range_matching_requires_each_planned_radius():
+    rows = []
+    for seed, radii in [(0, (4, 8, 16, 32)), (1, (4, 8))]:
+        for radius in radii:
+            rows.append({"strategy": "decentralized", "N": 10, "seed": seed, "R_c": radius,
+                         "failure_condition": "nominal", "T_mission": 10.0})
+    selected, audit = matched_ranges(pd.DataFrame(rows), "T_mission")
+    assert set(selected["seed"]) == {0}
+    assert set(selected["R_c"]) == {4, 8, 16}
     assert audit.iloc[0]["seeds_excluded"] == 1
 
 
@@ -102,6 +114,7 @@ def test_analysis_cli_handles_incomplete_trials_and_writes_figures(tmp_path):
         rows = list(csv.DictReader(stream))
     assert all(int(row["seeds_excluded"]) == 1 for row in rows)
     assert (output / "figures" / "efficiency_n1.png").is_file()
+    assert (output / "figures" / "completion_n1.png").is_file()
     assert (output / "figures" / "workload.png").is_file()
     assert (output / "figures" / "communication_scaling.png").is_file()
     assert (output / "power_check.csv").is_file()

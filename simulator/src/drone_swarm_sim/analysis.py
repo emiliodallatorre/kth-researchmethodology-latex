@@ -144,6 +144,26 @@ def matched_complete(data: pd.DataFrame, metric: str) -> tuple[pd.DataFrame, pd.
     return selected, audit
 
 
+def matched_ranges(data: pd.DataFrame, metric: str) -> tuple[pd.DataFrame, pd.DataFrame]:
+    if metric not in ("T_mission", "C_fail"):
+        raise ValueError("range matching is only defined for mission time or failure cost")
+    decentralized = data[(data["strategy"] == "decentralized") & data["R_c"].isin([4, 8, 16])]
+    groups = ["N", "failure_condition", "seed"]
+    valid = decentralized[decentralized[metric].notna()]
+    eligible = valid.groupby(groups, dropna=False)["R_c"].agg(lambda values: set(values) == {4, 8, 16})
+    included = eligible[eligible].reset_index()[groups]
+    selected = valid.merge(included, on=groups, how="inner", validate="many_to_one")
+    available = decentralized[groups].drop_duplicates()
+    available = available.merge(included.assign(included=True), on=groups, how="left")
+    available["included"] = available["included"].fillna(False).astype(bool)
+    audit = available.groupby(["N", "failure_condition"], as_index=False).agg(
+        seeds_total=("seed", "size"), seeds_included=("included", "sum")
+    )
+    audit["seeds_excluded"] = audit["seeds_total"] - audit["seeds_included"]
+    audit["metric"] = f"range_{metric}"
+    return selected, audit
+
+
 def descriptive_table(data: pd.DataFrame, mission: pd.DataFrame, failure_cost: pd.DataFrame) -> pd.DataFrame:
     groups = ["strategy", "N", "failure_condition", "R_c"]
     tables = []
@@ -225,6 +245,18 @@ def write_figures(data: pd.DataFrame, mission: pd.DataFrame, scaling_data: pd.Da
         axes[0].legend()
         figure.savefig(output / f"efficiency_n{size}.png", dpi=150)
         plt.close(figure)
+        completion = _strategy_pivot(data[data["N"] == size], "R_comp").reindex(conditions)
+        figure, axis = plt.subplots(figsize=(7, 4), constrained_layout=True)
+        for index, strategy in enumerate(STRATEGIES):
+            values = completion[strategy].to_numpy() if strategy in completion else np.full(len(conditions), np.nan)
+            axis.bar(np.arange(len(conditions)) + (index - 1) * 0.24, values, width=0.24, label=strategy)
+        axis.set_xticks(np.arange(len(conditions)), conditions, rotation=20)
+        axis.set_ylabel("Mean completion rate")
+        axis.set_ylim(0, 1)
+        axis.set_title(f"Completion rate, N={size}")
+        axis.legend()
+        figure.savefig(output / f"completion_n{size}.png", dpi=150)
+        plt.close(figure)
     figure, axis = plt.subplots(figsize=(7, 4), constrained_layout=True)
     for (strategy, radius), group in scaling_data.groupby(["strategy", "R_c"], dropna=False):
         if strategy == "non_cooperative":
@@ -234,7 +266,7 @@ def write_figures(data: pd.DataFrame, mission: pd.DataFrame, scaling_data: pd.Da
         axis.plot(points.index, points.values, marker="o", label=label)
     axis.set_xlabel("Swarm size")
     axis.set_ylabel("Mean transmitted bytes")
-    axis.set_title("Communication scaling")
+    axis.set_title("Communication scaling across conditions")
     if axis.lines:
         axis.legend()
     figure.savefig(output / "communication_scaling.png", dpi=150)
@@ -272,23 +304,43 @@ def main() -> None:
     failure_cost, failure_audit = matched_complete(
         reference[reference["failure_condition"].isin(["random", "targeted", "coordinator"])], "C_fail"
     )
+    range_mission, range_mission_audit = matched_ranges(data, "T_mission")
+    range_cost, range_cost_audit = matched_ranges(
+        data[data["failure_condition"].isin(["random", "targeted", "coordinator"])], "C_fail"
+    )
     models = {}
     model_status = {}
     if args.inferential:
         from drone_swarm_sim.inference import InsufficientDesign, factorial_model
 
         model_inputs = [
-            ("rq1_mission", mission[mission["failure_condition"] == "nominal"], "T_mission", False),
-            ("rq1_distance", reference[reference["failure_condition"] == "nominal"], "D_total", False),
-            ("rq1_completion", reference[reference["failure_condition"] == "nominal"], "R_comp", False),
+            ("rq1_mission", mission[mission["failure_condition"] == "nominal"], "T_mission", False, False),
+            ("rq1_distance", reference[reference["failure_condition"] == "nominal"], "D_total", False, False),
+            ("rq1_completion", reference[reference["failure_condition"] == "nominal"], "R_comp", False, False),
             ("rq2_failure_cost", failure_cost[failure_cost["failure_condition"].isin(["random", "targeted"])],
-             "C_fail", True),
+             "C_fail", True, False),
             ("rq2_completion", reference[reference["failure_condition"].isin(["random", "targeted"])],
-             "R_comp", True),
+             "R_comp", True, False),
+            ("range_mission", range_mission[range_mission["failure_condition"] == "nominal"],
+             "T_mission", False, True),
+            ("range_completion", data[(data["strategy"] == "decentralized") & data["R_c"].isin([4, 8, 16])
+                                       & (data["failure_condition"] == "nominal")],
+             "R_comp", False, True),
+            ("range_bytes", data[(data["strategy"] == "decentralized") & data["R_c"].isin([4, 8, 16])
+                                  & (data["failure_condition"] == "nominal")],
+             "M_comm_bytes", False, True),
+            ("range_failure_cost", range_cost[range_cost["failure_condition"].isin(["random", "targeted"])],
+             "C_fail", True, True),
+            ("range_failure_completion", data[(data["strategy"] == "decentralized") & data["R_c"].isin([4, 8, 16])
+                                               & data["failure_condition"].isin(["random", "targeted"])],
+             "R_comp", True, True),
+            ("range_failure_bytes", data[(data["strategy"] == "decentralized") & data["R_c"].isin([4, 8, 16])
+                                          & data["failure_condition"].isin(["random", "targeted"])],
+             "M_comm_bytes", True, True),
         ]
-        for name, frame, metric, failure_model in model_inputs:
+        for name, frame, metric, failure_model, range_model in model_inputs:
             try:
-                model = factorial_model(frame, metric, failure=failure_model)
+                model = factorial_model(frame, metric, failure=failure_model, range_model=range_model)
             except InsufficientDesign as error:
                 model_status[name] = {"status": "insufficient_design", "reason": str(error)}
             else:
@@ -300,7 +352,9 @@ def main() -> None:
     args.output.mkdir(parents=True, exist_ok=False)
     data.to_csv(args.output / "paired_trials.csv", index=False)
     descriptive_table(reference, mission, failure_cost).to_csv(args.output / "descriptive.csv", index=False)
-    pd.concat([mission_audit, failure_audit]).to_csv(args.output / "matched_seed_exclusions.csv", index=False)
+    pd.concat([mission_audit, failure_audit, range_mission_audit, range_cost_audit]).to_csv(
+        args.output / "matched_seed_exclusions.csv", index=False
+    )
     write_figures(reference, mission, data, args.output / "figures")
     if args.inferential:
         from drone_swarm_sim.inference import coordinator_comparisons, paired_comparisons, residual_figure

@@ -103,7 +103,10 @@ uv run python -m drone_swarm_sim.analysis --input results/trials.csv --output re
 Add `--inferential` to fit the planned Type II factorial ANOVAs, block on seed,
 save residual diagnostics, and run Holm-corrected paired comparisons when a
 strategy interaction is significant. The coordinator condition is compared
-against nominal separately. Effect-size intervals are deterministic percentile
+against nominal separately. Communication-radius effects are modeled
+separately within the decentralized strategy, including transmitted bytes.
+Mission-time and failure-cost radius comparisons require matched seeds across
+all three planned radii. Effect-size intervals are deterministic percentile
 bootstrap intervals. Models with insufficient data are marked in
 `models/status.json`. When residual assumptions fail, the status is
 `rank_fallback_required`: do not interpret those ANOVA results until the

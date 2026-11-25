@@ -32,12 +32,17 @@ class FactorialResult:
     interactions_significant: bool
 
 
-def _fit(frame: pd.DataFrame, metric: str, failure: bool, log_transform: bool) -> FactorialResult:
-    factors = ["strategy", "N"] + (["failure_condition"] if failure else [])
+def _fit(frame: pd.DataFrame, metric: str, failure: bool, log_transform: bool,
+         range_model: bool) -> FactorialResult:
+    factor = "R_c" if range_model else "strategy"
+    factors = [factor, "N"] + (["failure_condition"] if failure else [])
     columns = factors + ["seed", metric]
     data = frame[columns].dropna().copy()
-    if set(data["strategy"]) != set(STRATEGIES) or data["N"].nunique() < 2 or data["seed"].nunique() < 2:
-        raise InsufficientDesign("three strategies, at least two swarm sizes and two seeds are required")
+    expected = {4, 8, 16} if range_model else set(STRATEGIES)
+    if set(data[factor]) != expected or data["N"].nunique() < 2 or data["seed"].nunique() < 2:
+        raise InsufficientDesign(
+            "all three comparison levels, at least two swarm sizes and two seeds are required"
+        )
     if failure and set(data["failure_condition"]) != {"random", "targeted"}:
         raise InsufficientDesign("random and targeted failures are both required")
     values = data[metric].to_numpy(dtype=float)
@@ -46,7 +51,7 @@ def _fit(frame: pd.DataFrame, metric: str, failure: bool, log_transform: bool) -
     if log_transform and (values <= 0).any():
         raise ValueError(f"{metric} cannot be log-transformed because it contains non-positive values")
     data["response"] = np.log(values) if log_transform else values
-    terms = "C(strategy) * C(N)"
+    terms = f"C({factor}) * C(N)"
     if failure:
         terms += " * C(failure_condition)"
     specification = ols(f"response ~ {terms} + C(seed)", data=data)
@@ -71,28 +76,30 @@ def _fit(frame: pd.DataFrame, metric: str, failure: bool, log_transform: bool) -
     residual_ss = float(table.loc["Residual", "sum_sq"])
     table["partial_eta_squared"] = table["sum_sq"] / (table["sum_sq"] + residual_ss)
     table.loc["Residual", "partial_eta_squared"] = np.nan
-    interaction_terms = [term for term in table.index if "C(strategy)" in term and ":" in term]
+    interaction_terms = [term for term in table.index if f"C({factor})" in term and ":" in term]
     interaction_significant = any(float(table.loc[term, "PR(>F)"]) < 0.05 for term in interaction_terms)
     diagnostics = {
         "metric": metric, "model": "failure" if failure else "nominal",
+        "comparison_factor": factor,
         "observations": len(data), "seeds": int(data["seed"].nunique()),
         "transformation": "log" if log_transform else "none",
         "shapiro_p": shapiro, "shapiro_sample_size": len(test_residuals),
         "levene_p": levene, "assumptions_pass": shapiro >= 0.05 and levene >= 0.05,
-        "significant_strategy_interaction": interaction_significant,
+        "significant_comparison_interaction": interaction_significant,
         "anova_type": 2,
     }
     return FactorialResult(table, diagnostics, np.asarray(model.fittedvalues), residuals, data,
                            interaction_significant)
 
 
-def factorial_model(frame: pd.DataFrame, metric: str, *, failure: bool = False) -> FactorialResult:
+def factorial_model(frame: pd.DataFrame, metric: str, *, failure: bool = False,
+                    range_model: bool = False) -> FactorialResult:
     """Fit Type II ANOVA, retrying time/distance on a log scale when needed."""
-    result = _fit(frame, metric, failure, False)
+    result = _fit(frame, metric, failure, False, range_model)
     if not result.diagnostics["assumptions_pass"] and metric in ("T_mission", "D_total"):
         if (result.observations[metric] > 0).all():
             raw_diagnostics = result.diagnostics
-            result = _fit(frame, metric, failure, True)
+            result = _fit(frame, metric, failure, True, range_model)
             result.diagnostics["raw_shapiro_p"] = raw_diagnostics["shapiro_p"]
             result.diagnostics["raw_levene_p"] = raw_diagnostics["levene_p"]
     result.diagnostics["rank_fallback_required"] = not result.diagnostics["assumptions_pass"]
@@ -182,11 +189,13 @@ def paired_comparisons(result: FactorialResult, *, failure: bool = False) -> pd.
     if not result.interactions_significant or not result.diagnostics["assumptions_pass"]:
         return pd.DataFrame()
     data = result.observations
+    factor = result.diagnostics.get("comparison_factor", "strategy")
+    levels = (4, 8, 16) if factor == "R_c" else STRATEGIES
     for cell, group in data.groupby(columns, observed=True):
         cell_values = cell if isinstance(cell, tuple) else (cell,)
-        for left, right in combinations(STRATEGIES, 2):
-            left_values = group.loc[group["strategy"] == left, ["seed", "response"]]
-            right_values = group.loc[group["strategy"] == right, ["seed", "response"]]
+        for left, right in combinations(levels, 2):
+            left_values = group.loc[group[factor] == left, ["seed", "response"]]
+            right_values = group.loc[group[factor] == right, ["seed", "response"]]
             paired = left_values.merge(right_values, on="seed", validate="one_to_one", suffixes=("_left", "_right"))
             differences = (paired["response_left"] - paired["response_right"]).to_numpy(dtype=float)
             row: dict[str, Any] = dict(zip(columns, cell_values))
