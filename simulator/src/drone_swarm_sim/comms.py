@@ -1,6 +1,7 @@
 """Communication topology and deterministic message accounting."""
 
 import json
+from collections import deque
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -22,6 +23,33 @@ def communication_graph(scenario: Scenario, radius: float) -> nx.Graph:
     return graph
 
 
+def breadth_first_tree(graph: nx.Graph, source: int) -> dict[int, int | None]:
+    """Return deterministic parents for the source's connected component."""
+    if source not in graph:
+        raise ValueError("source is not in the communication graph")
+    parents: dict[int, int | None] = {source: None}
+    queue = deque([source])
+    while queue:
+        node = queue.popleft()
+        for neighbor in sorted(graph.neighbors(node)):
+            if neighbor not in parents:
+                parents[neighbor] = node
+                queue.append(neighbor)
+    return parents
+
+
+def route(graph: nx.Graph, source: int, destination: int) -> list[int]:
+    parents = breadth_first_tree(graph, source)
+    if destination not in parents:
+        raise ValueError("destination is not reachable")
+    path = [destination]
+    while path[-1] != source:
+        parent = parents[path[-1]]
+        assert parent is not None
+        path.append(parent)
+    return list(reversed(path))
+
+
 @dataclass
 class MessageCounter:
     messages: int = 0
@@ -40,3 +68,20 @@ class MessageCounter:
         self.bytes += len(encoded)
         self.by_type[message_type] = self.by_type.get(message_type, 0) + 1
         self.bytes_by_type[message_type] = self.bytes_by_type.get(message_type, 0) + len(encoded)
+
+    def forward(self, graph: nx.Graph, path: list[int], message_type: str,
+                payload: dict[str, Any]) -> None:
+        if not path or any(node not in graph for node in path):
+            raise ValueError("path contains unknown nodes")
+        if any(not graph.has_edge(a, b) for a, b in zip(path, path[1:])):
+            raise ValueError("path contains a non-edge")
+        for sender, recipient in zip(path, path[1:]):
+            self.send(message_type, {"sender": sender, "recipient": recipient, "body": payload})
+
+    def flood(self, graph: nx.Graph, source: int, message_type: str,
+              payload: dict[str, Any]) -> list[int]:
+        parents = breadth_first_tree(graph, source)
+        for recipient, sender in parents.items():
+            if sender is not None:
+                self.send(message_type, {"sender": sender, "recipient": recipient, "body": payload})
+        return list(parents)

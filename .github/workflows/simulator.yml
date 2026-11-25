@@ -17,3 +17,4 @@ jobs:
       - run: uv run pytest
       - run: uv run python -m drone_swarm_sim --seed 0 --drones 5 --steps 100
       - run: uv run python -m drone_swarm_sim --strategy centralized --seed 0 --drones 5 --steps 100 --failure targeted --failure-step 20
+      - run: uv run python -m drone_swarm_sim --strategy decentralized --communication-radius 4 --seed 0 --drones 5 --steps 100 --failure targeted --failure-step 20
