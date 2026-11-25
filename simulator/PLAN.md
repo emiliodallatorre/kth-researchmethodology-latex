@@ -242,6 +242,56 @@ simulator/
 
 Commit each self-contained step with a conventional commit message, as described in `AGENTS.md`.
 
+## Local session handoff
+
+The headless simulator, all three allocation strategies, failure conditions,
+recording, batch runner, and analysis scaffolding are implemented. The batch
+runner supports resuming clean-code batches and the analysis checks completeness
+for batches with a `batch.json` descriptor. CI is configured for pushes and pull
+requests. These features are an implementation foundation, not validation of
+the experiment.
+
+The interactive simulator is not implemented. Start the local session by
+implementing a way to inspect runs visually and use it to assess movement,
+target localization, allocation, and failure recovery with the user. Agree on
+the interactive controls and presentation locally rather than assuming a design.
+The existing optional event logs and trajectory recordings may help with
+inspection; see `README.md`. Preserve the headless workflow and deterministic
+behavior when adding visualization.
+
+Suggested local sequence:
+
+1. From `simulator/`, run `uv sync --locked` and `uv run pytest`; use the
+   single-trial and short reference commands in `README.md` for an initial check
+2. Implement the interactive view and review representative scenarios locally;
+   investigate movement and sensing before treating the defaults as reliable
+3. Tune provisional settings and run the nominal pilot, then derive candidate
+   failure times and run limits using the commands in `README.md`; run the
+   remaining pilot conditions, profile an `N = 20` trial, and perform the power
+   check before freezing the main configuration
+4. Confirm the open questions below, including the main-run compute budget and
+   effect size, before running the main experiment and sensitivity sweeps
+5. Complete the analysis and final report from the actual results; select and
+   implement the aligned-rank fallback if required, and document deviations
+
+`configs/pilot-nominal.example.json` is a provisional nominal-only candidate,
+not the complete pilot or a frozen configuration. In one exploratory scenario
+with seed 100, 20 drones, decentralized range 16, and seek/alignment/cohesion
+weights 1.0/0.1/0.05, 37 of 40 tasks completed within 3,000 steps at sensing
+radius 1.0, while all 40 completed in 1,904 steps at radius 1.2. This single
+comparison does not validate either setting. The cloud pilot was stopped early;
+its partial output is outside the repository, is not a completed dataset, and
+predates the metadata required for resume. Start a new local pilot.
+
+For long batches, use a committed simulator version and a clean source and
+dependency tree. Resume with the same configuration, commit, and recording mode;
+an interrupted trial is rerun and its orphaned recordings are retained. Run
+outputs are not a substitute for reviewed experimental settings. The current
+owner-side decentralized fusion does not transfer already fused observations
+after an ownership change, buffered observations from failed drones are lost,
+and network disconnection can be mistaken for failure. Review these limitations
+and the fusion decision before relying on the results.
+
 ## Known deviations from the research plan
 
 Each must be stated in the final report.
