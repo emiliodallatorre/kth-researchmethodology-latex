@@ -21,6 +21,10 @@ def test_event_log_and_trajectory_capture_failure_and_messages(tmp_path):
     assert events[-1]["kind"] == "trial_end"
     failure = next(event for event in events if event["kind"] == "failure")
     assert failure["step"] == 6 and failure["drone_id"] == result.failed_drone_id
+    expected = Trajectory(2)
+    run_trial(3, 2, 6, strategy="centralized", trajectory=expected)
+    np.testing.assert_array_equal(failure["position"],
+                                  expected.positions[-1][result.failed_drone_id])
     detection = next(event for event in events if event["kind"] == "detection")
     assert detection["step"] == 20
     assert detection["time"] == pytest.approx(1.6)

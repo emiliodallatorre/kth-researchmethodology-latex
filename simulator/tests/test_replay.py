@@ -31,3 +31,15 @@ def test_replay_reports_missing_recordings(tmp_path):
     (tmp_path / "trials.csv").write_text("trajectory_file,event_file\n,\n", encoding="utf-8")
     with pytest.raises(ValueError, match="run the batch with --record"):
         load_replay(tmp_path, 1)
+
+
+def test_replay_preserves_auction_awards(tmp_path):
+    config = BatchConfig.from_dict({
+        "seeds": [0], "swarm_sizes": [2], "strategies": ["decentralized"],
+        "failure_conditions": ["nominal"], "communication_radii": [16],
+        "max_steps": {"2": 10},
+    })
+    run_batch(config, tmp_path, CodeVersion("0123456789abcdef", False), record=True)
+    auctions = [event for event in load_replay(tmp_path, 1).events if event["kind"] == "auction"]
+    assert {event["target"] for event in auctions} == {0, 1, 2, 3}
+    assert all(event["owner"] in (0, 1) and event["bid"] >= 0 for event in auctions)

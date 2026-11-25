@@ -131,9 +131,13 @@ def run_trial(seed: int, drones: int, max_steps: int,
                     failed_id = select_failed_drone(
                         scenario, seed, "targeted", assigned_counts=remaining, initial_degrees=initial_degrees)
             if failed_id is not None:
+                position = scenario.world.swarm.positions[
+                    scenario.active_ids.index(failed_id)
+                ].copy()
                 scenario.remove_drone(failed_id)
                 failure_injected = True
-                emit("failure", drone_id=failed_id, condition=failure.condition)
+                emit("failure", drone_id=failed_id, condition=failure.condition,
+                     position=position.tolist())
             elif failure.condition == "coordinator" and isinstance(allocator, Centralized):
                 allocator.lose_station()
                 failure_injected = True
