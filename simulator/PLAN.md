@@ -73,7 +73,7 @@ The research plan defines task completion as localizing a point of interest to a
 - Fusion point by strategy:
   - Non-cooperative: each drone fuses only its own observations of its own assigned targets
   - Centralized: drones report observations to the station in periodic state broadcasts; the station fuses and declares completion
-  - Decentralized: observations are forwarded over the communication graph to the current task owner, which fuses and declares completion. This is the converged result of distributed average consensus over a connected component; see open question 3
+  - Decentralized: drones fuse observations through explicit iterative linear consensus rounds with their communication neighbors; see open question 3. The current implementation still uses owner-side fusion and must be replaced
 - Record the fused estimate at completion and compute localization RMSE against ground truth over completed tasks, reporting the number of tasks included
 
 ### Communication graph
@@ -113,7 +113,7 @@ The protocol follows the research plan: task announcement, bid computation, winn
 
 - Every drone knows all target positions at mission start and maintains a local assignment table: `task_id → (status, epoch, owner, bid, lease_renewed_at)`. `epoch` starts at 0 and increments each time the task is re-auctioned after being orphaned
 - **Announcement:** at mission start and at each heartbeat period, in each connected component, the active drone nearest to each locally unassigned or orphaned task announces it to its component by flooding
-- **Bid computation:** each active drone in the component bids the marginal flight distance of appending the task to its current route: the distance from the end of its route, or its current position when idle, to the task. This includes current workload through route length. Battery is not modeled
+- **Bid computation:** each active drone in the component bids the marginal flight distance of appending the task to its current route: the distance from the end of its route, or its current position when idle, to the task. This includes current workload through route length. Battery enters the bid as decided in Phase 2
 - **Winner selection and award:** the announcer selects the lowest bid, breaking ties by lowest drone ID, and floods an `award`. The award is a lease that the owner renews in each heartbeat
 - **Consensus verification (max-consensus):** following the winning-bid consensus in `tavares2022`, each table entry is reduced with a max operation over a fixed total order. Entry priority key, compared lexicographically: `(completed, epoch, -bid, -owner_id, lease_renewed_at)`, so completed status dominates, then the newest auction epoch, then the lowest bid, then the lowest drone ID, then the newest lease renewal for the same owner
   - At each heartbeat period, run synchronous consensus rounds: in each round every active drone sends its table to its neighbors in one `consensus` message and replaces each entry with the maximum of its own entry and its neighbors' entries
@@ -129,8 +129,8 @@ The protocol follows the research plan: task announcement, bid computation, winn
 
 - **Nominal:** no failure
 - **Random:** one drone, selected with `numpy.random.default_rng([seed, 7])`, fails at `T_f`
-- **Targeted:** the highest-degree drone in the initial communication graph at `R_c = 8` fails at `T_f`, with ties broken by lowest drone ID
-- **Coordinator:** the centralized station fails at `T_f`. Afterwards there are no state reports, fusion, assignments, or completions; drones continue to their current target and then hover. The non-cooperative and decentralized strategies have no coordinator, so this condition equals nominal operation for them. Report it separately from the random-versus-targeted model
+- **Targeted:** the highest-degree drone in the initial communication graph at `R_c = 8` fails at `T_f`, with ties broken by most assigned targets at `T_f`, then lowest drone ID
+- **Coordinator:** the centralized station fails at `T_f`. Afterwards there are no state reports, central fusion, or assignments; drones fall back to local fusion of their own observations and can still complete targets (see open question 2). The current implementation allows no completions after station loss and must be changed. The non-cooperative and decentralized strategies have no coordinator, so this condition equals nominal operation for them. Report it separately from the random-versus-targeted model
 - The failed drone is the same for every strategy and range in a matched trial. A failed drone stops, leaves the communication graph, and cannot receive tasks
 - If the mission finishes before `T_f`, do not inject the failure; flag the trial as `failure_injected = false`
 - **Proposed default for `T_f`:** per swarm size, the median time, over pilot nominal runs of all strategies, at which one third of tasks are complete, rounded to a simulation step
@@ -291,7 +291,10 @@ This section covers the simulator, experiment, and statistical work still needed
 ### Phase 2: resolve open decisions
 
 - Answer the [open questions](#open-questions) that affect the experiment: coordinator condition for non-centralized strategies, behavior after station loss, distributed fusion model, smallest effect of interest, compute budget, aligned rank transform implementation, and which results to commit
-- Decide whether to close any [known deviations](#known-deviations-from-the-research-plan) before the main experiment, such as battery in bids, several random dropouts, or workload-based targeted failure. Implement and test any that are closed
+- Close the two deviations the user chose to fix, with focused tests:
+  - Battery in bids: each drone tracks a battery fraction `b = 1 - d_flown / D_max`, where `D_max` is a nominal flight range. Decentralized bids become marginal distance divided by `max(b, 0.05)`. The exact form and `D_max` are confirmed with the user before implementation
+  - Targeted failure: keep the highest-degree drone in the initial graph at `R_c = 8`, and break ties by most assigned targets at `T_f`, then lowest drone ID
+- Several random dropouts stay out of scope
 - Review the decentralized limitations listed in the handoff: fused observations not transferred after an ownership change, buffered observations lost on failure, and disconnection mistaken for failure
 - Check: every decision is recorded in this plan, and the code and tests match it
 
@@ -329,10 +332,10 @@ This section covers the simulator, experiment, and statistical work still needed
 Each must be stated in the final report.
 
 - The simulator builds on an existing open-source package instead of being written from scratch
-- Battery capacity is not modeled in bids
 - Messages have no loss or latency
 - Only one drone fails in the random condition, rather than several dropouts
-- Targeted failure uses degree centrality only, not highest workload
+- Targeted failure picks the most central drone, using workload only to break ties, rather than allowing either criterion alone
+- Battery affects only bids; drones do not run out of energy
 - Kernel compilation with Numba is used only if profiling requires it; Taichi is not used
 - Continuous delivery from tagged versions is not implemented; results are traceable through the recorded commit and configuration hash
 
@@ -340,12 +343,12 @@ Each must be stated in the final report.
 
 Ask the user before relying on these. The defaults let work continue until answered.
 
-1. **Coordinator condition for non-centralized strategies:** default is to treat it as nominal. Alternative: fail the drone that acted most often as auctioneer
-2. **Behavior after station loss:** default is no completions after station loss. Alternative: drones fall back to local fusion of their own observations
-3. **Distributed fusion:** default is owner-side fusion of forwarded observations, equivalent to converged average consensus. Alternative: simulate iterative linear consensus rounds explicitly
+1. **Coordinator condition for non-centralized strategies:** decided: treat it as nominal, because these strategies have no coordinator
+2. **Behavior after station loss:** decided: drones fall back to local fusion of their own observations and can still complete targets. After finishing its assigned targets, a drone pursues the nearest target it does not know to be completed; duplicated work is allowed and counted
+3. **Distributed fusion:** decided: simulate iterative linear consensus rounds between neighbors explicitly, instead of owner-side fusion. Each drone holds an information-form estimate per target (information matrix and vector). One consensus round runs per simulation step, in which each drone averages with its current neighbors; each neighbor exchange counts as one message with its bytes logged. Disconnected components converge separately. A target is complete when its assigned owner's local uncertainty falls below `u*`; the completion is flooded and other drones stop observing it. On ownership change the new owner keeps its own local estimate, which already includes consensus contributions
 4. **Sensing and heartbeat parameters:** confirm the proposed `R_s`, `σ`, `u*`, `h`, and `τ` after the pilot
-5. **Smallest effect of interest:** default is `d = 0.5`, from the research plan
-6. **Compute budget:** maximum acceptable wall-clock time for the main batch before adding Numba or using a cluster
-7. **Aligned rank transform ANOVA:** choose an implementation, such as a Python implementation of the ART procedure or R's ARTool, and the reference to cite
-8. **AI prompt log:** the report template requires one in an appendix; decide where to record prompts during implementation
-9. **Committed results:** default is to commit `trials.csv`, analysis summaries, and figures, but not event logs or trajectories
+5. **Smallest effect of interest:** decided: `d = 0.5`, from the research plan
+6. **Compute budget:** decided: the main batch may run over full nights on the user's laptop. If that is not enough, fan out trials in parallel on Modal CPU containers. GPU use is considered only if the simulator is rewritten in vectorized form, which is not planned
+7. **Aligned rank transform ANOVA:** decided: use R's ARTool package (Wobbrock et al., 2011; Elkin et al., 2021), called from the analysis on exported data. R is needed only if a model reports `rank_fallback_required`
+8. **AI prompt log:** decided: keep `ai-log.md` at the repository root with one entry per session: date, tool, purpose, and outcome
+9. **Committed results:** decided: commit `trials.csv`, analysis summaries, and figures, but not event logs or trajectories. No experiment-tracking tool such as MLflow is used
