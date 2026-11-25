@@ -27,3 +27,5 @@ def test_trial_reports_localization_and_completion_metrics():
     assert result.localization_rmse is not None
     assert result.workloads == {0: 2}
     assert result.workload_cv is None
+    assert result.one_third_time == min(result.completion_steps.values()) * 0.08
+    assert len(result.completion_steps) == result.completed_targets

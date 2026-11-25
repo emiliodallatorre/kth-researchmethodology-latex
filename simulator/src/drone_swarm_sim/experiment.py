@@ -167,6 +167,8 @@ def result_row(spec: dict[str, Any], result: TrialResult, version: CodeVersion) 
         "M_comm_messages_per_task": result.messages / result.total_targets,
         "M_comm_bytes_per_task": result.message_bytes / result.total_targets,
         "localization_rmse": result.localization_rmse, "localization_count": result.localization_count,
+        "T_one_third": result.one_third_time,
+        "completion_steps": json.dumps(result.completion_steps, sort_keys=True),
         "collision_count": result.collisions, "minimum_separation": result.minimum_separation,
         "safety_overrides": result.safety_overrides, "auction_rounds": result.auction_rounds,
         "reauctions": result.reauctions, "conflicts_detected": result.conflicts_detected,

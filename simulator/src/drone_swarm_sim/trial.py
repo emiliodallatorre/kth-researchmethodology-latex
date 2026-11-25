@@ -1,6 +1,7 @@
 """Headless trials for the implemented allocation baselines."""
 
 from dataclasses import dataclass, field
+from math import ceil
 from typing import Any, Callable, Literal
 
 import numpy as np
@@ -34,6 +35,8 @@ class TrialResult:
     workload_cv: float | None = None
     workloads: dict[int, int] = field(default_factory=dict)
     unattributed_completions: int = 0
+    one_third_time: float | None = None
+    completion_steps: dict[int, int] = field(default_factory=dict)
     failure_injected: bool = False
     failed_drone_id: int | None = None
     detection_latency: float | None = None
@@ -80,6 +83,7 @@ def run_trial(seed: int, drones: int, max_steps: int,
     estimates: dict[int, NDArray[np.float64]] = {}
     completion_owners: dict[int, int | None] = {}
     reported_completions: set[int] = set()
+    completion_steps: dict[int, int] = {}
     previous_assignments: dict[int, int] = {}
     current_step = 0
 
@@ -92,6 +96,7 @@ def run_trial(seed: int, drones: int, max_steps: int,
         for target in sorted(set(estimates) - reported_completions):
             emit("completion", target=target, owner=completion_owners.get(target),
                  estimate=estimates[target].tolist())
+            completion_steps[target] = current_step
             reported_completions.add(target)
 
     if event_sink is not None and isinstance(allocator, (Centralized, Decentralized)):
@@ -200,6 +205,10 @@ def run_trial(seed: int, drones: int, max_steps: int,
     messages = allocator.messages if isinstance(allocator, (Centralized, Decentralized)) else None
     decentralized = allocator if isinstance(allocator, Decentralized) else None
     workloads, workload_cv = workload_statistics(scenario.active_ids, completion_owners)
+    completion_order = sorted(completion_steps.values())
+    one_third_count = ceil(len(scenario.targets) / 3)
+    one_third_time = (completion_order[one_third_count - 1] * scenario.world.config.dt
+                      if len(completion_order) >= one_third_count else None)
     if trajectory is not None and trajectory.steps[-1] != steps:
         trajectory.sample(scenario, steps)
     current_step = steps
@@ -216,6 +225,7 @@ def run_trial(seed: int, drones: int, max_steps: int,
         localization_rmse=localization_rmse(estimates, scenario.targets),
         localization_count=len(estimates), workload_cv=workload_cv, workloads=workloads,
         unattributed_completions=sum(owner is None for owner in completion_owners.values()),
+        one_third_time=one_third_time, completion_steps=completion_steps,
         failure_injected=failure_injected, failed_drone_id=failed_id if failure_injected else None,
         detection_latency=detection_latency, messages=messages.messages if messages else 0,
         message_bytes=messages.bytes if messages else 0,
