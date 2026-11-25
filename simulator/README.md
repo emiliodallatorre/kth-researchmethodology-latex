@@ -197,6 +197,28 @@ This is not one of the research strategies: arrival replaces localization,
 there is one target per drone, and no consensus or failure experiment runs.
 The research trial behavior and batch results are unchanged.
 
+## Render a strike demo with mid-air failures
+
+Generate an illustrative auction demo where each drone is consumed when it
+reaches its target and some drones fail before arriving:
+
+```sh
+uv run python -m drone_swarm_sim.strike_demo --output results/strike-demo/strike-demo.mp4
+```
+
+The default is 11 targets, 13 drones and 3 mid-air failures at steps 40, 80
+and 120, with seed 100. Each free drone may win at most one target, and
+greedy single-item auctions award the lowest-distance bid first. Initially the
+two spare drones hold position. A seeded random assigned drone fails at each
+failure step, and its target is re-auctioned to the free drones. Once the
+spares are used, a failed drone's target has no free bidder and stays unhit,
+because every other drone is committed to its own target. With the defaults,
+10 of 11 targets are hit. The movement settings match the arrival demo, and a
+JSON sidecar records every award, failure, strike and unassigned target.
+
+This is not one of the research strategies and does not use localization,
+consensus or heartbeat-based failure detection.
+
 ## Analyze a batch
 
 Prepare paired failure costs, descriptive summaries, seed-exclusion counts and
