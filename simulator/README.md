@@ -47,11 +47,14 @@ collected before the loss, and pursues the nearest target it does not know
 is complete when idle. Completions are not communicated; repeated local
 completions are recorded as `duplicate_completions`.
 
-Decentralized drones forward buffered observations to the locally known owner
-when a path exists. The owner fuses its own observations immediately and
-received observations at heartbeat periods. Already fused observations are
-not transferred when ownership changes; observations buffered on a failed
-drone are lost. Component disconnection can be mistaken for failure. The
+Decentralized drones add observations to local information matrices and vectors
+and exchange them with current neighbors in one synchronous consensus round
+per step. Symmetric Metropolis weights average information conservatively;
+the owner completes a target when the smallest information eigenvalue reaches
+`1 / uncertainty²`, then floods the completion. Ownership changes retain each
+drone's local estimate. Information already shared survives a failure, while
+information held only by the failed drone is lost. Component disconnection can
+still be mistaken for failure because silence and failure are indistinguishable. The
 reported detection latency is the first observed heartbeat silence or lease
 expiry after an injected failure, and can be null when neither is observed.
 Conflict counts record tasks with different known owners when components

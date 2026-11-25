@@ -68,12 +68,12 @@ The research plan defines task completion as localizing a point of interest to a
 - A drone within sensing radius `R_s` of an incomplete target obtains one observation `z = x_k + ε`, `ε ~ N(0, σ² I)`, per simulation step
 - Any active drone may observe any incomplete target in range, not only the assigned owner. Whether those observations count depends on the strategy's fusion model
 - Noise realizations must be identical across strategies: derive each observation from `numpy.random.default_rng([seed, drone_id, target_id, step])`
-- The fused estimate is the mean of the observations available at the fusion point. Its standard uncertainty is `σ / sqrt(n)`. The task completes when this uncertainty is at most the threshold `u*`, that is, when `n ≥ ceil((σ / u*)²)`
+- For non-cooperative and central fusion, the fused estimate is the mean of the observations available at the fusion point. Its standard uncertainty is `σ / sqrt(n)`. The task completes when this uncertainty is at most the threshold `u*`, that is, when `n ≥ ceil((σ / u*)²)`. Decentralized information consensus uses the conservative rule below
 - **Proposed default:** `R_s = 1.0`, `σ = 0.5`, `u* = 0.1` (25 observations, about 2 s of dwell)
 - Fusion point by strategy:
   - Non-cooperative: each drone fuses only its own observations of its own assigned targets
   - Centralized: drones report observations to the station in periodic state broadcasts; the station fuses and declares completion
-  - Decentralized: drones fuse observations through explicit iterative linear consensus rounds with their communication neighbors; see open question 3. The current implementation still uses owner-side fusion and must be replaced
+  - Decentralized: drones fuse observations through explicit iterative linear consensus rounds with their communication neighbors; see open question 3
 - Record the fused estimate at completion and compute localization RMSE against ground truth over completed tasks, reporting the number of tasks included
 
 ### Communication graph
@@ -272,11 +272,10 @@ predates the metadata required for resume. Start a new local pilot.
 For long batches, use a committed simulator version and a clean source and
 dependency tree. Resume with the same configuration, commit, and recording mode;
 an interrupted trial is rerun and its orphaned recordings are retained. Run
-outputs are not a substitute for reviewed experimental settings. The current
-owner-side decentralized fusion does not transfer already fused observations
-after an ownership change, buffered observations from failed drones are lost,
-and network disconnection can be mistaken for failure. Review these limitations
-and the fusion decision before relying on the results.
+outputs are not a substitute for reviewed experimental settings. Information
+already shared through decentralized consensus remains with survivors after a
+failure or ownership change; information held only by a failed drone is lost.
+Network disconnection can still be mistaken for failure.
 
 ## Remaining work
 
@@ -334,6 +333,7 @@ Each must be stated in the final report.
 
 - The simulator builds on an existing open-source package instead of being written from scratch
 - Messages have no loss or latency
+- Decentralized information consensus averages information conservatively rather than reconstructing the exact pooled observation count; its uncertainty threshold can therefore require more observations than centralized fusion
 - Only one drone fails in the random condition, rather than several dropouts
 - Targeted failure picks the most central drone, using workload only to break ties, rather than allowing either criterion alone
 - Battery affects only bids; drones do not run out of energy
@@ -346,7 +346,7 @@ Ask the user before relying on these. The defaults let work continue until answe
 
 1. **Coordinator condition for non-centralized strategies:** decided: treat it as nominal, because these strategies have no coordinator
 2. **Behavior after station loss:** decided: drones fall back to local fusion of their own observations and can still complete targets. After finishing its assigned targets, a drone pursues the nearest target it does not know to be completed; duplicated work is allowed and counted
-3. **Distributed fusion:** decided: simulate iterative linear consensus rounds between neighbors explicitly, instead of owner-side fusion. Each drone holds an information-form estimate per target (information matrix and vector). One consensus round runs per simulation step, in which each drone averages with its current neighbors; each neighbor exchange counts as one message with its bytes logged. Disconnected components converge separately. A target is complete when its assigned owner's local uncertainty falls below `u*`; the completion is flooded and other drones stop observing it. On ownership change the new owner keeps its own local estimate, which already includes consensus contributions
+3. **Distributed fusion:** decided: simulate iterative linear consensus rounds between neighbors explicitly, instead of owner-side fusion. Each drone holds an information-form estimate per target (information matrix and vector). Each observation adds `I / σ²` and `z / σ²`. One synchronous consensus round runs per simulation step, using symmetric Metropolis weights `1 / (1 + max(degree_i, degree_j))` for each neighbor and the remaining weight for self; each directed neighbor exchange counts as one message with its bytes logged. This preserves component-wide information without treating repeated exchanges as new observations, but conservatively averages rather than summing evidence. Disconnected components converge separately. A target is complete when the smallest eigenvalue of its assigned owner's information matrix reaches `1 / u*²`; the completion is flooded and recipients stop observing it. On ownership change the new owner keeps its own local estimate, which already includes consensus contributions
 4. **Sensing, heartbeat, and battery parameters:** confirm the proposed `R_s`, `σ`, `u*`, `h`, `τ`, and `D_max` after the pilot
 5. **Smallest effect of interest:** decided: `d = 0.5`, from the research plan
 6. **Compute budget:** decided: the main batch may run over full nights on the user's laptop. If that is not enough, fan out trials in parallel on Modal CPU containers. GPU use is considered only if the simulator is rewritten in vectorized form, which is not planned

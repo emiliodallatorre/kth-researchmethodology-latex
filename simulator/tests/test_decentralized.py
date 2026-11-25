@@ -59,6 +59,7 @@ def test_independent_completions_survive_reconnection():
     allocator.heartbeat(scenario, 0)
     allocator.record_observation(0, 0, np.array([1.0, 0.0]))
     allocator.record_observation(1, 0, np.array([2.0, 0.0]))
+    allocator.information_round(scenario, 1)
     scenario.world.swarm.positions[1] = [1, 0]
     allocator.heartbeat(scenario, 5)
     assert allocator.tables[0][0] == allocator.tables[1][0]
@@ -161,13 +162,34 @@ def test_observations_wait_for_connectivity_and_fuse_at_owner():
     allocator.record_observation(owner, target, np.array([0.0, 2.0]))
     scenario.world.swarm.positions[sender] = [100, 0]
     allocator.record_observation(sender, target, np.array([2.0, 4.0]))
-    allocator.heartbeat(scenario, 5)
+    allocator.information_round(scenario, 5)
     assert target not in allocator.estimates
     scenario.world.swarm.positions[sender] = [1, 0]
-    allocator.heartbeat(scenario, 10)
-    np.testing.assert_array_equal(allocator.estimates[target], [1.0, 3.0])
+    allocator.information_round(scenario, 10)
+    assert target not in allocator.estimates
+    allocator.record_observation(owner, target, np.array([0.0, 2.0]))
+    allocator.record_observation(sender, target, np.array([2.0, 4.0]))
+    allocator.information_round(scenario, 11)
+    np.testing.assert_allclose(allocator.estimates[target], [1.0, 3.0])
     assert allocator.tables[0][target].status == allocator.tables[1][target].status == "completed"
-    assert allocator.messages.by_type["observation"] == 1
+    assert allocator.messages.by_type["consensus"] >= 4
+
+
+def test_information_consensus_is_synchronous_and_preserves_information_on_reassignment():
+    scenario = Scenario.create(3, 0)
+    scenario.world.swarm.positions[:] = [[0, 0], [1, 0], [2, 0]]
+    allocator = Decentralized(scenario, SensingConfig(), radius=1.1)
+    allocator.record_observation(0, 0, np.array([2.0, 4.0]))
+    before = allocator.messages.messages
+    allocator.information_round(scenario, 1)
+    assert allocator.messages.messages - before == 4
+    np.testing.assert_allclose(allocator.information[2][0], 0)
+    np.testing.assert_allclose(sum(allocator.information[d][0] for d in range(3)), np.eye(2) * 4)
+    allocator.information_round(scenario, 2)
+    assert allocator.information[2][0, 0, 0] > 0
+    retained = allocator.information[2][0].copy()
+    allocator.tables[2][0] = Entry("assigned", 1, 2, 1, 2)
+    np.testing.assert_array_equal(allocator.information[2][0], retained)
 
 
 def test_trial_is_deterministic_and_coordinator_condition_is_nominal():

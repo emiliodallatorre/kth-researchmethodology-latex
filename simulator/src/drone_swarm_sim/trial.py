@@ -185,6 +185,8 @@ def run_trial(seed: int, drones: int, max_steps: int,
                             estimates[target_id] = fusion.estimate
                             completion_owners[target_id] = drone_id
                             allocator.complete(drone_id, target_id)
+        if isinstance(allocator, Decentralized):
+            allocator.information_round(scenario, steps)
         if observation_counts:
             emit("observation_summary", counts=observation_counts)
         report_completions()

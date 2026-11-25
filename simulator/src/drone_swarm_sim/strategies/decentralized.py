@@ -9,7 +9,7 @@ import numpy as np
 from numpy.typing import NDArray
 
 from drone_swarm_sim.comms import MessageCounter, communication_graph, route
-from drone_swarm_sim.sensing import Fusion, SensingConfig
+from drone_swarm_sim.sensing import SensingConfig
 from drone_swarm_sim.strategies.base import AllocationStrategy
 from drone_swarm_sim.world import Scenario
 
@@ -53,8 +53,8 @@ class Decentralized(AllocationStrategy):
     conflicts_resolved: int = 0
     heartbeat_detections: dict[int, list[int]] = field(default_factory=dict)
     lease_expirations: dict[int, list[int]] = field(default_factory=dict)
-    _buffers: dict[int, list[tuple[int, FloatArray]]] = field(init=False)
-    _fusions: dict[tuple[int, int, int], Fusion] = field(default_factory=dict)
+    information: dict[int, FloatArray] = field(init=False)
+    information_vectors: dict[int, FloatArray] = field(init=False)
     _pending_completions: dict[tuple[int, int], tuple[Entry, FloatArray]] = field(default_factory=dict)
     _last_heard: dict[tuple[int, int], int] = field(default_factory=dict)
     _silent_neighbors: set[tuple[int, int]] = field(default_factory=set)
@@ -70,7 +70,14 @@ class Decentralized(AllocationStrategy):
             for drone_id in self.scenario.active_ids
         }
         self.routes = {drone_id: [] for drone_id in self.scenario.active_ids}
-        self._buffers = {drone_id: [] for drone_id in self.scenario.active_ids}
+        self.information = {
+            drone_id: np.zeros((len(self.scenario.targets), 2, 2))
+            for drone_id in self.scenario.active_ids
+        }
+        self.information_vectors = {
+            drone_id: np.zeros((len(self.scenario.targets), 2))
+            for drone_id in self.scenario.active_ids
+        }
 
     def heartbeat(self, scenario: Scenario, step: int) -> None:
         if step % self.heartbeat_steps:
@@ -95,7 +102,6 @@ class Decentralized(AllocationStrategy):
                     and step - last_heard >= self.timeout_steps):
                 self.heartbeat_detections.setdefault(neighbor, []).append(step)
                 self._silent_neighbors.add(pair)
-        self._forward_observations(graph)
         self._broadcast_completions(graph)
         self._consensus(graph, step, conflicts)
         self._sync_routes(scenario.active_ids)
@@ -103,30 +109,26 @@ class Decentralized(AllocationStrategy):
             self._auction_component(scenario, graph, component, step)
         self._sync_routes(scenario.active_ids)
 
-    def _forward_observations(self, graph: nx.Graph) -> None:
-        for drone_id in sorted(graph.nodes):
-            remaining = []
-            for target, observation in self._buffers[drone_id]:
-                entry = self.tables[drone_id][target]
-                if entry.status == "completed":
-                    continue
-                owner = entry.owner
-                if entry.status != "assigned" or owner not in graph or not nx.has_path(graph, drone_id, owner):
-                    remaining.append((target, observation))
-                    continue
-                owner_entry = self.tables[owner][target]
-                if owner_entry.status == "completed":
-                    continue
-                if (owner_entry.status, owner_entry.epoch, owner_entry.owner, owner_entry.bid) != (
-                    "assigned", entry.epoch, owner, entry.bid
-                ):
-                    remaining.append((target, observation))
-                    continue
-                self.messages.forward(graph, route(graph, drone_id, owner), "observation", {
-                    "origin": drone_id, "target": target, "value": observation.tolist(),
+    def information_round(self, scenario: Scenario, step: int) -> None:
+        graph = communication_graph(scenario, self.radius)
+        matrices = {drone: self.information[drone].copy() for drone in graph}
+        vectors = {drone: self.information_vectors[drone].copy() for drone in graph}
+        for drone in sorted(graph):
+            for neighbor in sorted(graph.neighbors(drone)):
+                self.messages.send("consensus", {
+                    "sender": drone, "recipient": neighbor, "step": step, "kind": "information",
+                    "information": matrices[drone].tolist(), "vector": vectors[drone].tolist(),
                 })
-                self._fuse(owner, target, observation)
-            self._buffers[drone_id] = remaining
+                weight = 1.0 / (1 + max(graph.degree[drone], graph.degree[neighbor]))
+                self.information[drone] += weight * (matrices[neighbor] - matrices[drone])
+                self.information_vectors[drone] += weight * (vectors[neighbor] - vectors[drone])
+        for drone in sorted(graph):
+            for target, entry in self.tables[drone].items():
+                if entry.status == "assigned" and entry.owner == drone:
+                    if self._precise_enough(drone, target):
+                        self.complete(drone, target)
+        self._broadcast_completions(graph)
+        self._sync_routes(scenario.active_ids)
 
     def _broadcast_completions(self, graph: nx.Graph) -> None:
         for owner, target in sorted(self._pending_completions):
@@ -237,30 +239,18 @@ class Decentralized(AllocationStrategy):
         entry = self.tables[drone_id][target_id]
         if entry.status == "completed":
             return
-        if entry.status == "assigned" and entry.owner == drone_id:
-            self._fuse(drone_id, target_id, observation)
-        else:
-            self._buffers[drone_id].append((target_id, observation))
-
-    def _fuse(self, owner: int, target: int, observation: FloatArray) -> None:
-        entry = self.tables[owner][target]
-        if entry.status != "assigned" or entry.owner != owner:
-            raise ValueError("observations can only be fused by the current owner")
-        key = (owner, target, entry.epoch)
-        fusion = self._fusions.setdefault(key, Fusion(self.sensing))
-        fusion.add(observation)
-        if fusion.complete:
-            self.complete(owner, target)
+        precision = 1 / self.sensing.sigma**2
+        self.information[drone_id][target_id] += precision * np.eye(2)
+        self.information_vectors[drone_id][target_id] += precision * observation
 
     def complete(self, drone_id: int, target_id: int) -> None:
         entry = self.tables[drone_id][target_id]
-        key = (drone_id, target_id, entry.epoch)
-        if entry.status != "assigned" or entry.owner != drone_id or key not in self._fusions:
+        if entry.status != "assigned" or entry.owner != drone_id:
             raise ValueError("completion does not match an active owner and fusion")
-        fusion = self._fusions[key]
-        if not fusion.complete:
+        matrix = self.information[drone_id][target_id]
+        if not self._precise_enough(drone_id, target_id):
             raise ValueError("completion requires the observation threshold")
-        estimate = fusion.estimate
+        estimate = np.linalg.solve(matrix, self.information_vectors[drone_id][target_id])
         if target_id not in self.estimates:
             self.estimates[target_id] = estimate
             self.completion_owners[target_id] = drone_id
@@ -271,3 +261,8 @@ class Decentralized(AllocationStrategy):
             self.on_event("local_completion", {"target": target_id, "owner": drone_id,
                                                 "epoch": entry.epoch, "estimate": estimate.tolist()})
         self._sync_routes([drone_id])
+
+    def _precise_enough(self, drone_id: int, target_id: int) -> bool:
+        precision = float(np.linalg.eigvalsh(self.information[drone_id][target_id])[0])
+        threshold = 1 / self.sensing.uncertainty**2
+        return precision >= threshold or np.isclose(precision, threshold, rtol=1e-12, atol=0)
