@@ -140,6 +140,22 @@ flagged and do not produce a candidate run limit. These values are proposals,
 not frozen settings; review and confirm the open questions before using them in
 the main study.
 
+After reviewing the frozen base configuration, prepare sensitivity batch
+configurations with:
+
+```sh
+uv run python -m drone_swarm_sim.sensitivity --base configs/sensitivity-base.json --values configs/sensitivity-values.json --output results/sensitivity-configs
+```
+
+The base must specify 10 seeds, swarm size 10, all strategies, nominal and
+targeted failures, and decentralized radii 4, 8 and 16. The values file must
+explicitly provide non-empty lists for `sigma`, `sensing_radius`,
+`timeout_steps` and `seek_weight`. Each generated configuration changes one
+parameter from the baseline; no sweep values are chosen automatically.
+`index.json` records the generated configurations and their hashes. Run each
+configuration separately with the experiment runner and a new output
+directory.
+
 The JSON summary includes message counts and compact-JSON payload byte totals.
 The full pilot has not been run. Do not use the reference output as experimental
 results. The main experiment and sensitivity sweep settings must be confirmed
