@@ -1,4 +1,5 @@
 import csv
+import fcntl
 import json
 import subprocess
 import sys
@@ -8,6 +9,7 @@ import numpy as np
 import pytest
 
 from drone_swarm_sim.experiment import BatchConfig, CodeVersion, configuration_hash, run_batch, trial_configs
+import drone_swarm_sim.experiment as experiment
 
 
 def small_config():
@@ -88,3 +90,142 @@ def test_nominal_pilot_example_covers_the_planned_grid():
     config = BatchConfig.from_dict(json.loads(path.read_text(encoding="utf-8")))
     assert len(list(trial_configs(config))) == 75
     assert config.failure_conditions == ("nominal",)
+
+
+def test_resume_preserves_completed_rows_and_rejects_mismatched_configuration(tmp_path, monkeypatch):
+    config = BatchConfig.from_dict(small_config())
+    version = CodeVersion("0123456789abcdef", False)
+    original = experiment.run_trial
+    calls = 0
+
+    def interrupted(**kwargs):
+        nonlocal calls
+        calls += 1
+        if calls == 2:
+            raise RuntimeError("interrupted")
+        return original(**kwargs)
+
+    monkeypatch.setattr(experiment, "run_trial", interrupted)
+    with pytest.raises(RuntimeError, match="interrupted"):
+        run_batch(config, tmp_path, version)
+    before = (tmp_path / "trials.csv").read_text()
+    changed = BatchConfig.from_dict({**small_config(), "max_steps": {"1": 7}})
+    with pytest.raises(ValueError, match="original batch"):
+        run_batch(changed, tmp_path, version, resume=True)
+    with pytest.raises(ValueError, match="original batch"):
+        run_batch(config, tmp_path, CodeVersion("different", False), resume=True)
+    assert (tmp_path / "trials.csv").read_text() == before
+    monkeypatch.setattr(experiment, "run_trial", original)
+    assert run_batch(config, tmp_path, version, resume=True) == 7
+    assert run_batch(config, tmp_path, version, resume=True) == 0
+    with (tmp_path / "trials.csv").open(newline="", encoding="utf-8") as stream:
+        rows = list(csv.DictReader(stream))
+    assert len(rows) == len({row["configuration_hash"] for row in rows}) == 8
+    assert len((tmp_path / "configurations.jsonl").read_text().splitlines()) == 8
+
+
+def test_resume_recovers_missing_manifest_entry_for_completed_row(tmp_path, monkeypatch):
+    config = BatchConfig.from_dict(small_config())
+    version = CodeVersion("0123456789abcdef", False)
+    original = experiment.run_trial
+    calls = 0
+
+    def interrupted(**kwargs):
+        nonlocal calls
+        calls += 1
+        if calls == 2:
+            raise RuntimeError("interrupted")
+        return original(**kwargs)
+
+    monkeypatch.setattr(experiment, "run_trial", interrupted)
+    with pytest.raises(RuntimeError):
+        run_batch(config, tmp_path, version)
+    (tmp_path / "configurations.jsonl").write_text("", encoding="utf-8")
+    monkeypatch.setattr(experiment, "run_trial", original)
+    run_batch(config, tmp_path, version, resume=True)
+    rows = (tmp_path / "configurations.jsonl").read_text().splitlines()
+    assert len(rows) == 8
+    assert len({json.loads(row)["configuration_hash"] for row in rows}) == 8
+
+
+def test_resume_preserves_interrupted_recordings(tmp_path, monkeypatch):
+    data = {**small_config(), "strategies": ["non_cooperative"], "failure_conditions": ["nominal"]}
+    config = BatchConfig.from_dict(data)
+    version = CodeVersion("0123456789abcdef", False)
+    original = experiment.run_trial
+
+    def interrupted(**kwargs):
+        raise RuntimeError("interrupted")
+
+    monkeypatch.setattr(experiment, "run_trial", interrupted)
+    with pytest.raises(RuntimeError, match="interrupted"):
+        run_batch(config, tmp_path, version, record=True)
+    monkeypatch.setattr(experiment, "run_trial", original)
+    assert run_batch(config, tmp_path, version, record=True, resume=True) == 1
+    with (tmp_path / "trials.csv").open(newline="", encoding="utf-8") as stream:
+        row = next(csv.DictReader(stream))
+    assert "-attempt-1" in row["event_file"]
+    assert (tmp_path / row["event_file"]).is_file()
+    assert (tmp_path / row["trajectory_file"]).is_file()
+    assert len(list((tmp_path / "events").glob("*.jsonl"))) == 2
+
+
+def test_resume_reuses_orphan_configuration_entry(tmp_path):
+    config = BatchConfig.from_dict({**small_config(), "strategies": ["non_cooperative"],
+                                    "failure_conditions": ["nominal"]})
+    version = CodeVersion("0123456789abcdef", False)
+    run_batch(config, tmp_path, version)
+    trials = tmp_path / "trials.csv"
+    trials.write_text(trials.read_text().splitlines()[0] + "\n", encoding="utf-8")
+    assert run_batch(config, tmp_path, version, resume=True) == 1
+    assert len((tmp_path / "configurations.jsonl").read_text().splitlines()) == 1
+
+
+@pytest.mark.parametrize("filename,truncate", [
+    ("trials.csv", lambda text: text[:-1]),
+    ("trials.csv", lambda text: text[:text.rfind(",")] + "\n"),
+    ("configurations.jsonl", lambda text: text[:-1]),
+])
+def test_resume_rejects_partially_written_records(tmp_path, filename, truncate):
+    config = BatchConfig.from_dict({**small_config(), "strategies": ["non_cooperative"],
+                                    "failure_conditions": ["nominal"]})
+    version = CodeVersion("0123456789abcdef", False)
+    run_batch(config, tmp_path, version)
+    path = tmp_path / filename
+    path.write_text(truncate(path.read_text()), encoding="utf-8")
+    with pytest.raises(ValueError, match="incomplete|malformed"):
+        run_batch(config, tmp_path, version, resume=True)
+
+
+def test_resume_rejects_dirty_code_and_concurrent_batch(tmp_path):
+    config = BatchConfig.from_dict({**small_config(), "strategies": ["non_cooperative"],
+                                    "failure_conditions": ["nominal"]})
+    dirty = CodeVersion("0123456789abcdef", True)
+    run_batch(config, tmp_path, dirty)
+    with pytest.raises(ValueError, match="uncommitted"):
+        run_batch(config, tmp_path, dirty, resume=True)
+    with (tmp_path / ".batch.lock").open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        with pytest.raises(RuntimeError, match="already running"):
+            run_batch(config, tmp_path, dirty, resume=True)
+
+
+def test_code_dirty_flag_ignores_results_but_detects_source_changes(tmp_path, monkeypatch):
+    repo = tmp_path / "repo"
+    source = repo / "simulator" / "src" / "drone_swarm_sim"
+    source.mkdir(parents=True)
+    source_file = source / "experiment.py"
+    source_file.write_text("pass\n", encoding="utf-8")
+    subprocess.run(["git", "init", "-q", str(repo)], check=True)
+    subprocess.run(["git", "-C", str(repo), "config", "user.name", "Test"], check=True)
+    subprocess.run(["git", "-C", str(repo), "config", "user.email", "test@example.com"], check=True)
+    subprocess.run(["git", "-C", str(repo), "add", "simulator/src"], check=True)
+    subprocess.run(["git", "-C", str(repo), "-c", "commit.gpgsign=false",
+                    "-c", "core.hooksPath=/dev/null", "commit", "-qm", "test"], check=True)
+    monkeypatch.setattr(experiment, "__file__", str(source_file))
+    results = repo / "simulator" / "results"
+    results.mkdir()
+    (results / "trials.csv").write_text("result\n", encoding="utf-8")
+    assert not experiment.code_version().dirty
+    source_file.write_text("changed = True\n", encoding="utf-8")
+    assert experiment.code_version().dirty

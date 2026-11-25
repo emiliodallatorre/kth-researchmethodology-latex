@@ -79,11 +79,19 @@ uv run python -m drone_swarm_sim.experiment --config configs/reference.json --ou
 Add `--record` to write JSON Lines events and compressed trajectories under
 `results/events/` and `results/trajectories/`. The batch writes `trials.csv` and
 `configurations.jsonl`, which records each trial's full effective parameters and
-SHA-256 configuration hash. Each row also records the Git commit and whether the
-repository was dirty at batch start. Dirty runs are not reproducible from the
-commit alone. A batch refuses to overwrite an existing `trials.csv`; choose a
-new output directory for another run. If a batch fails, its partial output is
-left in place and must not be treated as a completed batch.
+SHA-256 configuration hash, and `batch.json`, which records the batch settings.
+Each row also records the Git commit and whether simulator source or dependency
+files were dirty at batch start. Dirty runs are not reproducible from the commit
+alone. A new batch refuses to overwrite existing batch output.
+
+To resume an interrupted batch, use the same command with `--resume` (and
+`--record` if it was originally enabled). Resumption requires the original
+configuration and Git commit, with clean simulator source and dependency files.
+Completed trials are retained; interrupted trials are rerun, and any orphaned
+recording files are preserved under their original names. A batch lock prevents
+concurrent writers. Malformed or partially written records cause resumption to
+fail rather than being silently discarded. Older batches without `batch.json`
+cannot be resumed. Partial output must not be treated as a completed batch.
 
 The reference configuration is a short engineering check, not a pilot or a
 frozen experiment configuration. For other batches, supply explicit seeds,

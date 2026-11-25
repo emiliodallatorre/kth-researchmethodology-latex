@@ -7,3 +7,4 @@ __pycache__/
 .matplotlib/
 results/events/
 results/trajectories/
+results/**/.batch.lock

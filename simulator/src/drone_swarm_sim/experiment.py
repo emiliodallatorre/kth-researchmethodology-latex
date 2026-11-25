@@ -2,9 +2,11 @@
 
 import argparse
 import csv
+import fcntl
 import hashlib
 import json
 import math
+import re
 import subprocess
 from dataclasses import asdict, dataclass, fields
 from itertools import product
@@ -129,7 +131,9 @@ def code_version() -> CodeVersion:
     def git(*args: str) -> str:
         return subprocess.run(["git", "-C", str(repo), *args], check=True,
                               capture_output=True, text=True).stdout.strip()
-    return CodeVersion(git("rev-parse", "--verify", "HEAD"), bool(git("status", "--porcelain")))
+    dirty = git("status", "--porcelain", "--untracked-files=all", "--",
+                "src", "pyproject.toml", "uv.lock", ".python-version")
+    return CodeVersion(git("rev-parse", "--verify", "HEAD"), bool(dirty))
 
 
 def trial_configs(config: BatchConfig):
@@ -153,7 +157,8 @@ def configuration_hash(config: dict[str, Any]) -> str:
     return hashlib.sha256(payload).hexdigest()
 
 
-def result_row(spec: dict[str, Any], result: TrialResult, version: CodeVersion) -> dict[str, Any]:
+def result_row(spec: dict[str, Any], result: TrialResult, version: CodeVersion, *,
+               event_file: str | None = None, trajectory_file: str | None = None) -> dict[str, Any]:
     row: dict[str, Any] = {
         "seed": spec["seed"], "N": spec["N"], "strategy": spec["strategy"], "R_c": spec["R_c"],
         "failure_condition": spec["failure_condition"], "failure_step": spec["failure_step"],
@@ -175,6 +180,7 @@ def result_row(spec: dict[str, Any], result: TrialResult, version: CodeVersion) 
         "conflicts_resolved": result.conflicts_resolved, "detection_latency": result.detection_latency,
         "consensus_rounds": json.dumps(result.consensus_rounds), "steps": result.steps,
         "completed_targets": result.completed_targets, "total_targets": result.total_targets,
+        "event_file": event_file, "trajectory_file": trajectory_file,
     }
     for message_type in MESSAGE_TYPES:
         row[f"messages_{message_type}"] = result.messages_by_type.get(message_type, 0)
@@ -182,13 +188,137 @@ def result_row(spec: dict[str, Any], result: TrialResult, version: CodeVersion) 
     return row
 
 
-def run_batch(config: BatchConfig, output: Path, version: CodeVersion, *, record: bool = False) -> int:
+def _batch_descriptor(config: BatchConfig, version: CodeVersion, record: bool) -> dict[str, Any]:
+    return json.loads(json.dumps({"schema": 1, "configuration": asdict(config), "code_version": version.commit,
+                                  "code_dirty": version.dirty, "record": record}, sort_keys=True))
+
+
+def _csv_value(value: Any) -> str:
+    return "" if value is None else str(value)
+
+
+def _require_final_newline(path: Path) -> None:
+    if path.exists() and path.stat().st_size:
+        with path.open("rb") as stream:
+            stream.seek(-1, 2)
+            if stream.read(1) != b"\n":
+                raise ValueError(f"incomplete record in {path}")
+
+
+def _resume_state(output: Path, descriptor: dict[str, Any],
+                  specs: dict[str, dict[str, Any]], fieldnames: list[str]
+                  ) -> tuple[set[str], set[str], bool]:
+    stored = json.loads((output / "batch.json").read_text(encoding="utf-8"))
+    if stored != descriptor:
+        raise ValueError("resume requires the original batch configuration, code version and recording mode")
+    if descriptor["code_dirty"]:
+        raise ValueError("cannot resume a batch with uncommitted simulator code")
+    configurations = output / "configurations.jsonl"
+    recorded: set[str] = set()
+    if configurations.exists():
+        _require_final_newline(configurations)
+        for line in configurations.read_text(encoding="utf-8").splitlines():
+            item = json.loads(line)
+            digest = item["configuration_hash"]
+            if (digest in recorded or digest not in specs or configuration_hash(item["configuration"]) != digest
+                    or item["configuration"] != specs[digest]):
+                raise ValueError("invalid or duplicate configuration in existing batch")
+            recorded.add(digest)
+    completed: set[str] = set()
+    trials = output / "trials.csv"
+    has_header = False
+    if trials.exists() and trials.stat().st_size:
+        _require_final_newline(trials)
+        with trials.open(encoding="utf-8", newline="") as stream:
+            reader = csv.DictReader(stream, strict=True)
+            if reader.fieldnames != fieldnames:
+                raise ValueError("existing trial CSV has an incompatible header")
+            has_header = True
+            for row in reader:
+                if None in row or any(value is None for value in row.values()):
+                    raise ValueError("existing trial CSV contains an incomplete or malformed row")
+                digest = row["configuration_hash"]
+                if digest not in specs or digest in completed:
+                    raise ValueError("existing trial CSV has an unknown or duplicate configuration")
+                spec = specs[digest]
+                if (row["code_version"] != descriptor["code_version"] or row["code_dirty"] != "False"
+                        or any(row[key] != _csv_value(spec[key]) for key in
+                               ("seed", "N", "strategy", "R_c", "failure_condition", "failure_step"))):
+                    raise ValueError("existing trial row does not match the batch")
+                if descriptor["record"]:
+                    artifact_stems = []
+                    for column, directory, suffix in (("event_file", "events", ".jsonl"),
+                                                       ("trajectory_file", "trajectories", ".npz")):
+                        path = Path(row[column])
+                        if (path.parent != Path(directory) or path.suffix != suffix
+                                or not re.fullmatch(rf"{digest}(?:-attempt-[1-9][0-9]*)?{re.escape(suffix)}",
+                                                    path.name)
+                                or not (output / path).is_file()):
+                            raise ValueError("recorded trial artifacts are missing or invalid")
+                        artifact_stems.append(path.stem)
+                    if artifact_stems[0] != artifact_stems[1]:
+                        raise ValueError("recorded trial artifacts belong to different attempts")
+                elif row["event_file"] or row["trajectory_file"]:
+                    raise ValueError("unrecorded trial has recording paths")
+                completed.add(digest)
+    return completed, recorded, has_header
+
+
+def _record_paths(output: Path, digest: str) -> tuple[Path, Path]:
+    events_dir, trajectory_dir = output / "events", output / "trajectories"
+    events_dir.mkdir(exist_ok=True)
+    trajectory_dir.mkdir(exist_ok=True)
+    attempt = 0
+    while True:
+        name = digest if attempt == 0 else f"{digest}-attempt-{attempt}"
+        events = events_dir / f"{name}.jsonl"
+        trajectory = trajectory_dir / f"{name}.npz"
+        if not events.exists() and not trajectory.exists():
+            return events, trajectory
+        attempt += 1
+
+
+def run_batch(config: BatchConfig, output: Path, version: CodeVersion, *,
+              record: bool = False, resume: bool = False) -> int:
     output.mkdir(parents=True, exist_ok=True)
+    with (output / ".batch.lock").open("a", encoding="utf-8") as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError as error:
+            raise RuntimeError("another process is already running this batch") from error
+        try:
+            return _run_batch_locked(config, output, version, record=record, resume=resume)
+        finally:
+            fcntl.flock(lock, fcntl.LOCK_UN)
+
+
+def _run_batch_locked(config: BatchConfig, output: Path, version: CodeVersion, *,
+                      record: bool, resume: bool) -> int:
+    descriptor = _batch_descriptor(config, version, record)
+    specs = {configuration_hash(spec): spec for spec in trial_configs(config)}
+    example = next(iter(specs.values()))
+    empty = TrialResult(False, 0, None, 0, 1, 0.0, 0, None, 0)
+    fieldnames = list(result_row(example, empty, version))
+    if resume:
+        completed, recorded, has_header = _resume_state(output, descriptor, specs, fieldnames)
+    else:
+        for name in ("batch.json", "trials.csv", "configurations.jsonl"):
+            if (output / name).exists():
+                raise FileExistsError(f"batch output already exists: {output / name}")
+        (output / "batch.json").write_text(json.dumps(descriptor, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+        completed, recorded, has_header = set(), set(), False
     count = 0
-    with ((output / "trials.csv").open("x", encoding="utf-8", newline="") as stream,
-          (output / "configurations.jsonl").open("x", encoding="utf-8") as configurations):
-        writer = None
-        for spec in trial_configs(config):
+    mode = "a" if resume else "x"
+    with ((output / "trials.csv").open(mode, encoding="utf-8", newline="") as stream,
+          (output / "configurations.jsonl").open(mode, encoding="utf-8") as configurations):
+        writer = csv.DictWriter(stream, fieldnames=fieldnames)
+        for digest, spec in specs.items():
+            if digest in completed:
+                if digest not in recorded:
+                    configurations.write(json.dumps({"configuration_hash": digest, "configuration": spec},
+                                                    sort_keys=True, separators=(",", ":"), allow_nan=False) + "\n")
+                    configurations.flush()
+                continue
             kwargs = {
                 "seed": spec["seed"], "drones": spec["N"], "max_steps": spec["max_steps"],
                 "strategy": spec["strategy"],
@@ -197,28 +327,29 @@ def run_batch(config: BatchConfig, output: Path, version: CodeVersion, *, record
                 "heartbeat_steps": config.heartbeat_steps, "timeout_steps": config.timeout_steps,
                 "communication_radius": spec["R_c"] if spec["R_c"] is not None else 8.0,
             }
+            event_file = trajectory_file = None
             if record:
-                events_dir, trajectory_dir = output / "events", output / "trajectories"
-                events_dir.mkdir(exist_ok=True)
-                trajectory_dir.mkdir(exist_ok=True)
-                trial_id = configuration_hash(spec)
+                events_path, trajectory_path = _record_paths(output, digest)
                 trajectory = Trajectory(spec["N"])
-                with (events_dir / f"{trial_id}.jsonl").open("x", encoding="utf-8") as events:
+                with events_path.open("x", encoding="utf-8") as events:
                     result = run_trial(**kwargs, event_sink=JsonlEvents(events), trajectory=trajectory)
-                with (trajectory_dir / f"{trial_id}.npz").open("xb") as trajectory_file:
-                    trajectory.save(trajectory_file)
+                with trajectory_path.open("xb") as destination:
+                    trajectory.save(destination)
+                event_file = str(events_path.relative_to(output))
+                trajectory_file = str(trajectory_path.relative_to(output))
             else:
                 result = run_trial(**kwargs)
-            row = result_row(spec, result, version)
-            configurations.write(json.dumps({"configuration_hash": row["configuration_hash"],
-                                             "configuration": spec}, sort_keys=True,
-                                            separators=(",", ":"), allow_nan=False) + "\n")
-            if writer is None:
-                writer = csv.DictWriter(stream, fieldnames=list(row))
+            row = result_row(spec, result, version, event_file=event_file, trajectory_file=trajectory_file)
+            if digest not in recorded:
+                configurations.write(json.dumps({"configuration_hash": digest, "configuration": spec},
+                                                sort_keys=True, separators=(",", ":"), allow_nan=False) + "\n")
+                configurations.flush()
+                recorded.add(digest)
+            if not has_header:
                 writer.writeheader()
+                has_header = True
             writer.writerow(row)
             stream.flush()
-            configurations.flush()
             count += 1
     return count
 
@@ -228,10 +359,11 @@ def main() -> None:
     parser.add_argument("--config", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--record", action="store_true", help="write event logs and trajectories")
+    parser.add_argument("--resume", action="store_true", help="continue an interrupted clean-code batch")
     args = parser.parse_args()
     config = BatchConfig.from_dict(json.loads(args.config.read_text(encoding="utf-8")))
     version = code_version()
-    count = run_batch(config, args.output, version, record=args.record)
+    count = run_batch(config, args.output, version, record=args.record, resume=args.resume)
     print(f"Wrote {count} trials to {args.output / 'trials.csv'}")
 
 
