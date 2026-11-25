@@ -8,6 +8,7 @@ import numpy as np
 from numpy.typing import NDArray
 from swarm_sim.config import SimulationConfig
 
+from drone_swarm_sim.comms import communication_graph
 from drone_swarm_sim.failures import FailureConfig, select_failed_drone
 from drone_swarm_sim.metrics import localization_rmse, workload_statistics
 from drone_swarm_sim.recording import Trajectory
@@ -69,6 +70,8 @@ def run_trial(seed: int, drones: int, max_steps: int,
     sensing = sensing or SensingConfig()
     failure = failure or FailureConfig()
     scenario = Scenario.create(drones, seed, movement)
+    initial_degrees = (dict(communication_graph(scenario, 8.0).degree)
+                       if failure.condition == "targeted" else None)
     failed_id = select_failed_drone(scenario, seed, failure.condition)
     if strategy == "centralized":
         allocator = Centralized(scenario, sensing, heartbeat_steps, timeout_steps)
@@ -114,6 +117,18 @@ def run_trial(seed: int, drones: int, max_steps: int,
     for step in range(max_steps):
         current_step = step
         if failure.step == step:
+            if initial_degrees is not None:
+                highest = max(initial_degrees.values())
+                candidates = [drone for drone, degree in initial_degrees.items() if degree == highest]
+                if len(candidates) > 1:
+                    reference = NonCooperative(Scenario.create(drones, seed, movement))
+                    remaining = {drone: len(route) for drone, route in reference.routes.items()}
+                    if step:
+                        nominal = run_trial(seed, drones, step, sensing, movement=movement)
+                        for drone, completed in nominal.workloads.items():
+                            remaining[drone] -= completed
+                    failed_id = select_failed_drone(
+                        scenario, seed, "targeted", assigned_counts=remaining, initial_degrees=initial_degrees)
             if failed_id is not None:
                 scenario.remove_drone(failed_id)
                 failure_injected = True

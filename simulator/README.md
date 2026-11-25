@@ -36,6 +36,9 @@ uv run python -m drone_swarm_sim --strategy decentralized --communication-radius
 Failure conditions are `nominal`, `random`, `targeted`, and `coordinator`.
 Non-nominal conditions require a zero-based `--failure-step`. Random and
 targeted selections use the same initial state and seed for all strategies.
+For targeted degree ties, the remaining assigned workload at the failure step
+comes from a nominal non-cooperative reference trial, keeping the failed drone
+paired across strategies and ranges; remaining ties use the lowest drone ID.
 The coordinator condition leaves the non-cooperative and decentralized
 strategies unchanged.
 Centralized observations are buffered until the next state report; unsent

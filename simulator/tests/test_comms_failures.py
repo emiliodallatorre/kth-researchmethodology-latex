@@ -29,8 +29,26 @@ def test_graph_and_targeted_selection_use_initial_degree_and_id_ties():
     graph = communication_graph(scenario, 1)
     assert sorted(graph.edges()) == [(0, 1), (1, 2)]
     assert select_failed_drone(scenario, 1, "targeted") == 0
+    assert select_failed_drone(scenario, 1, "targeted", assigned_counts={0: 1, 1: 3, 2: 2}) == 1
     scenario.world.swarm.positions[2] = [9, 0]
     assert select_failed_drone(scenario, 1, "targeted") == 1
+
+
+def test_targeted_workload_tie_break_is_paired_at_failure_time(monkeypatch):
+    import drone_swarm_sim.trial as trial
+    real_run = trial.run_trial
+
+    def run_reference(*args, **kwargs):
+        result = real_run(*args, **kwargs)
+        result.workloads = {0: 2, 1: 0, 2: 1}
+        return result
+
+    # Intercept only the nominal reference run made by the original trial.
+    monkeypatch.setattr(trial, "run_trial", run_reference)
+    failure = FailureConfig("targeted", 2)
+    results = [real_run(2, 3, 3, strategy=name, failure=failure)
+               for name in ("non_cooperative", "centralized", "decentralized")]
+    assert [result.failed_drone_id for result in results] == [1, 1, 1]
 
 
 def test_random_selection_is_paired_between_baselines():

@@ -129,8 +129,8 @@ The protocol follows the research plan: task announcement, bid computation, winn
 
 - **Nominal:** no failure
 - **Random:** one drone, selected with `numpy.random.default_rng([seed, 7])`, fails at `T_f`
-- **Targeted:** the highest-degree drone in the initial communication graph at `R_c = 8` fails at `T_f`, with ties broken by most assigned targets at `T_f`, then lowest drone ID
-- **Coordinator:** the centralized station fails at `T_f`. Afterwards there are no state reports, central fusion, or assignments; drones fall back to local fusion of their own observations and can still complete targets (see open question 2). The current implementation allows no completions after station loss and must be changed. The non-cooperative and decentralized strategies have no coordinator, so this condition equals nominal operation for them. Report it separately from the random-versus-targeted model
+- **Targeted:** the highest-degree drone in the initial communication graph at `R_c = 8` fails at `T_f`, with ties broken by most remaining assigned targets in a nominal non-cooperative reference trial at `T_f`, then lowest drone ID. The common reference preserves paired failure selection across strategies and ranges
+- **Coordinator:** the centralized station fails at `T_f`. Afterwards there are no state reports, central fusion, or station assignments; drones fall back to local fusion of their own observations and can still complete targets (see open question 2). The non-cooperative and decentralized strategies have no coordinator, so this condition equals nominal operation for them. Report it separately from the random-versus-targeted model
 - The failed drone is the same for every strategy and range in a matched trial. A failed drone stops, leaves the communication graph, and cannot receive tasks
 - If the mission finishes before `T_f`, do not inject the failure; flag the trial as `failure_injected = false`
 - **Proposed default for `T_f`:** per swarm size, the median time, over pilot nominal runs of all strategies, at which one third of tasks are complete, rounded to a simulation step
@@ -335,7 +335,7 @@ Each must be stated in the final report.
 - Messages have no loss or latency
 - Decentralized information consensus averages information conservatively rather than reconstructing the exact pooled observation count; its uncertainty threshold can therefore require more observations than centralized fusion
 - Only one drone fails in the random condition, rather than several dropouts
-- Targeted failure picks the most central drone, using workload only to break ties, rather than allowing either criterion alone
+- Targeted failure picks the most central drone, using workload in a common nominal non-cooperative reference only to break ties, rather than allowing either criterion alone or using each strategy's own workload
 - Battery affects only bids; drones do not run out of energy
 - Kernel compilation with Numba is used only if profiling requires it; Taichi is not used
 - Continuous delivery from tagged versions is not implemented; results are traceable through the recorded commit and configuration hash

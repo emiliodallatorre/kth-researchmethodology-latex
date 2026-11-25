@@ -26,11 +26,17 @@ class FailureConfig:
             raise ValueError("failure trials require a non-negative failure step")
 
 
-def select_failed_drone(scenario: Scenario, seed: int, condition: FailureCondition) -> int | None:
+def select_failed_drone(scenario: Scenario, seed: int, condition: FailureCondition, *,
+                        assigned_counts: dict[int, int] | None = None,
+                        initial_degrees: dict[int, int] | None = None) -> int | None:
     if condition == "random":
         rng = np.random.default_rng([seed, 7])
         return int(rng.choice(scenario.active_ids))
     if condition == "targeted":
-        graph = communication_graph(scenario, 8.0)
-        return min(scenario.active_ids, key=lambda drone_id: (-graph.degree[drone_id], drone_id))
+        degrees = initial_degrees
+        if degrees is None:
+            degrees = dict(communication_graph(scenario, 8.0).degree)
+        counts = assigned_counts if assigned_counts is not None else {}
+        return min(degrees, key=lambda drone_id: (
+            -degrees[drone_id], -counts.get(drone_id, 0), drone_id))
     return None
