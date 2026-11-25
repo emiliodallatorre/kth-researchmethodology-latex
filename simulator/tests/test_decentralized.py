@@ -209,6 +209,45 @@ def test_information_consensus_is_synchronous_and_preserves_information_on_reass
     np.testing.assert_array_equal(allocator.information[2][0], retained)
 
 
+def test_shared_information_survives_owner_failure_and_completion_is_flooded():
+    scenario = Scenario.create(2, 0)
+    scenario.world.swarm.positions[:] = [[0, 0], [1, 0]]
+    allocator = Decentralized(scenario, SensingConfig(sigma=0.1, uncertainty=0.08), radius=2)
+    allocator.heartbeat(scenario, 0)
+    owner = allocator.tables[0][0].owner
+    assert owner is not None
+    survivor = 1 - owner
+    allocator.record_observation(owner, 0, np.array([2.0, 4.0]))
+    allocator.information_round(scenario, 1)
+    scenario.remove_drone(owner)
+    for step in (5, 10, 15):
+        allocator.heartbeat(scenario, step)
+    assert allocator.tables[survivor][0].owner == survivor
+    for _ in range(2):
+        allocator.record_observation(survivor, 0, np.array([2.0, 4.0]))
+    allocator.information_round(scenario, 16)
+    np.testing.assert_allclose(allocator.estimates[0], [2.0, 4.0])
+
+
+def test_consensus_completion_stops_recipient_observations_without_double_counting():
+    scenario = Scenario.create(2, 0)
+    scenario.world.swarm.positions[:] = [[0, 0], [1, 0]]
+    allocator = Decentralized(scenario, SensingConfig(sigma=0.1, uncertainty=0.08), radius=2)
+    allocator.heartbeat(scenario, 0)
+    for drone in (0, 1):
+        allocator.record_observation(drone, 0, np.array([1.0, 2.0]))
+    for step in range(1, 5):
+        allocator.information_round(scenario, step)
+    assert 0 not in allocator.estimates
+    for drone in (0, 1):
+        allocator.record_observation(drone, 0, np.array([1.0, 2.0]))
+    allocator.information_round(scenario, 5)
+    assert all(allocator.tables[drone][0].status == "completed" for drone in (0, 1))
+    before = allocator.information[1][0].copy()
+    allocator.record_observation(1, 0, np.array([9.0, 9.0]))
+    np.testing.assert_array_equal(allocator.information[1][0], before)
+
+
 def test_trial_is_deterministic_and_coordinator_condition_is_nominal():
     first = run_trial(3, 3, 100, strategy="decentralized", communication_radius=4)
     second = run_trial(3, 3, 100, strategy="decentralized", communication_radius=4,

@@ -141,12 +141,12 @@ The protocol follows the research plan: task announcement, bid computation, winn
 Run each step in this order:
 
 1. Inject scheduled failures at the current time
-2. At heartbeat periods: exchange heartbeats, state reports, observation forwarding, and consensus messages; run failure detection
+2. At heartbeat periods: exchange heartbeats, state reports, and assignment consensus messages; run failure detection
 3. Run allocation events for the strategy
 4. Set `World.task_targets` from each active drone's current target or hover point
 5. Call `World.step()`
 6. Accumulate distance, check collisions, and record minimum separation
-7. Collect observations, fuse them according to the strategy, and mark completions; advance each owner's route
+7. Collect observations, run one decentralized information consensus round, and mark completions; advance each owner's route
 8. Stop when every target is complete or the run limit is reached
 
 ## Experiment design
