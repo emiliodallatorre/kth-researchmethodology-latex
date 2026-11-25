@@ -70,9 +70,31 @@ ID, sampled initially, every five steps, and at the final step; failed drones
 are represented by NaN after removal. Event records use simulation steps and
 times. Recording is disabled unless requested.
 
+Run the short, provisional batch configuration with:
+
+```sh
+uv run python -m drone_swarm_sim.experiment --config configs/reference.json --output results
+```
+
+Add `--record` to write JSON Lines events and compressed trajectories under
+`results/events/` and `results/trajectories/`. The batch writes `trials.csv` and
+`configurations.jsonl`, which records each trial's full effective parameters and
+SHA-256 configuration hash. Each row also records the Git commit and whether the
+repository was dirty at batch start. Dirty runs are not reproducible from the
+commit alone. A batch refuses to overwrite an existing `trials.csv`; choose a
+new output directory for another run. If a batch fails, its partial output is
+left in place and must not be treated as a completed batch.
+
+The reference configuration is a short engineering check, not a pilot or a
+frozen experiment configuration. For other batches, supply explicit seeds,
+swarm sizes, strategies, failure conditions, maximum steps and, for failure
+conditions, failure steps by swarm size. `movement`, `sensing`,
+`heartbeat_steps` and `timeout_steps` may be specified in the JSON file.
+Communication messages and bytes per task are divided by the total number of
+planned targets, including incomplete ones.
+
 The JSON summary includes message counts and compact-JSON payload byte totals.
-The experiment runner, analysis and pilot are not implemented. Do
-not use the current output as experimental results.
-Commands for the pilot, main experiment, sensitivity sweeps and analysis will
-be added with those components. Open questions in `PLAN.md` must be settled
-before the main study.
+The analysis and pilot are not implemented. Do not use the current output as
+experimental results. Commands for the pilot, main experiment, sensitivity
+sweeps and analysis will be added with those components. Open questions in
+`PLAN.md` must be settled before the main study.

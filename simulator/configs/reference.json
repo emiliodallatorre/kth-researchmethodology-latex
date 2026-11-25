@@ -1,0 +1,9 @@
+{
+  "seeds": [0],
+  "swarm_sizes": [5],
+  "strategies": ["non_cooperative", "centralized", "decentralized"],
+  "failure_conditions": ["nominal", "targeted"],
+  "communication_radii": [4, 8, 16],
+  "max_steps": {"5": 100},
+  "failure_steps": {"5": 20}
+}

@@ -3,7 +3,7 @@
 import json
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, TextIO
+from typing import Any, BinaryIO, TextIO
 
 import numpy as np
 from numpy.typing import NDArray
@@ -43,7 +43,7 @@ class Trajectory:
         self.positions.append(positions)
         self.velocities.append(velocities)
 
-    def save(self, path: Path) -> None:
+    def save(self, path: Path | BinaryIO) -> None:
         if self.targets is None or self.dt is None:
             raise ValueError("cannot save an empty trajectory")
         steps = np.asarray(self.steps, dtype=np.int64)
