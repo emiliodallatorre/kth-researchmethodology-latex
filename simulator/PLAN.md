@@ -1,90 +1,269 @@
 # Drone task-allocation simulator plan
 
-## Goal and scope
+This plan is the implementation brief for the simulator and experiment behind the final report. It consolidates commitments from `research-proposal/II2202-proposal.tex`, `research-plan/II2202-research-plan.tex` (the authoritative source when they differ), the mentor feedback in `meta/Research proposal feedback.md`, and decisions taken with the user afterwards. Items marked **proposed default** are reasonable starting values that the pilot may change; items under [Open questions](#open-questions) must be confirmed with the user before they influence the main experiment.
 
-Compare fixed, centralized, and decentralized task allocation in a reproducible 2D drone-swarm simulation. The primary outcomes are mission duration and task completion under nominal operation and drone failure.
+## Research questions and hypotheses
 
-This is an abstract simulation study, not validation of real flight dynamics, hardware, sensing, or deployment. Reuse the upstream movement model without claiming that it represents physical FPV drone flight.
+- **RQ1 (efficiency):** How do decentralized auction-based, centralized, and non-cooperative task-allocation strategies compare in mission efficiency under nominal operating conditions in FPV swarms?
+- **RQ2 (resilience):** How do decentralized auction-based, centralized, and non-cooperative task-allocation strategies compare in resilience to random and targeted drone failures in FPV swarms?
+- **H1:** Under nominal conditions, centralized allocation achieves the shortest mission-completion time
+- **H2:** Under random and targeted failures, in particular when the coordinator or a high-centrality drone fails, decentralized auction-based allocation exhibits a lower failure cost and a higher task-completion rate than the centralized and non-cooperative baselines
+- Workload balance, communication overhead, and localization error are supporting measures without hypothesis tests. The research plan expects decentralized communication overhead to be bounded by local neighbor degree
+
+Metric-to-question mapping:
+
+- RQ1: `T_mission`, `D_total`, and `R_comp` under nominal conditions
+- RQ2: `C_fail` and `R_comp` under random, targeted, and coordinator failure
+- Supporting: workload CV, `M_comm`, and localization RMSE
+
+## Scope
+
+- Abstract 2D simulation with point-mass kinematics; no aerodynamics, flight-stack firmware, video pipelines, electronic warfare, or weaponization
+- Civilian inspection-style mission: drones localize stationary points of interest
+- Messages are delivered instantly and without loss within the communication graph. Link loss and latency are out of scope and must be stated as a limitation
+- Report what was actually implemented; every deviation from the research plan goes into the final report
 
 ## Source and environment
 
-- Base simulator: [EmirhanCalik/swarm-drone-sim](https://github.com/EmirhanCalik/swarm-drone-sim)
-- License: MIT
-- Pinned source commit: `f15e73d7147946f0a63ce03bc63b736f0908489c`
-- Reuse its `World`, `SwarmState`, and `SimulationConfig` APIs and seeded 2D movement model
-- Keep the upstream package unmodified. Implement task scheduling, the experiment runner, and analysis in this project
-- The upstream assignment helpers require equal numbers of drones and targets. Use SciPy's rectangular assignment solver directly for centralized batches, and declare SciPy as a direct project dependency
-- The upstream code has no task-completion loop, communication model, or failure recovery
-- Manage the environment with uv. Keep the Git dependency pinned in `pyproject.toml` and `uv.lock`, use the Python 3.11 development pin, and keep the project compatible with Python 3.10+
-- Declare libraries as direct dependencies whenever project code imports them directly
+- Base simulator: [EmirhanCalik/swarm-drone-sim](https://github.com/EmirhanCalik/swarm-drone-sim), MIT license, pinned to commit `f15e73d7147946f0a63ce03bc63b736f0908489c`
+- Reuse `World`, `SwarmState`, `SimulationConfig`, `World.random_swarm`, and `offsets_for`. Keep the upstream package unmodified; implement everything else in this project
+- Upstream provides point-mass integration (`dt = 0.08`, `max_speed = 2.5`), Reynolds separation/alignment/cohesion, a seek term through `World.task_targets`, a collision-avoidance safety layer, and minimum-separation tracking. It has no task loop, sensing, communication, or failure model
+- The upstream assignment helpers require equal numbers of drones and targets; use `scipy.optimize.linear_sum_assignment` for rectangular matching
+- Manage the environment with uv. Keep the Git dependency pinned in `pyproject.toml` and `uv.lock`, keep the Python 3.11 development pin, and stay compatible with Python 3.10+
+- Declare every directly imported library as a direct dependency. Expected: NumPy, SciPy, NetworkX (communication topology, as stated in the research plan), pandas, statsmodels, Matplotlib, and pytest as a development dependency. Add Numba only if profiling requires it
 
 ## Algorithm references
 
-- Use `smith1980` for the Contract Net Protocol, `dias2006` for market-based multi-robot coordination, and `tavares2022` for decentralized auction/consensus methods
-- The references are in `research-plan/II2202-research-plan.bib`; verify the sources and cite only the methods actually used
+All keys are in `research-plan/II2202-research-plan.bib`. Verify each source before citing it and cite only methods actually used.
 
-## Experiment specification
+- `smith1980`: Contract Net Protocol (announce, bid, award, execute)
+- `gerkey2002murdoch`: auctions with contract monitoring for online failure recovery
+- `dias2006`, `khamis2015`: market-based multi-robot coordination surveys
+- `tavares2022`: decentralized auctions combined with consensus in ad-hoc topologies
+- `gerkey2004`, `aziz2022`: MRTA taxonomy and centralized versus decentralized trade-offs
+- `reynolds1987`: flocking rules used by the upstream movement model
 
-- Swarm sizes: 5, 10, and 20 drones
-- Tasks: two stationary targets per drone (`K = 2N`) so workload can vary and reallocation after a failure is observable
-- Initial states: generate drone positions with `World.random_swarm(config, N, seed)` and shift them 10 units left. Generate `K` deterministic grid targets with the upstream `offsets_for("grid", K, spacing=2.2)` helper and shift them 10 units right so none are initially complete. Reuse the exact same positions and targets for all strategies in a paired trial
-- Task completion: a target is complete when an active drone comes within 0.5 simulation units of it
-- For each drone, set `World.task_targets` to its current task target. Keep idle drones stationary by setting their target to their current position. Tune task-seeking weights in the pilot while retaining the collision-avoidance safety layer, then freeze the configuration before the main runs
-- Strategies:
-  - **Fixed greedy:** at mission start, assign each target in ID order to the drone with the fewest assigned tasks, choosing the closest drone among ties. Each drone follows its assigned targets in nearest-next order. Do not reassign tasks after a failure
-  - **Centralized Hungarian:** globally match idle drones to pending targets by total travel distance with `scipy.optimize.linear_sum_assignment` whenever assignments are needed. Recompute after task completion or failure
-  - **Decentralized auction:** process pending tasks in ID order. The nearest active drone announces each task to its connected component. Eligible idle drones bid their distance to the task; the lowest bid wins, with ties broken by drone ID. A drone may hold only one unfinished task at a time
-- Communication graph: undirected; two active drones are neighbors when their distance is at most the communication range. Use ranges 4, 8, and 16 simulation units for auction runs
-- Auction reach: only idle drones in the announcer’s connected component may bid. If there is no eligible bidder, leave the task pending and retry at the next allocation event
-- Auction announcements flood the connected component over a deterministic breadth-first spanning tree; count each edge transmission once. Use explicit `announce`, `bid`, and `award` payloads with stable JSON serialization
-- Failure conditions: no failure, one randomly selected drone failure, and one targeted failure of the highest-degree drone in the initial graph at the reference range of 8 units. Break centrality ties by lowest drone ID. Use the same failed drone for all strategies and auction ranges in a matched trial
-- Failure timing and maximum run length: use separate pilot seeds 100–104 to choose these per swarm size; freeze the values before the main experiment and apply them to all strategies and seeds
-- Main repetitions: 30 paired seeds, numbered 0–29, per experimental condition
-- The coordinator itself is not a failure target in this experiment. Do not claim conclusions about coordinator-loss resilience
+## Simulated world
 
-## Trial behavior and measures
+### Drones and movement
 
-Implement a local trial loop that assigns tasks, advances `World.step()`, detects task completion, injects failures, and requests reassignment when appropriate. Preserve stable drone IDs when removing failed drones from the active `SwarmState`. A failed drone stops moving and cannot receive tasks; its unfinished tasks return to the pending set for methods that support recovery.
+- Swarm sizes `N ∈ {5, 10, 20}`
+- Initial positions from `World.random_swarm(config, N, seed)`, shifted 10 units left. Each drone has a stable integer ID `0..N-1`
+- Acceleration combines task seeking with separation, alignment, and cohesion, matching the research-plan model `a = w_t a_task + w_s a_sep + w_a a_align + w_c a_cohesion`. Keep the upstream safety layer
+- Tune `seek_weight`, `alignment_weight`, and `cohesion_weight` in the pilot so drones reliably reach targets; freeze them before the main experiment and report them in the appendix
+- A drone with a task seeks its current target. An idle drone seeks the position where it became idle, so it hovers rather than drifts toward neighbors
+- Failed drones are removed from the active `SwarmState`. Maintain an explicit mapping from active-array index to stable drone ID
+- Collisions: two active drones closer than `2 * collision_radius` (0.5 units with upstream defaults). Count collision events and track the minimum pairwise distance
 
-Record one row per trial with the seed, swarm size, strategy, communication range, failure condition, completion status, and:
+### Points of interest
 
-- Mission-completion time
-- Task-completion rate at the run limit, defined as completed tasks divided by `K`
-- Total distance traveled, summed over each drone’s path up to task completion or failure
-- Failure cost, `(T_failure - T_nominal) / T_nominal`, paired by strategy, swarm size, seed, and auction range when both runs complete
-- Workload balance, the sample standard deviation divided by the mean of completed tasks per active drone; report as undefined with fewer than two active drones or when the mean is zero
-- Task-allocation message count and byte volume: fixed greedy uses no coordination messages; centralized allocation sends one state report per active drone and one assignment per matched drone at each planning event; auctions count announcements, bids, and awards per transmitted graph hop. Measure payload size as UTF-8 bytes of sorted, compact JSON
-- Minimum pairwise distance and collision count as simulation checks
+- `K = 2N` stationary targets with stable IDs `0..K-1`
+- Positions from `offsets_for("grid", K, spacing=2.2)`, shifted 10 units right, so no target is initially within sensing range
+- Every strategy in a paired trial receives identical drone positions, velocities, and targets
 
-If a mission is incomplete at the run limit, mark it incomplete and report its completion rate. Do not treat the run limit as a successful mission-completion time. Define failure cost only for comparable completed runs and report incomplete cases separately.
+### Sensing and localization
+
+The research plan defines task completion as localizing a point of interest to a required precision.
+
+- A drone within sensing radius `R_s` of an incomplete target obtains one observation `z = x_k + ε`, `ε ~ N(0, σ² I)`, per simulation step
+- Any active drone may observe any incomplete target in range, not only the assigned owner. Whether those observations count depends on the strategy's fusion model
+- Noise realizations must be identical across strategies: derive each observation from `numpy.random.default_rng([seed, drone_id, target_id, step])`
+- The fused estimate is the mean of the observations available at the fusion point. Its standard uncertainty is `σ / sqrt(n)`. The task completes when this uncertainty is at most the threshold `u*`, that is, when `n ≥ ceil((σ / u*)²)`
+- **Proposed default:** `R_s = 1.0`, `σ = 0.5`, `u* = 0.1` (25 observations, about 2 s of dwell)
+- Fusion point by strategy:
+  - Non-cooperative: each drone fuses only its own observations of its own assigned targets
+  - Centralized: drones report observations to the station in periodic state broadcasts; the station fuses and declares completion
+  - Decentralized: observations are forwarded over the communication graph to the current task owner, which fuses and declares completion. This is the converged result of distributed average consensus over a connected component; see open question 3
+- Record the fused estimate at completion and compute localization RMSE against ground truth over completed tasks, reporting the number of tasks included
+
+### Communication graph
+
+- Undirected graph over active drones; an edge exists when distance is at most `R_c`
+- `R_c ∈ {4, 8, 16}` for the decentralized strategy; `R_c = 8` is the reference level
+- The centralized station reaches every active drone regardless of distance. Range affects only decentralized communication
+- Build graphs with NetworkX or an equivalent tested implementation; use breadth-first trees with neighbors visited in ID order for deterministic flooding
+
+### Heartbeats and messages
+
+- Every active drone emits a heartbeat every `h` seconds. A drone or the station declares another drone failed after not hearing from it for `τ` seconds
+- **Proposed default:** `h = 0.4 s` (5 steps), `τ = 3h`
+- Count every message and its payload size as UTF-8 bytes of compact JSON with sorted keys. Message types: `heartbeat`, `state_report`, `assignment`, `completion`, `announce`, `bid`, `award`, `consensus`, `observation`
+- Multi-hop messages count one transmission per graph hop
+- Report `M_comm` as total messages and bytes, also normalized per task
+
+## Allocation strategies
+
+### Non-cooperative baseline
+
+- At mission start, assign each target in ID order to the drone with the fewest assigned targets, breaking ties by shortest distance and then lowest drone ID
+- Each drone visits its targets in nearest-next order and fuses only its own observations
+- No messages, negotiation, failure detection, or reassignment. Targets of a failed drone remain incomplete
+
+### Centralized baseline
+
+- A central station receives a `state_report` from every active drone at each heartbeat period, containing position, status, and new observations
+- At each planning event, the station globally matches idle drones to pending targets by Euclidean distance with `linear_sum_assignment`, then sends one `assignment` per matched drone
+- Planning events: mission start, a task completion, and a drone declared failed after silence of `τ`
+- A failed drone's task returns to the pending set only after the station detects it
+- The station is the only fusion point and declares completions
+
+### Decentralized auction with consensus
+
+The protocol follows the research plan: task announcement, bid computation, winner selection with a lease, consensus verification, and heartbeat-based failure recovery.
+
+- Every drone knows all target positions at mission start and maintains a local assignment table: `task_id → (status, epoch, owner, bid, lease_renewed_at)`. `epoch` starts at 0 and increments each time the task is re-auctioned after being orphaned
+- **Announcement:** at mission start and at each heartbeat period, in each connected component, the active drone nearest to each locally unassigned or orphaned task announces it to its component by flooding
+- **Bid computation:** each active drone in the component bids the marginal flight distance of appending the task to its current route: the distance from the end of its route, or its current position when idle, to the task. This includes current workload through route length. Battery is not modeled
+- **Winner selection and award:** the announcer selects the lowest bid, breaking ties by lowest drone ID, and floods an `award`. The award is a lease that the owner renews in each heartbeat
+- **Consensus verification (max-consensus):** following the winning-bid consensus in `tavares2022`, each table entry is reduced with a max operation over a fixed total order. Entry priority key, compared lexicographically: `(completed, epoch, -bid, -owner_id, lease_renewed_at)`, so completed status dominates, then the newest auction epoch, then the lowest bid, then the lowest drone ID, then the newest lease renewal for the same owner
+  - At each heartbeat period, run synchronous consensus rounds: in each round every active drone sends its table to its neighbors in one `consensus` message and replaces each entry with the maximum of its own entry and its neighbors' entries
+  - Repeat rounds until no entry changes in a round, which takes at most the diameter of the connected component. Record the number of rounds per heartbeat period
+  - Because max is idempotent, commutative, and associative, all drones in a connected component then hold the same winner for every task, which gives conflict-free assignment within the component
+  - A drone that is no longer the consensus winner of a task drops that task from its route
+- **Failure recovery:** if a task lease is not renewed within `τ`, any drone holding that table entry marks it orphaned, and the task is re-auctioned at the next announcement round with its epoch incremented, so the new award outranks the stale entry in max-consensus
+- Disconnected components may assign the same task independently. Consensus resolves these conflicts when components reconnect; count them as conflicts rather than suppressing them
+- Process announcements in task ID order within a round
+- Record auction rounds, re-auctions, conflicts detected, and conflicts resolved
+
+## Failure conditions
+
+- **Nominal:** no failure
+- **Random:** one drone, selected with `numpy.random.default_rng([seed, 7])`, fails at `T_f`
+- **Targeted:** the highest-degree drone in the initial communication graph at `R_c = 8` fails at `T_f`, with ties broken by lowest drone ID
+- **Coordinator:** the centralized station fails at `T_f`. Afterwards there are no state reports, fusion, assignments, or completions; drones continue to their current target and then hover. The non-cooperative and decentralized strategies have no coordinator, so this condition equals nominal operation for them. Report it separately from the random-versus-targeted model
+- The failed drone is the same for every strategy and range in a matched trial. A failed drone stops, leaves the communication graph, and cannot receive tasks
+- If the mission finishes before `T_f`, do not inject the failure; flag the trial as `failure_injected = false`
+- **Proposed default for `T_f`:** per swarm size, the median time, over pilot nominal runs of all strategies, at which one third of tasks are complete, rounded to a simulation step
+- **Proposed default run limit:** per swarm size, three times the longest nominal completion time in the pilot
+
+## Trial loop
+
+Run each step in this order:
+
+1. Inject scheduled failures at the current time
+2. At heartbeat periods: exchange heartbeats, state reports, observation forwarding, and consensus messages; run failure detection
+3. Run allocation events for the strategy
+4. Set `World.task_targets` from each active drone's current target or hover point
+5. Call `World.step()`
+6. Accumulate distance, check collisions, and record minimum separation
+7. Collect observations, fuse them according to the strategy, and mark completions; advance each owner's route
+8. Stop when every target is complete or the run limit is reached
+
+## Experiment design
+
+- Factors: strategy (3), swarm size (3), failure condition (4), and communication range (3, decentralized only)
+- Simulation units: 5 per seed (`non_cooperative`, `centralized`, and `decentralized` at each of three ranges) × 3 sizes × 4 failure conditions
+- Main experiment: seeds 0–29, paired across all strategies
+- Pilot: seeds 100–104 on all conditions. Use it to tune and freeze movement weights, `T_f`, the run limit, sensing parameters, and heartbeat parameters
+- Power check from the research plan: estimate the standard deviation of paired differences for `T_mission`, `C_fail`, and `R_comp`; recompute the seeds needed to detect `d = 0.5` with two-sided α = 0.05 and power 0.80. If more than 30 seeds are needed, increase the count within the compute budget and document the justification
+- Sensitivity sweeps: at `N = 10`, nominal and targeted failure, 10 seeds, vary one parameter at a time around the frozen values: `σ`, `R_s`, `τ`, and `seek_weight`. Report them in an appendix
+
+## Recorded data
+
+One CSV row per trial, at `simulator/results/trials.csv`:
+
+- Identifiers: seed, `N`, strategy, `R_c`, failure condition, failed drone ID, `failure_injected`, code version (Git commit), configuration hash
+- `completed`, `T_mission` (empty when incomplete), `R_comp = completed tasks / K`, `D_total` (sum of active-drone path lengths up to completion or failure)
+- Workload CV: sample standard deviation divided by mean of completed tasks per drone active at the end; empty with fewer than two active drones or zero mean
+- `M_comm` messages and bytes, total and per task, plus counts by message type
+- Localization RMSE and the number of tasks contributing to it
+- Collision count, minimum pairwise distance, safety-layer overrides
+- Auction rounds, re-auctions, conflicts, and failure-detection latency
+
+Time-stamped event logs per trial, as JSON Lines: task assignments, observations summary, completions, messages, auction events, heartbeats, failures, and detections. Store trajectories every 5 steps as compressed NumPy files. Event logs and trajectories are regenerable and are not committed.
+
+`C_fail = (T_failure - T_nominal) / T_nominal` is computed during analysis by pairing on strategy, `N`, seed, and `R_c`, only when both runs complete.
+
+## Statistical analysis
+
+Follows the research-plan analysis section and the mentor's request to test interactions.
+
+- RQ1: factorial ANOVA per metric on nominal data, with strategy and `N` as factors, all interactions, and seed as a blocking factor
+- RQ2: factorial ANOVA per metric on failure data, with strategy, `N`, and failure type (random or targeted) as factors, all interactions, and seed as a block
+- Use the decentralized strategy at `R_c = 8` in these models. Analyze the effect of `R_c` separately within the decentralized strategy and for `M_comm`
+- Analyze the coordinator condition descriptively and with paired comparisons against nominal, because it is degenerate for two strategies
+- Check residual normality and homoscedasticity with Shapiro-Wilk tests and residual plots; log-transform time and distance when needed. If assumptions still fail, use aligned rank transform ANOVA
+- For significant interactions, compare strategies pairwise within each `N` and failure-condition cell: paired t-tests when differences are normal, otherwise Wilcoxon signed-rank tests, with Holm correction
+- Report partial η² for ANOVA terms, and Cohen's d or rank-biserial correlation with 95% confidence intervals for pairwise comparisons. Interpret main effects only when related interactions are not significant
+- After the main batch, check whether 95% confidence intervals are narrow enough to separate strategies
+- Incomplete missions: analyze `R_comp` over all trials. Analyze `T_mission` and `C_fail` only on matched seeds where all compared runs complete, and report how many were excluded per cell
+
+### Figures
+
+1. Grouped bar plots of `T_mission` and `D_total` by strategy under nominal, random, targeted, and coordinator failure
+2. Box plots of completed tasks per drone, showing workload distribution
+3. Scaling curves of total transmitted bytes against `N`, comparing centralized broadcasts and decentralized auction-consensus rounds at each `R_c`
+
+Add a figure for `R_comp` under failure if it is needed to answer RQ2.
+
+## Engineering practices
+
+- Code structure: use a clear class-based scaffolding with strict separation of concerns. Each module owns one responsibility, and components interact through small, typed interfaces (dataclasses for state and configuration, an abstract `AllocationStrategy` base class implemented by each strategy). Keep simulation, allocation, communication, failure, experiment, and analysis code independent so that each can be read and tested in isolation
+- Lean testing: tests are wanted and must be part of the deliverable. Write tests for each component alongside or before its implementation, focused on behavior rather than trivial accessors. Do not run the test suite after every small modification; run the relevant tests when a component or self-contained step is complete, and the full suite before committing or reporting a step as done
+- Required tests: deterministic runs for the same seed and configuration; identical initial states, noise realizations, and failure selections across strategies; target completion at the observation threshold; unique task ownership after consensus; auction reach limited to the component; deterministic tie-breaking; lease expiry and re-auction; centralized silence detection; coordinator failure behavior; failed drones cannot move or receive tasks; incomplete missions reported as incomplete; message byte counting; collision-free flight in a reference scenario
+- Add `.github/workflows/simulator.yml`: on push and pull request, run `uv sync --locked`, the test suite, and a short reference simulation from `simulator/`
+- Profile one `N = 20` trial before the main batch. Add Numba only if the estimated full batch exceeds an acceptable time; see open question 6. Kernels must remain deterministic and tested
+- Record the Git commit and configuration hash in every result row
+
+## Project layout
+
+```
+simulator/
+  pyproject.toml, uv.lock, PLAN.md, README.md
+  configs/            frozen pilot and main experiment configurations
+  src/drone_swarm_sim/
+    world.py          scenario generation and upstream World integration
+    sensing.py        observations and fusion
+    comms.py          graph, flooding, heartbeats, message accounting
+    strategies/       non_cooperative.py, centralized.py, decentralized.py
+    failures.py       failure selection and injection
+    trial.py          trial loop and metrics
+    experiment.py     batch runner and CLI
+    analysis.py       statistics, tables, and figures
+  tests/
+  results/            trials.csv, analysis summaries, figures
+```
+
+`README.md` documents commands for one trial, the pilot, the main experiment, the sensitivity sweeps, and the analysis.
 
 ## Implementation sequence
 
-1. Inspect the pinned upstream APIs and tests; add a smoke test for seeded scenario creation and `World.step()`
-2. Create a `src/drone_swarm_sim` package with separate modules for allocation, trial execution, experiment configuration, and analysis
-3. Implement deterministic drone/target generation and a shared interface for the three strategies
-4. Implement task completion, per-drone task queues, failure injection, active-drone removal, communication-graph eligibility, and auction message accounting
-5. Add unit tests for deterministic runs, unique task ownership, target completion, failure handling, auction reach, tie-breaking, and incomplete missions
-6. Run the pilot, select and record fixed failure timing and run limits, then run the paired main experiment
-7. Save raw trial data as CSV; generate summary tables and figures from that data
-8. Compare strategies across swarm sizes and failure conditions using paired seeds, with seed as a block. Use factorial analysis as planned, check its assumptions, and report effect sizes, 95% confidence intervals, and Holm-corrected pairwise comparisons. Analyze communication-range effects within the auction strategy
-9. Update the final report to describe what was implemented and run, including deviations, assumptions, and limitations
+1. Add direct dependencies and a smoke test for seeded scenario creation and `World.step()`
+2. Implement scenario generation, the trial loop, movement, collisions, and the hover behavior
+3. Implement sensing, fusion, and completion
+4. Implement the non-cooperative and centralized strategies with heartbeats and silence detection
+5. Implement communication graphs, flooding, message accounting, and the decentralized auction with leases and consensus
+6. Implement failure selection and injection for all four conditions
+7. Add the experiment runner, event logs, CSV output, and CI workflow
+8. Run the pilot, tune and freeze parameters, perform the power check, profile, and record the frozen configuration
+9. Run the main experiment and sensitivity sweeps
+10. Run the analysis and generate figures
+11. Update the final report: method as implemented, results, discussion with validity and limitations, deviations from the research plan, and AI-tool usage
 
-## Project outputs
+Commit each self-contained step with a conventional commit message, as described in `AGENTS.md`.
 
-- Reproducible source code and tests under `simulator/`
-- Documented commands for one trial, the pilot, the full experiment, and analysis
-- Machine-readable raw trial results and analysis summaries under `simulator/results/`
-- Figures for mission duration/task completion, failure response, and communication overhead
-- A final report whose research questions and conclusions match the collected evidence
+## Known deviations from the research plan
 
-## Acceptance criteria
+Each must be stated in the final report.
 
-- `uv sync --locked` succeeds from a clean checkout
-- A trial is deterministic for the same configuration and seed
-- All strategies receive identical initial states, targets, and matched failure selections
-- Every task has at most one active owner; failed drones cannot move or receive tasks
-- The auction respects communication reach and resolves equal bids deterministically
-- Incomplete missions, collisions, and failed allocations are reported explicitly rather than silently treated as success
-- Tests cover upstream integration and all allocation/failure behavior introduced here
-- Documented commands rerun the experiment and regenerate its results and figures
+- The simulator builds on an existing open-source package instead of being written from scratch
+- Battery capacity is not modeled in bids
+- Messages have no loss or latency
+- Only one drone fails in the random condition, rather than several dropouts
+- Targeted failure uses degree centrality only, not highest workload
+- Kernel compilation with Numba is used only if profiling requires it; Taichi is not used
+- Continuous delivery from tagged versions is not implemented; results are traceable through the recorded commit and configuration hash
+
+## Open questions
+
+Ask the user before relying on these. The defaults let work continue until answered.
+
+1. **Coordinator condition for non-centralized strategies:** default is to treat it as nominal. Alternative: fail the drone that acted most often as auctioneer
+2. **Behavior after station loss:** default is no completions after station loss. Alternative: drones fall back to local fusion of their own observations
+3. **Distributed fusion:** default is owner-side fusion of forwarded observations, equivalent to converged average consensus. Alternative: simulate iterative linear consensus rounds explicitly
+4. **Sensing and heartbeat parameters:** confirm the proposed `R_s`, `σ`, `u*`, `h`, and `τ` after the pilot
+5. **Smallest effect of interest:** default is `d = 0.5`, from the research plan
+6. **Compute budget:** maximum acceptable wall-clock time for the main batch before adding Numba or using a cluster
+7. **Aligned rank transform ANOVA:** choose an implementation, such as a Python implementation of the ART procedure or R's ARTool, and the reference to cite
+8. **AI prompt log:** the report template requires one in an appendix; decide where to record prompts during implementation
+9. **Committed results:** default is to commit `trials.csv`, analysis summaries, and figures, but not event logs or trajectories
