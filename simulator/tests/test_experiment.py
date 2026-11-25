@@ -2,6 +2,7 @@ import csv
 import json
 import subprocess
 import sys
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -80,3 +81,10 @@ def test_batch_cli_records_the_current_git_revision(tmp_path):
     assert len(rows) == 1
     assert len(rows[0]["code_version"]) == 40
     assert rows[0]["code_dirty"] in ("True", "False")
+
+
+def test_nominal_pilot_example_covers_the_planned_grid():
+    path = Path(__file__).resolve().parents[1] / "configs" / "pilot-nominal.example.json"
+    config = BatchConfig.from_dict(json.loads(path.read_text(encoding="utf-8")))
+    assert len(list(trial_configs(config))) == 75
+    assert config.failure_conditions == ("nominal",)

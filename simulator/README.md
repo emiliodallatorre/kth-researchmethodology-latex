@@ -128,10 +128,13 @@ selected or implemented.
 For the nominal pilot, use seeds 100-104, swarm sizes 5, 10 and 20, all three
 strategies and decentralized radii 4, 8 and 16 in a batch configuration. Set
 explicit provisional movement parameters and run limits; the reference
-configuration is not a suitable pilot. Once the batch completes, derive
-provisional failure and run-limit steps with:
+configuration is not a suitable pilot. `configs/pilot-nominal.example.json`
+contains one provisional candidate based on limited exploratory runs; it is
+not validated or frozen, and the full batch may take substantial time. Run the
+nominal pilot and then derive provisional failure and run-limit steps with:
 
 ```sh
+uv run python -m drone_swarm_sim.experiment --config configs/pilot-nominal.example.json --output results/pilot-nominal
 uv run python -m drone_swarm_sim.pilot --input results/pilot-nominal/trials.csv --output results/pilot-timing
 ```
 
@@ -165,4 +168,6 @@ results. The main experiment and sensitivity sweep settings must be confirmed
 before use. Open questions in `PLAN.md` must be settled before the main study.
 In an exploratory run with seed 100, 20 drones, decentralized radius 16 and
 movement weights 1.0/0.1/0.05 (seek/alignment/cohesion), 37 of 40 tasks
-completed within 3,000 steps. These weights are not validated or frozen.
+completed within 3,000 steps at sensing radius 1.0. With sensing radius 1.2,
+all 40 completed in 1,904 steps. This is one scenario, not a validation of
+these provisional settings.
