@@ -290,9 +290,9 @@ This section covers the simulator, experiment, and statistical work still needed
 
 ### Phase 2: resolve open decisions
 
-- Answer the [open questions](#open-questions) that affect the experiment: coordinator condition for non-centralized strategies, behavior after station loss, distributed fusion model, smallest effect of interest, compute budget, aligned rank transform implementation, and which results to commit
+- The [open questions](#open-questions) that affect the code are answered; implement decisions 2 and 3: the station-loss local fallback in the centralized strategy and explicit consensus fusion in the decentralized strategy, each with focused tests
 - Close the two deviations the user chose to fix, with focused tests:
-  - Battery in bids: each drone tracks a battery fraction `b = 1 - d_flown / D_max`, where `D_max` is a nominal flight range. Decentralized bids become marginal distance divided by `max(b, 0.05)`. The exact form and `D_max` are confirmed with the user before implementation
+  - Battery in bids (formula confirmed by the user): each drone tracks a battery fraction `b = 1 - d_flown / D_max`, where `d_flown` is its cumulative flight distance and `D_max` is a nominal flight range. Decentralized bids become marginal distance divided by `max(b, 0.05)`. Drones never stop because of battery. `D_max` is a configuration parameter with a provisional default; the pilot sets it to twice the longest per-drone flight distance in nominal runs, and it is frozen with the other parameters
   - Targeted failure: keep the highest-degree drone in the initial graph at `R_c = 8`, and break ties by most assigned targets at `T_f`, then lowest drone ID
 - Several random dropouts stay out of scope
 - Review the decentralized limitations listed in the handoff: fused observations not transferred after an ownership change, buffered observations lost on failure, and disconnection mistaken for failure
@@ -300,7 +300,7 @@ This section covers the simulator, experiment, and statistical work still needed
 
 ### Phase 3: pilot
 
-- Tune movement weights, `R_s`, `σ`, `u*`, `h`, and `τ` so missions complete reliably without collisions; record each change and its reason
+- Tune movement weights, `R_s`, `σ`, `u*`, `h`, `τ`, and `D_max` so missions complete reliably without collisions; record each change and its reason
 - Run the nominal pilot from a clean, committed version, then derive candidate failure steps and run limits with `drone_swarm_sim.pilot`
 - Run the failure pilot with random, targeted, and coordinator conditions on seeds 100–104
 - Profile one `N = 20` trial and estimate the main-batch wall-clock time; add Numba only if the estimate exceeds the agreed compute budget
@@ -346,7 +346,7 @@ Ask the user before relying on these. The defaults let work continue until answe
 1. **Coordinator condition for non-centralized strategies:** decided: treat it as nominal, because these strategies have no coordinator
 2. **Behavior after station loss:** decided: drones fall back to local fusion of their own observations and can still complete targets. After finishing its assigned targets, a drone pursues the nearest target it does not know to be completed; duplicated work is allowed and counted
 3. **Distributed fusion:** decided: simulate iterative linear consensus rounds between neighbors explicitly, instead of owner-side fusion. Each drone holds an information-form estimate per target (information matrix and vector). One consensus round runs per simulation step, in which each drone averages with its current neighbors; each neighbor exchange counts as one message with its bytes logged. Disconnected components converge separately. A target is complete when its assigned owner's local uncertainty falls below `u*`; the completion is flooded and other drones stop observing it. On ownership change the new owner keeps its own local estimate, which already includes consensus contributions
-4. **Sensing and heartbeat parameters:** confirm the proposed `R_s`, `σ`, `u*`, `h`, and `τ` after the pilot
+4. **Sensing, heartbeat, and battery parameters:** confirm the proposed `R_s`, `σ`, `u*`, `h`, `τ`, and `D_max` after the pilot
 5. **Smallest effect of interest:** decided: `d = 0.5`, from the research plan
 6. **Compute budget:** decided: the main batch may run over full nights on the user's laptop. If that is not enough, fan out trials in parallel on Modal CPU containers. GPU use is considered only if the simulator is rewritten in vectorized form, which is not planned
 7. **Aligned rank transform ANOVA:** decided: use R's ARTool package (Wobbrock et al., 2011; Elkin et al., 2021), called from the analysis on exported data. R is needed only if a model reports `rank_fallback_required`
