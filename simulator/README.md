@@ -57,6 +57,11 @@ information held only by the failed drone is lost. Component disconnection can
 still be mistaken for failure because silence and failure are indistinguishable. The
 reported detection latency is the first observed heartbeat silence or lease
 expiry after an injected failure, and can be null when neither is observed.
+Decentralized bids divide marginal route distance by `max(1 - distance / d_max,
+0.05)`. `d_max` defaults to 100 simulation distance units and is configurable
+in batch JSON or with `--d-max`; drones continue flying after that distance.
+The `distance_by_drone` result records the cumulative distances used for
+pilot calibration.
 Conflict counts record tasks with different known owners when components
 reconnect. Consensus round counts include the final unchanged round needed to
 detect convergence; for disconnected graphs, the count is the maximum across

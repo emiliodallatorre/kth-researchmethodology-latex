@@ -18,6 +18,7 @@ class Scenario:
     targets: FloatArray
     active_ids: list[int]
     distance: float = 0.0
+    distance_by_drone: dict[int, float] = field(default_factory=dict)
     collisions: int = 0
     _colliding: set[tuple[int, int]] = field(default_factory=set)
     _hover: dict[int, FloatArray] = field(default_factory=dict)
@@ -31,6 +32,7 @@ class Scenario:
         world.swarm.positions += np.array([-10.0, 0.0])
         targets = offsets_for("grid", 2 * drones, spacing=2.2) + np.array([10.0, 0.0])
         scenario = cls(world, targets, list(range(drones)))
+        scenario.distance_by_drone = {drone_id: 0.0 for drone_id in scenario.active_ids}
         scenario._hover = {
             drone_id: position.copy()
             for drone_id, position in zip(scenario.active_ids, world.swarm.positions)
@@ -71,7 +73,10 @@ class Scenario:
         self.world.task_targets = np.asarray(destinations)
         previous = self.world.swarm.positions.copy()
         self.world.step()
-        self.distance += float(np.linalg.norm(self.world.swarm.positions - previous, axis=1).sum())
+        distances = np.linalg.norm(self.world.swarm.positions - previous, axis=1)
+        self.distance += float(distances.sum())
+        for drone_id, distance in zip(self.active_ids, distances):
+            self.distance_by_drone[drone_id] += float(distance)
         self._record_spacing()
 
     def _record_spacing(self) -> None:

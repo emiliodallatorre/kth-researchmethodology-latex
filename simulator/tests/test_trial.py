@@ -29,6 +29,7 @@ def test_trial_is_reproducible_and_reports_incomplete_mission():
     assert first["mission_time"] is None
     assert first["completed_targets"] < first["total_targets"]
     assert first["collisions"] == 0
+    assert np.isclose(sum(first["distance_by_drone"].values()), first["distance"])
 
 
 def test_single_drone_can_localize_both_targets_reproducibly():

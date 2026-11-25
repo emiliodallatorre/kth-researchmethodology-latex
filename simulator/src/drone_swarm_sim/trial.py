@@ -36,6 +36,7 @@ class TrialResult:
     workloads: dict[int, int] = field(default_factory=dict)
     unattributed_completions: int = 0
     duplicate_completions: int = 0
+    distance_by_drone: dict[int, float] = field(default_factory=dict)
     one_third_time: float | None = None
     completion_steps: dict[int, int] = field(default_factory=dict)
     failure_injected: bool = False
@@ -59,6 +60,7 @@ def run_trial(seed: int, drones: int, max_steps: int,
               failure: FailureConfig | None = None,
               heartbeat_steps: int = 5, timeout_steps: int = 15,
               communication_radius: float = 8.0,
+              d_max: float = 100.0,
               movement: SimulationConfig | None = None,
               event_sink: Callable[[dict[str, Any]], None] | None = None,
               trajectory: Trajectory | None = None) -> TrialResult:
@@ -71,7 +73,8 @@ def run_trial(seed: int, drones: int, max_steps: int,
     if strategy == "centralized":
         allocator = Centralized(scenario, sensing, heartbeat_steps, timeout_steps)
     elif strategy == "decentralized":
-        allocator = Decentralized(scenario, sensing, communication_radius, heartbeat_steps, timeout_steps)
+        allocator = Decentralized(scenario, sensing, communication_radius, heartbeat_steps, timeout_steps,
+                                  d_max=d_max)
     elif strategy == "non_cooperative":
         allocator = NonCooperative(scenario)
     else:
@@ -229,6 +232,7 @@ def run_trial(seed: int, drones: int, max_steps: int,
         localization_count=len(estimates), workload_cv=workload_cv, workloads=workloads,
         unattributed_completions=sum(owner is None for owner in completion_owners.values()),
         duplicate_completions=allocator.duplicate_completions if isinstance(allocator, Centralized) else 0,
+        distance_by_drone=scenario.distance_by_drone.copy(),
         one_third_time=one_third_time, completion_steps=completion_steps,
         failure_injected=failure_injected, failed_drone_id=failed_id if failure_injected else None,
         detection_latency=detection_latency, messages=messages.messages if messages else 0,

@@ -35,6 +35,23 @@ def test_auctions_are_component_local_and_break_bid_ties_by_id():
     assert allocator.tables[0] != allocator.tables[2]
 
 
+def test_bids_account_for_distance_and_clamp_depleted_battery():
+    scenario = Scenario.create(2, 0)
+    scenario.world.swarm.positions[:] = [[0, 0], [1, 0]]
+    scenario.targets[:] = [2, 0]
+    scenario.distance_by_drone[1] = 100
+    allocator = Decentralized(scenario, SensingConfig(), radius=8, d_max=100)
+    allocator.heartbeat(scenario, 0)
+    assert allocator.tables[0][0].owner == 0
+    assert allocator.tables[0][0].bid == 2
+    assert all(entry.owner == 0 for entry in allocator.tables[0].values())
+    scenario.distance_by_drone[0] = 200
+    allocator = Decentralized(scenario, SensingConfig(), radius=8, d_max=100)
+    allocator.heartbeat(scenario, 0)
+    assert allocator.tables[0][0].owner == 1
+    assert allocator.tables[0][0].bid == 20
+
+
 def test_disconnected_conflicts_resolve_when_components_reconnect():
     scenario = Scenario.create(2, 0)
     scenario.world.swarm.positions[:] = [[0, 0], [100, 0]]

@@ -41,6 +41,7 @@ class Decentralized(AllocationStrategy):
     radius: float = 8.0
     heartbeat_steps: int = 5
     timeout_steps: int = 15
+    d_max: float = 100.0
     messages: MessageCounter = field(default_factory=MessageCounter)
     estimates: dict[int, FloatArray] = field(default_factory=dict)
     completion_owners: dict[int, int | None] = field(default_factory=dict)
@@ -63,6 +64,8 @@ class Decentralized(AllocationStrategy):
     def __post_init__(self) -> None:
         if self.heartbeat_steps < 1 or self.timeout_steps < 1:
             raise ValueError("heartbeat and timeout must be positive step counts")
+        if not np.isfinite(self.d_max) or self.d_max <= 0:
+            raise ValueError("d_max must be finite and positive")
         # Validate the radius even when no heartbeat has been run.
         communication_graph(self.scenario, self.radius)
         self.tables = {
@@ -210,7 +213,8 @@ class Decentralized(AllocationStrategy):
             for drone_id in component:
                 endpoint = (scenario.targets[self.routes[drone_id][-1]] if self.routes[drone_id]
                             else scenario.world.swarm.positions[indices[drone_id]])
-                bid = float(np.linalg.norm(endpoint - scenario.targets[target]))
+                battery = 1 - scenario.distance_by_drone[drone_id] / self.d_max
+                bid = float(np.linalg.norm(endpoint - scenario.targets[target])) / max(battery, 0.05)
                 bids.append((bid, drone_id))
                 self.messages.forward(graph, route(graph, drone_id, announcer), "bid", {
                     "target": target, "epoch": epoch, "bidder": drone_id, "bid": bid, "step": step,

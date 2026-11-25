@@ -65,13 +65,15 @@ class BatchConfig:
     movement: SimulationConfig
     heartbeat_steps: int
     timeout_steps: int
+    d_max: float
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> "BatchConfig":
         if not isinstance(data, dict):
             raise ValueError("configuration must be a JSON object")
         allowed = {"seeds", "swarm_sizes", "strategies", "failure_conditions", "communication_radii",
-                   "max_steps", "failure_steps", "sensing", "movement", "heartbeat_steps", "timeout_steps"}
+                   "max_steps", "failure_steps", "sensing", "movement", "heartbeat_steps", "timeout_steps",
+                   "d_max"}
         unknown = set(data) - allowed
         if unknown:
             raise ValueError(f"unknown configuration fields: {sorted(unknown)}")
@@ -116,8 +118,11 @@ class BatchConfig:
         timeout = data.get("timeout_steps", 15)
         if any(type(item) is not int or item < 1 for item in (heartbeat, timeout)):
             raise ValueError("heartbeat_steps and timeout_steps must be positive integers")
+        d_max = data.get("d_max", 100.0)
+        if type(d_max) not in (int, float) or not math.isfinite(d_max) or d_max <= 0:
+            raise ValueError("d_max must be finite and positive")
         return cls(seeds, sizes, strategies, failures, tuple(float(r) for r in raw_radii),
-                   max_steps, failure_steps, sensing, movement, heartbeat, timeout)
+                   max_steps, failure_steps, sensing, movement, heartbeat, timeout, float(d_max))
 
 
 @dataclass(frozen=True)
@@ -149,6 +154,7 @@ def trial_configs(config: BatchConfig):
                 "max_steps": config.max_steps[size], "sensing": asdict(config.sensing),
                 "movement": asdict(config.movement), "heartbeat_steps": config.heartbeat_steps,
                 "timeout_steps": config.timeout_steps,
+                "d_max": config.d_max,
             }
 
 
@@ -166,6 +172,7 @@ def result_row(spec: dict[str, Any], result: TrialResult, version: CodeVersion, 
         "code_version": version.commit, "code_dirty": version.dirty,
         "configuration_hash": configuration_hash(spec), "completed": result.completed,
         "T_mission": result.mission_time, "R_comp": result.completion_rate, "D_total": result.distance,
+        "distance_by_drone": json.dumps(result.distance_by_drone, sort_keys=True),
         "workload_cv": result.workload_cv, "workloads": json.dumps(result.workloads, sort_keys=True),
         "unattributed_completions": result.unattributed_completions,
         "duplicate_completions": result.duplicate_completions,
@@ -326,6 +333,7 @@ def _run_batch_locked(config: BatchConfig, output: Path, version: CodeVersion, *
                 "failure": FailureConfig(spec["failure_condition"], spec["failure_step"]),
                 "sensing": config.sensing, "movement": config.movement,
                 "heartbeat_steps": config.heartbeat_steps, "timeout_steps": config.timeout_steps,
+                "d_max": config.d_max,
                 "communication_radius": spec["R_c"] if spec["R_c"] is not None else 8.0,
             }
             event_file = trajectory_file = None

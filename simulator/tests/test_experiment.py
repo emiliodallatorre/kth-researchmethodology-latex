@@ -56,6 +56,8 @@ def test_batch_writes_paired_rows_configs_and_recordings(tmp_path):
     {"movement": {"dt": -1}},
     {"sensing": {"sigma": 0}},
     {"heartbeat_steps": 0},
+    {"d_max": 0},
+    {"d_max": float("inf")},
     {"unknown": 1},
 ])
 def test_config_rejects_invalid_values(changes):
