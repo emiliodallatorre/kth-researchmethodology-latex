@@ -1,0 +1,11 @@
+[project]
+name = "drone-swarm-simulator"
+version = "0.1.0"
+description = "Reproducible 2D drone-swarm task-allocation simulation"
+requires-python = ">=3.10"
+dependencies = [
+    "swarm-drone-sim",
+]
+
+[tool.uv.sources]
+swarm-drone-sim = { git = "https://github.com/EmirhanCalik/swarm-drone-sim.git", rev = "f15e73d7147946f0a63ce03bc63b736f0908489c" }
