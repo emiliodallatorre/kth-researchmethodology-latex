@@ -257,20 +257,7 @@ commands. It plays back recorded positions and events without changing the
 headless simulator. Use it to assess movement, target localization, allocation,
 and failure recovery with the user before tuning the pilot settings.
 
-Suggested local sequence:
-
-1. From `simulator/`, run `uv sync --locked` and `uv run pytest`; use the
-   single-trial and short reference commands in `README.md` for an initial check
-2. Record and replay representative scenarios locally; investigate movement
-   and sensing before treating the defaults as reliable
-3. Tune provisional settings and run the nominal pilot, then derive candidate
-   failure times and run limits using the commands in `README.md`; run the
-   remaining pilot conditions, profile an `N = 20` trial, and perform the power
-   check before freezing the main configuration
-4. Confirm the open questions below, including the main-run compute budget and
-   effect size, before running the main experiment and sensitivity sweeps
-5. Complete the analysis and final report from the actual results; select and
-   implement the aligned-rank fallback if required, and document deviations
+The remaining experimental work is planned in [Remaining work](#remaining-work).
 
 `configs/pilot-nominal.example.json` is a provisional nominal-only candidate,
 not the complete pilot or a frozen configuration. In one exploratory scenario
@@ -289,6 +276,53 @@ owner-side decentralized fusion does not transfer already fused observations
 after an ownership change, buffered observations from failed drones are lost,
 and network disconnection can be mistaken for failure. Review these limitations
 and the fusion decision before relying on the results.
+
+## Remaining work
+
+This section covers the simulator, experiment, and statistical work still needed to answer RQ1 and RQ2. Report work, including figures and the interpretation of H1 and H2, is out of scope here. Each phase ends with a check; do not start the next phase until the check passes or the user accepts the deviation.
+
+### Phase 1: validate behavior with the replay
+
+- Record nominal trials with seeds 100–104 for `N ∈ {5, 10, 20}` and all three strategies, using the provisional settings in `configs/pilot-nominal.example.json`
+- Review representative replays with the user: movement toward targets, hovering when idle, sensing and localization, allocation changes, and recovery after random, targeted, and coordinator failure
+- Investigate and fix any behavior that looks wrong before tuning; add a focused test for each fixed bug
+- Check: nominal missions complete without collisions for all three swarm sizes, which is the research-plan milestone that remains open
+
+### Phase 2: resolve open decisions
+
+- Answer the [open questions](#open-questions) that affect the experiment: coordinator condition for non-centralized strategies, behavior after station loss, distributed fusion model, smallest effect of interest, compute budget, aligned rank transform implementation, and which results to commit
+- Decide whether to close any [known deviations](#known-deviations-from-the-research-plan) before the main experiment, such as battery in bids, several random dropouts, or workload-based targeted failure. Implement and test any that are closed
+- Review the decentralized limitations listed in the handoff: fused observations not transferred after an ownership change, buffered observations lost on failure, and disconnection mistaken for failure
+- Check: every decision is recorded in this plan, and the code and tests match it
+
+### Phase 3: pilot
+
+- Tune movement weights, `R_s`, `σ`, `u*`, `h`, and `τ` so missions complete reliably without collisions; record each change and its reason
+- Run the nominal pilot from a clean, committed version, then derive candidate failure steps and run limits with `drone_swarm_sim.pilot`
+- Run the failure pilot with random, targeted, and coordinator conditions on seeds 100–104
+- Profile one `N = 20` trial and estimate the main-batch wall-clock time; add Numba only if the estimate exceeds the agreed compute budget
+- Run the power check with `drone_swarm_sim.analysis --power-check` on the pilot data for `T_mission`, `C_fail`, and `R_comp`
+- Check: the number of seeds is justified, the batch fits the compute budget, and the user approves the settings
+
+### Phase 4: freeze the configuration
+
+- Write `configs/main.json` with seeds 0 to at least 29, all strategies, swarm sizes, communication ranges, and failure conditions, and the tuned parameters
+- Write `configs/sensitivity-base.json` and `configs/sensitivity-values.json` around the frozen values
+- Commit the configurations and tag the simulator version used for the main batch
+- Check: a short dry run of the main configuration with one seed completes and passes the analysis completeness check
+
+### Phase 5: main experiment and sensitivity sweeps
+
+- Run the main batch from the tagged, clean version without `--record`; resume with `--resume` after interruptions
+- Record a small subset of trials separately for replay inspection of surprising results
+- Generate and run the sensitivity configurations with `drone_swarm_sim.sensitivity`, each in its own output directory
+- Check: every planned trial is present, all rows share one commit and configuration, and no run is dirty
+
+### Phase 6: statistical analysis
+
+- Run `drone_swarm_sim.analysis` with `--inferential` on the main batch and on each sensitivity batch
+- If any model reports `rank_fallback_required`, implement the chosen aligned rank transform ANOVA with tests and rerun the analysis
+- Check: the 95% confidence intervals are narrow enough to separate the strategies; if not, discuss adding seeds with the user
 
 ## Known deviations from the research plan
 
