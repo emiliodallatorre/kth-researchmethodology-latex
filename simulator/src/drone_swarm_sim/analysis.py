@@ -1,9 +1,11 @@
-"""Reproducible descriptive analysis and paired failure-cost preparation."""
+"""Descriptive and inferential analysis for paired simulator trials."""
 
 import argparse
 import json
 import math
+from itertools import combinations
 from pathlib import Path
+from typing import Any
 
 import matplotlib
 
@@ -168,6 +170,39 @@ def paired_power(differences: np.ndarray, effect_size: float = 0.5,
             "alpha": alpha, "power": power}
 
 
+def power_summary(reference: pd.DataFrame, mission: pd.DataFrame, failure_cost: pd.DataFrame,
+                  effect_size: float) -> pd.DataFrame:
+    if not math.isfinite(effect_size) or effect_size <= 0:
+        raise ValueError("effect size must be finite and positive")
+    rows = []
+    sources = [
+        ("T_mission", mission[mission["failure_condition"] == "nominal"]),
+        ("C_fail", failure_cost[failure_cost["failure_condition"].isin(["random", "targeted"])]),
+        ("R_comp", reference[reference["failure_condition"].isin(["nominal", "random", "targeted"])]),
+    ]
+    for metric, frame in sources:
+        for (size, condition), group in frame.groupby(["N", "failure_condition"], observed=True):
+            for left, right in combinations(STRATEGIES, 2):
+                a = group.loc[group["strategy"] == left, ["seed", metric]].dropna()
+                b = group.loc[group["strategy"] == right, ["seed", metric]].dropna()
+                pairs = a.merge(b, on="seed", validate="one_to_one", suffixes=("_left", "_right"))
+                differences = (pairs[f"{metric}_left"] - pairs[f"{metric}_right"]).to_numpy(dtype=float)
+                row: dict[str, Any] = {"metric": metric, "N": size, "failure_condition": condition,
+                                       "left": left, "right": right, "pairs": len(differences),
+                                       "paired_sd": None, "effect_size": effect_size, "absolute_effect": None,
+                                       "required_pairs": None, "alpha": 0.05, "power": 0.8,
+                                       "status": "insufficient_pairs"}
+                if len(differences) >= 2:
+                    summary = paired_power(differences, effect_size)
+                    row.update(summary)
+                    row["status"] = "ok" if summary["paired_sd"] > 0 else "zero_variance"
+                    if row["status"] == "zero_variance":
+                        row["absolute_effect"] = None
+                        row["required_pairs"] = None
+                rows.append(row)
+    return pd.DataFrame(rows)
+
+
 def _strategy_pivot(frame: pd.DataFrame, metric: str) -> pd.DataFrame:
     return frame.groupby(["failure_condition", "strategy"], observed=True)[metric].mean().unstack()
 
@@ -219,23 +254,78 @@ def write_figures(data: pd.DataFrame, mission: pd.DataFrame, scaling_data: pd.Da
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Prepare paired and descriptive simulator results")
+    parser = argparse.ArgumentParser(description="Analyze paired simulator results")
     parser.add_argument("--input", type=Path, required=True, help="path to trials.csv")
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--allow-dirty", action="store_true")
+    parser.add_argument("--inferential", action="store_true",
+                        help="also fit factorial models where the data support them")
+    parser.add_argument("--power-check", action="store_true", help="estimate paired seed requirements")
+    parser.add_argument("--effect-size", type=float, default=0.5,
+                        help="standardized paired effect for the power check (provisional default: 0.5)")
     args = parser.parse_args()
+    if args.power_check and (not math.isfinite(args.effect_size) or args.effect_size <= 0):
+        parser.error("--effect-size must be finite and positive")
     data = add_failure_cost(load_trials(args.input, allow_dirty=args.allow_dirty))
     reference = reference_trials(data)
     mission, mission_audit = matched_complete(reference, "T_mission")
     failure_cost, failure_audit = matched_complete(
         reference[reference["failure_condition"].isin(["random", "targeted", "coordinator"])], "C_fail"
     )
+    models = {}
+    model_status = {}
+    if args.inferential:
+        from drone_swarm_sim.inference import InsufficientDesign, factorial_model
+
+        model_inputs = [
+            ("rq1_mission", mission[mission["failure_condition"] == "nominal"], "T_mission", False),
+            ("rq1_distance", reference[reference["failure_condition"] == "nominal"], "D_total", False),
+            ("rq1_completion", reference[reference["failure_condition"] == "nominal"], "R_comp", False),
+            ("rq2_failure_cost", failure_cost[failure_cost["failure_condition"].isin(["random", "targeted"])],
+             "C_fail", True),
+            ("rq2_completion", reference[reference["failure_condition"].isin(["random", "targeted"])],
+             "R_comp", True),
+        ]
+        for name, frame, metric, failure_model in model_inputs:
+            try:
+                model = factorial_model(frame, metric, failure=failure_model)
+            except InsufficientDesign as error:
+                model_status[name] = {"status": "insufficient_design", "reason": str(error)}
+            else:
+                models[name] = (model, failure_model)
+                model_status[name] = {
+                    "status": "rank_fallback_required" if model.diagnostics["rank_fallback_required"] else "ok",
+                    **model.diagnostics,
+                }
     args.output.mkdir(parents=True, exist_ok=False)
     data.to_csv(args.output / "paired_trials.csv", index=False)
     descriptive_table(reference, mission, failure_cost).to_csv(args.output / "descriptive.csv", index=False)
     pd.concat([mission_audit, failure_audit]).to_csv(args.output / "matched_seed_exclusions.csv", index=False)
     write_figures(reference, mission, data, args.output / "figures")
-    print(f"Wrote descriptive analysis to {args.output}")
+    if args.inferential:
+        from drone_swarm_sim.inference import coordinator_comparisons, paired_comparisons, residual_figure
+
+        model_dir = args.output / "models"
+        model_dir.mkdir()
+        (model_dir / "status.json").write_text(json.dumps(model_status, indent=2, sort_keys=True,
+                                                          allow_nan=False) + "\n", encoding="utf-8")
+        for name, (model, failure_model) in models.items():
+            model.table.to_csv(model_dir / f"{name}_anova.csv", index_label="term")
+            residual_figure(model, model_dir / f"{name}_residuals.png")
+            posthoc = paired_comparisons(model, failure=failure_model)
+            if not posthoc.empty:
+                posthoc.to_csv(model_dir / f"{name}_comparisons.csv", index=False)
+        coordinator_comparisons(mission, "T_mission").to_csv(
+            model_dir / "coordinator_mission_comparisons.csv", index=False
+        )
+        coordinator_comparisons(reference, "R_comp").to_csv(
+            model_dir / "coordinator_completion_comparisons.csv", index=False
+        )
+    if args.power_check:
+        power_summary(reference, mission, failure_cost, args.effect_size).to_csv(
+            args.output / "power_check.csv", index=False
+        )
+    print(f"Wrote analysis to {args.output}")
 
 
 if __name__ == "__main__":

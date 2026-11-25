@@ -100,16 +100,30 @@ figures from a completed batch:
 uv run python -m drone_swarm_sim.analysis --input results/trials.csv --output results/analysis
 ```
 
+Add `--inferential` to fit the planned Type II factorial ANOVAs, block on seed,
+save residual diagnostics, and run Holm-corrected paired comparisons when a
+strategy interaction is significant. The coordinator condition is compared
+against nominal separately. Effect-size intervals are deterministic percentile
+bootstrap intervals. Models with insufficient data are marked in
+`models/status.json`. When residual assumptions fail, the status is
+`rank_fallback_required`: do not interpret those ANOVA results until the
+aligned-rank method is selected and implemented.
+
+Add `--power-check` to estimate paired seed requirements and report pilot
+standard deviations. `--effect-size` sets the standardized effect; its default
+of 0.5 is provisional and must be confirmed before the main study. Cells with
+insufficient pairs or zero paired variance are explicitly marked.
+
 The analysis requires `configurations.jsonl` beside the trial CSV, rejects
 mixed commits or incompatible settings, and refuses dirty-code runs unless
 `--allow-dirty` is explicitly supplied. Mission time and failure cost summaries
 use seeds where all three reference strategies completed; the exclusion file
 reports the number of unmatched seeds. Communication scaling includes every
-configured decentralized radius. The analysis does not yet perform the planned
-inferential tests or decide the aligned-rank fallback.
+configured decentralized radius. The aligned-rank fallback has not been
+selected or implemented.
 
 The JSON summary includes message counts and compact-JSON payload byte totals.
-The pilot and inferential analysis are not implemented. Do not use the
-reference output as experimental results. Commands for the pilot, main
-experiment and sensitivity sweeps will be added with those components. Open
-questions in `PLAN.md` must be settled before the main study.
+The pilot has not been run. Do not use the reference output as experimental
+results. Commands for the pilot, main experiment and sensitivity sweeps will be
+added with those components. Open questions in `PLAN.md` must be settled before
+the main study.

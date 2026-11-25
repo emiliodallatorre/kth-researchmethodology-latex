@@ -6,7 +6,9 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from drone_swarm_sim.analysis import add_failure_cost, load_trials, matched_complete, paired_power, reference_trials
+from drone_swarm_sim.analysis import (
+    add_failure_cost, load_trials, matched_complete, paired_power, power_summary, reference_trials,
+)
 from drone_swarm_sim.experiment import BatchConfig, CodeVersion, run_batch
 
 
@@ -57,6 +59,17 @@ def test_paired_power_reports_standardized_and_absolute_effect():
         paired_power(np.array([1.0]))
 
 
+def test_power_summary_marks_zero_variance_and_insufficient_pairs():
+    data = reference_trials(add_failure_cost(paired_data())).assign(R_comp=0.5)
+    mission, _ = matched_complete(data, "T_mission")
+    failure, _ = matched_complete(data[data["failure_condition"] == "targeted"], "C_fail")
+    summary = power_summary(data, mission, failure, 0.5)
+    completion = summary[summary["metric"] == "R_comp"]
+    assert set(completion["status"]) == {"zero_variance"}
+    assert completion["required_pairs"].isna().all()
+    assert "insufficient_pairs" in set(summary["status"])
+
+
 def build_batch(tmp_path, *, dirty=False):
     config = BatchConfig.from_dict({
         "seeds": [0], "swarm_sizes": [1],
@@ -83,7 +96,7 @@ def test_analysis_cli_handles_incomplete_trials_and_writes_figures(tmp_path):
     path = build_batch(tmp_path / "trials")
     output = tmp_path / "analysis"
     subprocess.run([sys.executable, "-m", "drone_swarm_sim.analysis",
-                    "--input", str(path), "--output", str(output)],
+                    "--input", str(path), "--output", str(output), "--inferential", "--power-check"],
                    check=True, capture_output=True)
     with (output / "matched_seed_exclusions.csv").open(newline="", encoding="utf-8") as stream:
         rows = list(csv.DictReader(stream))
@@ -91,3 +104,7 @@ def test_analysis_cli_handles_incomplete_trials_and_writes_figures(tmp_path):
     assert (output / "figures" / "efficiency_n1.png").is_file()
     assert (output / "figures" / "workload.png").is_file()
     assert (output / "figures" / "communication_scaling.png").is_file()
+    assert (output / "power_check.csv").is_file()
+    import json
+    status = json.loads((output / "models" / "status.json").read_text())
+    assert all(value["status"] == "insufficient_design" for value in status.values())
