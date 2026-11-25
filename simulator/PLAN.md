@@ -30,7 +30,7 @@ Metric-to-question mapping:
 - Upstream provides point-mass integration (`dt = 0.08`, `max_speed = 2.5`), Reynolds separation/alignment/cohesion, a seek term through `World.task_targets`, a collision-avoidance safety layer, and minimum-separation tracking. It has no task loop, sensing, communication, or failure model
 - The upstream assignment helpers require equal numbers of drones and targets; use `scipy.optimize.linear_sum_assignment` for rectangular matching
 - Manage the environment with uv. Keep the Git dependency pinned in `pyproject.toml` and `uv.lock`, keep the Python 3.11 development pin, and stay compatible with Python 3.10+
-- Declare every directly imported library as a direct dependency. Expected: NumPy, SciPy, NetworkX (communication topology, as stated in the research plan), pandas, statsmodels, Matplotlib, and pytest as a development dependency. Add Numba only if profiling requires it
+- Declare every directly imported library as a direct dependency. Expected: NumPy, SciPy, NetworkX (communication topology, as stated in the research plan), pandas, statsmodels, Matplotlib, and pytest as a development dependency. Numba is added for profiled hot spots, as decided by the user
 
 ## Algorithm references
 
@@ -203,7 +203,7 @@ Add a figure for `R_comp` under failure if it is needed to answer RQ2.
 - Lean testing: tests are wanted and must be part of the deliverable. Write tests for each component alongside or before its implementation, focused on behavior rather than trivial accessors. Do not run the test suite after every small modification; run the relevant tests when a component or self-contained step is complete, and the full suite before committing or reporting a step as done
 - Required tests: deterministic runs for the same seed and configuration; identical initial states, noise realizations, and failure selections across strategies; target completion at the observation threshold; unique task ownership after consensus; auction reach limited to the component; deterministic tie-breaking; lease expiry and re-auction; centralized silence detection; coordinator failure behavior; failed drones cannot move or receive tasks; incomplete missions reported as incomplete; message byte counting; collision-free flight in a reference scenario
 - Add `.github/workflows/simulator.yml`: on push and pull request, run `uv sync --locked`, the test suite, and a short reference simulation from `simulator/`
-- Profile one `N = 20` trial before the main batch. Add Numba only if the estimated full batch exceeds an acceptable time; see open question 6. Kernels must remain deterministic and tested
+- Numba (decided by the user, ahead of the pilot): profile `N = 20` trials of all strategies, then move the measured hot spots, such as pairwise distances, sensing checks, communication-graph construction, and consensus updates, into `@njit` kernels in a dedicated module. Kernels must remain deterministic, produce results identical to the pure-Python version within floating-point tolerance, and be covered by tests. Keep the upstream package unmodified
 - Record the Git commit and configuration hash in every result row
 
 ## Project layout
@@ -277,6 +277,26 @@ already shared through decentralized consensus remains with survivors after a
 failure or ownership change; information held only by a failed drone is lost.
 Network disconnection can still be mistaken for failure.
 
+## Current status
+
+Updated 2026-11-25 after merging Phase 2 at `d3af2fe`:
+
+- Phase 2 code is implemented and all 106 tests pass: station-loss local fallback, information-form consensus fusion with Metropolis weights, battery in decentralized bids with provisional `d_max = 100`, and the targeted-failure workload tie-break
+- The targeted-failure tie-break counts remaining targets from a nominal non-cooperative reference run up to `T_f`, so every strategy loses the same drone in a matched trial. Report this as a deviation from the plain "most assigned targets" wording
+- Unresolved decentralized limitations: information held only by a failed drone is lost, and a disconnection is indistinguishable from a failure
+- Quick check, nominal, seeds 100–101, 1500 steps, `R_s = 1.2`, completion rate:
+
+| `N` | Centralized | Decentralized before Phase 2 | Decentralized after Phase 2 |
+|---|---|---|---|
+| 5 | 1.0 | 0.0 | 0.0 |
+| 10 | 0.85–0.95 | 0.0 | 0.0 |
+| 20 | 1.0 | 0.45–0.50 | 0.20–0.40 |
+
+- Known problems to fix in Phase 1, before the pilot:
+  - The decentralized strategy rarely completes targets in nominal runs, and this predates Phase 2. The earlier replay demo, with a targeted failure at step 180 and `R_c = 16`, completed all targets, so the nominal path deserves a close look
+  - Average consensus dilutes information: each drone converges to the component's mean information rather than its sum, so precision per drone shrinks with component size. Proposed fix: scale the consensus information by a component size estimate obtained through the same averaging, so each drone converges to the summed information
+- Numba: the user decided to add Numba now, ahead of profiling in Phase 3; see the engineering practices
+
 ## Remaining work
 
 This section covers the simulator, experiment, and statistical work still needed to answer RQ1 and RQ2. Report work, including figures and the interpretation of H1 and H2, is out of scope here. Each phase ends with a check; do not start the next phase until the check passes or the user accepts the deviation.
@@ -303,7 +323,7 @@ This section covers the simulator, experiment, and statistical work still needed
 - Tune movement weights, `R_s`, `σ`, `u*`, `h`, `τ`, and `D_max` so missions complete reliably without collisions; record each change and its reason
 - Run the nominal pilot from a clean, committed version, then derive candidate failure steps and run limits with `drone_swarm_sim.pilot`
 - Run the failure pilot with random, targeted, and coordinator conditions on seeds 100–104
-- Profile one `N = 20` trial and estimate the main-batch wall-clock time; add Numba only if the estimate exceeds the agreed compute budget
+- Profile one `N = 20` trial with Numba enabled and estimate the main-batch wall-clock time against the agreed compute budget
 - Run the power check with `drone_swarm_sim.analysis --power-check` on the pilot data for `T_mission`, `C_fail`, and `R_comp`
 - Check: the number of seeds is justified, the batch fits the compute budget, and the user approves the settings
 
@@ -337,7 +357,7 @@ Each must be stated in the final report.
 - Only one drone fails in the random condition, rather than several dropouts
 - Targeted failure picks the most central drone, using workload in a common nominal non-cooperative reference only to break ties, rather than allowing either criterion alone or using each strategy's own workload
 - Battery affects only bids; drones do not run out of energy
-- Kernel compilation with Numba is used only if profiling requires it; Taichi is not used
+- Kernel compilation uses Numba for profiled hot spots; Taichi is not used
 - Continuous delivery from tagged versions is not implemented; results are traceable through the recorded commit and configuration hash
 
 ## Open questions
