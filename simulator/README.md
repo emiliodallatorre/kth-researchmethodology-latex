@@ -143,6 +143,28 @@ includes the recorded steps for assignment changes, localizations, failures,
 and detections. Positions are not interpolated between samples. The
 visualizer does not run or modify the simulation.
 
+## Render an arrival demo
+
+Generate a separate illustrative simulation and an MP4 with a small cartoon
+burst when each drone reaches its target:
+
+```sh
+uv run python -m drone_swarm_sim.arrival_demo --output results/arrival-demo/arrival-demo.mp4
+```
+
+FFmpeg must be installed. The default is 20 drones and 20 targets, with seed
+100. A one-to-one minimum-distance assignment is made initially. The demo
+uses the upstream dynamics with seek weight 1 and alignment/cohesion weights
+0, plus velocity damping at rate 1.5 per simulation time unit to allow arrival
+instead of sustained oscillation. Each drone is removed from the simulated swarm when it gets within 0.2
+simulation units of its target. The burst is only a visual effect and does
+not affect other drones. A JSON sidecar records all arrivals. Existing output
+is not overwritten, and an incomplete simulation raises an error.
+
+This is not one of the research strategies: arrival replaces localization,
+there is one target per drone, and no consensus or failure experiment runs.
+The research trial behavior and batch results are unchanged.
+
 ## Analyze a batch
 
 Prepare paired failure costs, descriptive summaries, seed-exclusion counts and
