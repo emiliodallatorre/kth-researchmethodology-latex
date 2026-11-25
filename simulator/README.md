@@ -1,6 +1,6 @@
 # Drone task-allocation simulator
 
-This is an early, headless foundation for the simulation in `PLAN.md`. It uses
+This is an early foundation for the simulation in `PLAN.md`. It uses
 the pinned upstream point-mass dynamics, deterministic scenarios and sensing,
 non-cooperative and centralized baselines, and a decentralized auction with
 component-local consensus. Its default movement, sensing, heartbeat and timeout
@@ -100,6 +100,31 @@ conditions, failure steps by swarm size. `movement`, `sensing`,
 `heartbeat_steps` and `timeout_steps` may be specified in the JSON file.
 Communication messages and bytes per task are divided by the total number of
 planned targets, including incomplete ones.
+
+## Replay a recorded trial
+
+Record a fresh reference batch in a separate directory, then export its
+centralized targeted-failure trial as an interactive HTML file:
+
+```sh
+uv run python -m drone_swarm_sim.experiment --config configs/reference.json --output results/recorded-reference --record
+uv run python -m drone_swarm_sim.replay --batch results/recorded-reference --trial 4
+```
+
+Open `results/recorded-reference/replay-4.html` in a browser. The file works
+offline without a server. Select a different trial by its one-based data row
+in `trials.csv` (not counting the header). Use `--output` to choose a different
+HTML path; existing files are not overwritten. Batches run without `--record`
+contain no data for replay.
+
+Play, pause, adjust playback speed, or scrub through recorded samples. The
+map shows movement, assigned targets, observation activity by drone, completed
+targets and their fused estimates, and failure markers. The event list
+includes the recorded steps for assignment changes, localizations, failures,
+and detections. Positions are not interpolated between samples. The
+visualizer does not run or modify the simulation.
+
+## Analyze a batch
 
 Prepare paired failure costs, descriptive summaries, seed-exclusion counts and
 figures from a completed batch:

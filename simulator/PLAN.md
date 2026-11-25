@@ -219,12 +219,13 @@ simulator/
     failures.py       failure selection and injection
     trial.py          trial loop and metrics
     experiment.py     batch runner and CLI
+    replay.py         offline browser replay export
     analysis.py       statistics, tables, and figures
   tests/
   results/            trials.csv, analysis summaries, figures
 ```
 
-`README.md` documents commands for one trial, the pilot, the main experiment, the sensitivity sweeps, and the analysis.
+`README.md` documents commands for one trial, browser replay, the pilot, the main experiment, the sensitivity sweeps, and the analysis.
 
 ## Implementation sequence
 
@@ -251,20 +252,17 @@ for batches with a `batch.json` descriptor. CI is configured for pushes and pull
 requests. These features are an implementation foundation, not validation of
 the experiment.
 
-The interactive simulator is not implemented. Start the local session by
-implementing a way to inspect runs visually and use it to assess movement,
-target localization, allocation, and failure recovery with the user. Agree on
-the interactive controls and presentation locally rather than assuming a design.
-The existing optional event logs and trajectory recordings may help with
-inspection; see `README.md`. Preserve the headless workflow and deterministic
-behavior when adding visualization.
+The offline browser replay is implemented; see `README.md` for export
+commands. It plays back recorded positions and events without changing the
+headless simulator. Use it to assess movement, target localization, allocation,
+and failure recovery with the user before tuning the pilot settings.
 
 Suggested local sequence:
 
 1. From `simulator/`, run `uv sync --locked` and `uv run pytest`; use the
    single-trial and short reference commands in `README.md` for an initial check
-2. Implement the interactive view and review representative scenarios locally;
-   investigate movement and sensing before treating the defaults as reliable
+2. Record and replay representative scenarios locally; investigate movement
+   and sensing before treating the defaults as reliable
 3. Tune provisional settings and run the nominal pilot, then derive candidate
    failure times and run limits using the commands in `README.md`; run the
    remaining pilot conditions, profile an `N = 20` trial, and perform the power
