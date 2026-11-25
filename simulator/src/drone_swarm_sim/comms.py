@@ -8,6 +8,7 @@ from typing import Any, Callable
 import networkx as nx
 import numpy as np
 
+from drone_swarm_sim.kernels import pairwise_distances, threshold_tolerance
 from drone_swarm_sim.world import Scenario
 
 
@@ -16,9 +17,14 @@ def communication_graph(scenario: Scenario, radius: float) -> nx.Graph:
         raise ValueError("communication radius must be finite and positive")
     graph = nx.Graph()
     graph.add_nodes_from(scenario.active_ids)
+    distances = pairwise_distances(scenario.world.swarm.positions)
+    tolerance = threshold_tolerance(radius)
     for i, drone_id in enumerate(scenario.active_ids):
         for j in range(i + 1, len(scenario.active_ids)):
-            if np.linalg.norm(scenario.world.swarm.positions[i] - scenario.world.swarm.positions[j]) <= radius:
+            distance = distances[i, j]
+            if abs(distance - radius) <= tolerance:
+                distance = np.linalg.norm(scenario.world.swarm.positions[i] - scenario.world.swarm.positions[j])
+            if distance <= radius:
                 graph.add_edge(drone_id, scenario.active_ids[j])
     return graph
 

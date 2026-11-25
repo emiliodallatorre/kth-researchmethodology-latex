@@ -10,6 +10,7 @@ from swarm_sim.config import SimulationConfig
 
 from drone_swarm_sim.comms import communication_graph
 from drone_swarm_sim.failures import FailureConfig, select_failed_drone
+from drone_swarm_sim.kernels import sensing_range
 from drone_swarm_sim.metrics import localization_rmse, workload_statistics
 from drone_swarm_sim.recording import Trajectory
 from drone_swarm_sim.sensing import Fusion, SensingConfig, observe
@@ -174,6 +175,7 @@ def run_trial(seed: int, drones: int, max_steps: int,
         if trajectory is not None and steps % 5 == 0:
             trajectory.sample(scenario, steps)
         observation_counts: dict[int, int] = {}
+        in_range = sensing_range(scenario.world.swarm.positions, scenario.targets, sensing.radius)
         for index, drone_id in enumerate(scenario.active_ids):
             if isinstance(allocator, Centralized):
                 candidates = range(len(scenario.targets))
@@ -192,7 +194,7 @@ def run_trial(seed: int, drones: int, max_steps: int,
                 elif target_id in estimates:
                     continue
                 target = scenario.targets[target_id]
-                if np.linalg.norm(scenario.world.swarm.positions[index] - target) <= sensing.radius:
+                if in_range[index, target_id]:
                     observation_counts[drone_id] = observation_counts.get(drone_id, 0) + 1
                     observation = observe(seed, drone_id, target_id, step, target, sensing.sigma)
                     if isinstance(allocator, (Centralized, Decentralized)):

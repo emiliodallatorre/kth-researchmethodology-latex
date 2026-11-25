@@ -203,7 +203,7 @@ Add a figure for `R_comp` under failure if it is needed to answer RQ2.
 - Lean testing: tests are wanted and must be part of the deliverable. Write tests for each component alongside or before its implementation, focused on behavior rather than trivial accessors. Do not run the test suite after every small modification; run the relevant tests when a component or self-contained step is complete, and the full suite before committing or reporting a step as done
 - Required tests: deterministic runs for the same seed and configuration; identical initial states, noise realizations, and failure selections across strategies; target completion at the observation threshold; unique task ownership after consensus; auction reach limited to the component; deterministic tie-breaking; lease expiry and re-auction; centralized silence detection; coordinator failure behavior; failed drones cannot move or receive tasks; incomplete missions reported as incomplete; message byte counting; collision-free flight in a reference scenario
 - Add `.github/workflows/simulator.yml`: on push and pull request, run `uv sync --locked`, the test suite, and a short reference simulation from `simulator/`
-- Numba (decided by the user, ahead of the pilot): profile `N = 20` trials of all strategies, then move the measured hot spots, such as pairwise distances, sensing checks, communication-graph construction, and consensus updates, into `@njit` kernels in a dedicated module. Kernels must remain deterministic, produce results identical to the pure-Python version within floating-point tolerance, and be covered by tests. Keep the upstream package unmodified
+- Numba: profile representative trials before moving measured numerical hot spots into `@njit` kernels in a dedicated module. Kernels must remain deterministic, match the reference within floating-point tolerance, and have focused tests. Keep the upstream package unmodified and retain NetworkX for graph semantics. Recheck distances near sensing, communication, and collision thresholds with the original NumPy norm so rounding does not change boundary decisions
 - Record the Git commit and configuration hash in every result row
 
 ## Project layout
@@ -214,6 +214,7 @@ simulator/
   configs/            frozen pilot and main experiment configurations
   src/drone_swarm_sim/
     world.py          scenario generation and upstream World integration
+    kernels.py        compiled distance and sensing checks
     sensing.py        observations and fusion
     comms.py          graph, flooding, heartbeats, message accounting
     strategies/       non_cooperative.py, centralized.py, decentralized.py
@@ -295,7 +296,62 @@ Updated 2026-11-25 after merging Phase 2 at `d3af2fe`:
 - Known problems to fix in Phase 1, before the pilot:
   - The decentralized strategy rarely completes targets in nominal runs, and this predates Phase 2. The earlier replay demo, with a targeted failure at step 180 and `R_c = 16`, completed all targets, so the nominal path deserves a close look
   - Average consensus dilutes information: each drone converges to the component's mean information rather than its sum, so precision per drone shrinks with component size. Proposed fix: scale the consensus information by a component size estimate obtained through the same averaging, so each drone converges to the summed information
-- Numba: the user decided to add Numba now, ahead of profiling in Phase 3; see the engineering practices
+- Numba is implemented ahead of the pilot: compiled pairwise distances support collision and communication checks, and a compiled range kernel supports sensing. Tests compare against scalar references and recorded trials were compared with the pre-Numba implementation
+
+### Numba profiling and timing
+
+Baseline profiles used commit `fd08431`, seed 100, `N = 20`, 200 steps,
+default movement and sensing settings, all three strategies, nominal and
+targeted failure at step 80, and decentralized radii 8 and 16. The targeted
+trials include the nominal reference run needed for failure selection.
+`cProfile` identified repeated scalar `numpy.linalg.norm` calls in collision
+spacing, sensing, and communication graphs. For example, the nominal
+non-cooperative profile spent 0.141 s cumulative in spacing out of 0.229 s;
+the nominal centralized profile spent 0.321 s cumulative in norm calls out of
+0.768 s. In the nominal decentralized radius-8 profile, JSON encoding used
+3.311 s self time out of 7.455 s, while information rounds and heartbeat
+handling took 3.283 s and 3.258 s cumulative, respectively. Profile timings
+include instrumentation overhead and are not benchmark timings.
+
+The chosen kernels accelerate distances and sensing, while retaining NetworkX,
+the existing consensus updates, and exact message accounting. Message
+serialization remains the principal decentralized cost; compiling consensus
+was not selected because the profiles show that encoding dominates and the
+existing ordering and serialized payloads must be preserved. Kernel arithmetic
+is compiled without fast math. A NumPy recheck near range and collision
+thresholds preserves the original boundary decisions.
+
+The following wall-clock ratios compare the mean of two unprofiled warm runs
+against the baseline on the same two-vCPU AMD EPYC 9V74 environment, Python
+3.11.18, NumPy 2.4.6 and Numba 0.68.1. Compilation and interpreter startup are
+excluded. These short, single-seed engineering measurements are not estimates
+of pilot or main-batch performance.
+
+| `N` | Strategy | `R_c` | Nominal speedup | Targeted speedup |
+|---|---|---|---|---|
+| 5 | Non-cooperative | N/A | 1.19 | 1.23 |
+| 5 | Centralized | N/A | 1.50 | 1.40 |
+| 5 | Decentralized | 8 | 1.13 | 1.09 |
+| 5 | Decentralized | 16 | 1.23 | 1.16 |
+| 10 | Non-cooperative | N/A | 1.57 | 1.47 |
+| 10 | Centralized | N/A | 2.74 | 1.55 |
+| 10 | Decentralized | 8 | 1.10 | 1.06 |
+| 10 | Decentralized | 16 | 1.03 | 1.14 |
+| 20 | Non-cooperative | N/A | 2.25 | 2.19 |
+| 20 | Centralized | N/A | 3.17 | 3.02 |
+| 20 | Decentralized | 8 | 1.07 | 1.04 |
+| 20 | Decentralized | 16 | 1.05 | 1.06 |
+
+All 24 timed trial results matched the baseline within `1e-12` absolute and
+relative tolerance. Six additional trials, up to 1,000 steps, matched in
+results, non-message events and sampled trajectories, including a completed
+single-drone mission and targeted failures. Message counts and byte totals
+were included in the result comparisons. One way to profile an individual
+trial from `simulator/` is:
+
+```sh
+uv run python -m cProfile -s cumulative -m drone_swarm_sim --seed 100 --drones 20 --steps 200 --strategy decentralized --communication-radius 8 --failure targeted --failure-step 80
+```
 
 ## Remaining work
 

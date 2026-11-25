@@ -55,3 +55,14 @@ def test_collision_events_count_new_pair_encounters():
     scenario.world.swarm.positions[1] = [0.1, 0]
     scenario._record_spacing()
     assert scenario.collisions == 2
+
+
+def test_collision_boundary_uses_numpy_norm_rounding():
+    position = np.array([-0.06299546024887671, 0.7308691046229037])
+    threshold = np.nextafter(np.linalg.norm(position), np.inf)
+    scenario = Scenario.create(2, 0, SimulationConfig(collision_radius=threshold / 2))
+    scenario.world.swarm.positions[:] = [[0, 0], position]
+    scenario.collisions = 0
+    scenario._colliding.clear()
+    scenario._record_spacing()
+    assert scenario.collisions == 1

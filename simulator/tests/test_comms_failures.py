@@ -34,6 +34,13 @@ def test_graph_and_targeted_selection_use_initial_degree_and_id_ties():
     assert select_failed_drone(scenario, 1, "targeted") == 1
 
 
+def test_graph_boundary_uses_numpy_norm_rounding():
+    scenario = Scenario.create(2, 0)
+    scenario.world.swarm.positions[:] = [[0, 0], [-0.06299546024887671, 0.7308691046229037]]
+    radius = np.linalg.norm(scenario.world.swarm.positions[0] - scenario.world.swarm.positions[1])
+    assert communication_graph(scenario, radius).has_edge(0, 1)
+
+
 def test_targeted_workload_tie_break_is_paired_at_failure_time(monkeypatch):
     import drone_swarm_sim.trial as trial
     real_run = trial.run_trial

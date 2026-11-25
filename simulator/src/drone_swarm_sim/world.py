@@ -9,6 +9,8 @@ from swarm_sim.config import SimulationConfig
 from swarm_sim.formation import offsets_for
 from swarm_sim.world import World
 
+from drone_swarm_sim.kernels import pairwise_distances, threshold_tolerance
+
 FloatArray = NDArray[np.float64]
 
 
@@ -80,13 +82,17 @@ class Scenario:
         self._record_spacing()
 
     def _record_spacing(self) -> None:
-        positions = self.world.swarm.positions
+        distances = pairwise_distances(self.world.swarm.positions)
         pairs = set()
+        collision_distance = 2 * self.world.config.collision_radius
+        tolerance = threshold_tolerance(collision_distance)
         for i in range(len(self.active_ids)):
             for j in range(i + 1, len(self.active_ids)):
-                distance = float(np.linalg.norm(positions[i] - positions[j]))
+                distance = float(distances[i, j])
                 self.world.min_pairwise_distance = min(self.world.min_pairwise_distance, distance)
-                if distance < 2 * self.world.config.collision_radius:
+                if abs(distance - collision_distance) <= tolerance:
+                    distance = float(np.linalg.norm(self.world.swarm.positions[i] - self.world.swarm.positions[j]))
+                if distance < collision_distance:
                     pairs.add((self.active_ids[i], self.active_ids[j]))
         self.collisions += len(pairs - self._colliding)
         self._colliding = pairs

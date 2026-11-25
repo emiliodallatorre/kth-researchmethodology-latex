@@ -1,7 +1,9 @@
 from dataclasses import asdict
 
 import numpy as np
+import pytest
 
+from drone_swarm_sim.failures import FailureConfig
 from drone_swarm_sim.strategies.non_cooperative import NonCooperative
 from drone_swarm_sim.trial import run_trial
 from drone_swarm_sim.world import Scenario
@@ -50,3 +52,54 @@ def test_static_assignment_breaks_equal_distance_ties_by_id():
     strategy = NonCooperative(scenario)
     assert strategy.routes[0][0] == 0
     assert strategy.routes[1][0] == 1
+
+
+@pytest.mark.parametrize(
+    "strategy,condition,radius",
+    [("non_cooperative", "nominal", 8), ("centralized", "targeted", 8),
+     ("decentralized", "nominal", 8), ("decentralized", "targeted", 16)],
+)
+def test_trials_match_scalar_distance_reference(monkeypatch, strategy, condition, radius):
+    import drone_swarm_sim.comms as comms
+    import drone_swarm_sim.trial as trial
+    import drone_swarm_sim.world as world
+
+    def reference_distances(positions):
+        distances = np.zeros((len(positions), len(positions)))
+        for i in range(len(positions)):
+            for j in range(i + 1, len(positions)):
+                distances[i, j] = distances[j, i] = np.linalg.norm(positions[i] - positions[j])
+        return distances
+
+    def reference_sensing(positions, targets, sensing_radius):
+        return np.array([[np.linalg.norm(position - target) <= sensing_radius
+                          for target in targets] for position in positions], dtype=bool).reshape(
+                              len(positions), len(targets))
+
+    def run():
+        return asdict(run_trial(0, 3, 500, strategy=strategy, communication_radius=radius,
+                                failure=FailureConfig(condition, 150 if condition == "targeted" else None)))
+
+    accelerated = run()
+    monkeypatch.setattr(comms, "pairwise_distances", reference_distances)
+    monkeypatch.setattr(world, "pairwise_distances", reference_distances)
+    monkeypatch.setattr(trial, "sensing_range", reference_sensing)
+    reference = run()
+
+    def compare(actual, expected):
+        if isinstance(expected, dict):
+            assert actual.keys() == expected.keys()
+            for key in expected:
+                compare(actual[key], expected[key])
+        elif isinstance(expected, list):
+            assert len(actual) == len(expected)
+            for left, right in zip(actual, expected):
+                compare(left, right)
+        elif isinstance(expected, np.ndarray):
+            np.testing.assert_allclose(actual, expected, rtol=1e-12, atol=1e-12)
+        elif isinstance(expected, float):
+            assert actual == pytest.approx(expected, rel=1e-12, abs=1e-12)
+        else:
+            assert actual == expected
+
+    compare(accelerated, reference)

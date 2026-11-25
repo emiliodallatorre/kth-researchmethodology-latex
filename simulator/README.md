@@ -14,6 +14,10 @@ uv sync --locked
 uv run pytest
 ```
 
+Numba compiles the simulator's distance and sensing kernels on first use and
+caches them for later runs. First-run startup therefore takes longer than a
+warm trial. NetworkX still handles communication-graph semantics.
+
 Run one nominal trial and print a JSON summary:
 
 ```sh
