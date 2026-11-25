@@ -60,6 +60,9 @@ class Centralized(AllocationStrategy):
             if self.assigned.get(drone_id) == target_id:
                 self.complete(drone_id, target_id)
 
+    def knows_completion(self, drone_id: int, target_id: int) -> bool:
+        return target_id in self._known_completed[drone_id]
+
     def heartbeat(self, scenario: Scenario, step: int) -> None:
         if not self.station_alive or step % self.heartbeat_steps:
             return

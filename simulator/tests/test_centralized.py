@@ -83,6 +83,8 @@ def test_station_loss_counts_duplicate_local_completions():
     allocator.record_observation(0, 0, np.zeros(2))
     allocator.record_observation(1, 0, np.ones(2))
     assert allocator.duplicate_completions == 1
+    assert allocator.knows_completion(0, 0)
+    assert allocator.knows_completion(1, 0)
     np.testing.assert_array_equal(allocator.estimates[0], np.zeros(2))
 
 

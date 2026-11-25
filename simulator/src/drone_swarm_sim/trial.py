@@ -186,9 +186,10 @@ def run_trial(seed: int, drones: int, max_steps: int,
                 if isinstance(allocator, Decentralized):
                     if allocator.tables[drone_id][target_id].status == "completed":
                         continue
-                elif target_id in estimates and not (
-                    isinstance(allocator, Centralized) and not allocator.station_alive
-                ):
+                elif isinstance(allocator, Centralized) and not allocator.station_alive:
+                    if allocator.knows_completion(drone_id, target_id):
+                        continue
+                elif target_id in estimates:
                     continue
                 target = scenario.targets[target_id]
                 if np.linalg.norm(scenario.world.swarm.positions[index] - target) <= sensing.radius:
