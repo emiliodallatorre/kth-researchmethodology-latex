@@ -1,7 +1,7 @@
 """Headless trials for the implemented allocation baselines."""
 
 from dataclasses import dataclass, field
-from typing import Literal
+from typing import Any, Callable, Literal
 
 import numpy as np
 from numpy.typing import NDArray
@@ -9,6 +9,7 @@ from swarm_sim.config import SimulationConfig
 
 from drone_swarm_sim.failures import FailureConfig, select_failed_drone
 from drone_swarm_sim.metrics import localization_rmse, workload_statistics
+from drone_swarm_sim.recording import Trajectory
 from drone_swarm_sim.sensing import Fusion, SensingConfig, observe
 from drone_swarm_sim.strategies.centralized import Centralized
 from drone_swarm_sim.strategies.decentralized import Decentralized
@@ -54,7 +55,9 @@ def run_trial(seed: int, drones: int, max_steps: int,
               failure: FailureConfig | None = None,
               heartbeat_steps: int = 5, timeout_steps: int = 15,
               communication_radius: float = 8.0,
-              movement: SimulationConfig | None = None) -> TrialResult:
+              movement: SimulationConfig | None = None,
+              event_sink: Callable[[dict[str, Any]], None] | None = None,
+              trajectory: Trajectory | None = None) -> TrialResult:
     if max_steps < 1:
         raise ValueError("max_steps must be positive")
     sensing = sensing or SensingConfig()
@@ -69,28 +72,84 @@ def run_trial(seed: int, drones: int, max_steps: int,
         allocator = NonCooperative(scenario)
     else:
         raise ValueError("unknown allocation strategy")
+    if trajectory is not None:
+        if trajectory.drones != drones or trajectory.steps:
+            raise ValueError("trajectory must be empty and match the swarm size")
+        trajectory.sample(scenario, 0)
     fusions = {target_id: Fusion(sensing) for target_id in range(len(scenario.targets))}
     estimates: dict[int, NDArray[np.float64]] = {}
     completion_owners: dict[int, int | None] = {}
+    reported_completions: set[int] = set()
+    previous_assignments: dict[int, int] = {}
+    current_step = 0
+
+    def emit(kind: str, **data: Any) -> None:
+        if event_sink is not None:
+            event_sink({"kind": kind, "step": current_step,
+                        "time": current_step * scenario.world.config.dt, **data})
+
+    def report_completions() -> None:
+        for target in sorted(set(estimates) - reported_completions):
+            emit("completion", target=target, owner=completion_owners.get(target),
+                 estimate=estimates[target].tolist())
+            reported_completions.add(target)
+
+    if event_sink is not None and isinstance(allocator, (Centralized, Decentralized)):
+        allocator.messages.on_send = lambda kind, payload: emit("message", message_type=kind, payload=payload)
+        if isinstance(allocator, Decentralized):
+            allocator.on_event = lambda kind, payload: emit(kind, **payload)
+    emit("trial_start", seed=seed, drones=drones, strategy=strategy,
+         failure_condition=failure.condition, failure_step=failure.step)
     failure_injected = False
     steps = 0
     for step in range(max_steps):
+        current_step = step
         if failure.step == step:
             if failed_id is not None:
                 scenario.remove_drone(failed_id)
                 failure_injected = True
+                emit("failure", drone_id=failed_id, condition=failure.condition)
             elif failure.condition == "coordinator" and isinstance(allocator, Centralized):
                 allocator.lose_station()
                 failure_injected = True
+                emit("failure", drone_id=None, condition=failure.condition)
         if isinstance(allocator, (Centralized, Decentralized)):
+            before_central = set(allocator.detections) if isinstance(allocator, Centralized) else set()
+            before_heartbeat = ({key: len(value) for key, value in allocator.heartbeat_detections.items()}
+                                if isinstance(allocator, Decentralized) else {})
+            before_leases = ({key: len(value) for key, value in allocator.lease_expirations.items()}
+                             if isinstance(allocator, Decentralized) else {})
+            if (step % heartbeat_steps == 0 and scenario.active_ids
+                    and (not isinstance(allocator, Centralized) or allocator.station_alive)):
+                emit("heartbeat", active_ids=scenario.active_ids.copy())
             allocator.heartbeat(scenario, step)
+            if isinstance(allocator, Centralized):
+                for drone_id in sorted(set(allocator.detections) - before_central):
+                    emit("detection", drone_id=drone_id, source="station_silence")
+            else:
+                for source, records, before in (
+                    ("neighbor_silence", allocator.heartbeat_detections, before_heartbeat),
+                    ("lease_expiry", allocator.lease_expirations, before_leases),
+                ):
+                    for drone_id, timestamps in sorted(records.items()):
+                        for _ in timestamps[before.get(drone_id, 0):]:
+                            emit("detection", drone_id=drone_id, source=source)
             estimates = allocator.estimates
             completion_owners = allocator.completion_owners
+            report_completions()
             if len(estimates) == len(scenario.targets):
                 break
         assignments = allocator.assignments(scenario)
+        for drone_id in sorted(set(previous_assignments) | set(assignments)):
+            if previous_assignments.get(drone_id) != assignments.get(drone_id):
+                emit("assignment", drone_id=drone_id, target=assignments.get(drone_id))
+        previous_assignments = assignments.copy()
         scenario.step(assignments)
         steps = step + 1
+        current_step = steps
+        if trajectory is not None and steps % 5 == 0:
+            trajectory.sample(scenario, steps)
+        observation_counts: dict[int, int] = {}
         for index, drone_id in enumerate(scenario.active_ids):
             if isinstance(allocator, Centralized):
                 if not allocator.station_alive:
@@ -109,6 +168,7 @@ def run_trial(seed: int, drones: int, max_steps: int,
                     continue
                 target = scenario.targets[target_id]
                 if np.linalg.norm(scenario.world.swarm.positions[index] - target) <= sensing.radius:
+                    observation_counts[drone_id] = observation_counts.get(drone_id, 0) + 1
                     observation = observe(seed, drone_id, target_id, step, target, sensing.sigma)
                     if isinstance(allocator, (Centralized, Decentralized)):
                         allocator.record_observation(drone_id, target_id, observation)
@@ -119,6 +179,9 @@ def run_trial(seed: int, drones: int, max_steps: int,
                             estimates[target_id] = fusion.estimate
                             completion_owners[target_id] = drone_id
                             allocator.complete(drone_id, target_id)
+        if observation_counts:
+            emit("observation_summary", counts=observation_counts)
+        report_completions()
         if len(estimates) == len(scenario.targets):
             break
     completed = len(estimates) == len(scenario.targets)
@@ -137,6 +200,11 @@ def run_trial(seed: int, drones: int, max_steps: int,
     messages = allocator.messages if isinstance(allocator, (Centralized, Decentralized)) else None
     decentralized = allocator if isinstance(allocator, Decentralized) else None
     workloads, workload_cv = workload_statistics(scenario.active_ids, completion_owners)
+    if trajectory is not None and trajectory.steps[-1] != steps:
+        trajectory.sample(scenario, steps)
+    current_step = steps
+    emit("trial_end", completed=completed, completed_targets=len(estimates),
+         total_targets=len(scenario.targets))
     return TrialResult(
         completed=completed, steps=steps,
         mission_time=steps * scenario.world.config.dt if completed else None,

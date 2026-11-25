@@ -64,8 +64,14 @@ Workload credits the task owner at completion and includes surviving drones
 only. Centralized completions without an assigned owner are counted separately
 as unattributed, rather than assigning credit to an arbitrary observer.
 
+The trial API optionally accepts a JSON Lines event sink and a trajectory
+recorder. Trajectories contain positions and velocities indexed by stable drone
+ID, sampled initially, every five steps, and at the final step; failed drones
+are represented by NaN after removal. Event records use simulation steps and
+times. Recording is disabled unless requested.
+
 The JSON summary includes message counts and compact-JSON payload byte totals.
-The experiment runner, event logs, analysis and pilot are not implemented. Do
+The experiment runner, analysis and pilot are not implemented. Do
 not use the current output as experimental results.
 Commands for the pilot, main experiment, sensitivity sweeps and analysis will
 be added with those components. Open questions in `PLAN.md` must be settled

@@ -2,7 +2,7 @@
 
 from dataclasses import dataclass, field, replace
 from math import inf
-from typing import Literal
+from typing import Any, Callable, Literal
 
 import networkx as nx
 import numpy as np
@@ -58,6 +58,7 @@ class Decentralized(AllocationStrategy):
     _pending_completions: dict[tuple[int, int], tuple[Entry, FloatArray]] = field(default_factory=dict)
     _last_heard: dict[tuple[int, int], int] = field(default_factory=dict)
     _silent_neighbors: set[tuple[int, int]] = field(default_factory=set)
+    on_event: Callable[[str, dict[str, Any]], None] | None = None
 
     def __post_init__(self) -> None:
         if self.heartbeat_steps < 1 or self.timeout_steps < 1:
@@ -222,6 +223,10 @@ class Decentralized(AllocationStrategy):
             self._sync_routes(component)
             self.auction_rounds += 1
             self.reauctions += int(expired)
+            if self.on_event is not None:
+                self.on_event("auction", {"target": target, "epoch": epoch, "announcer": announcer,
+                                          "owner": owner, "bid": bid, "reauction": expired,
+                                          "component": component})
 
     def assignments(self, scenario: Scenario) -> dict[int, int]:
         self._sync_routes(scenario.active_ids)
@@ -262,4 +267,7 @@ class Decentralized(AllocationStrategy):
         completed = replace(entry, status="completed")
         self.tables[drone_id][target_id] = completed
         self._pending_completions[(drone_id, target_id)] = (completed, estimate)
+        if self.on_event is not None:
+            self.on_event("local_completion", {"target": target_id, "owner": drone_id,
+                                                "epoch": entry.epoch, "estimate": estimate.tolist()})
         self._sync_routes([drone_id])

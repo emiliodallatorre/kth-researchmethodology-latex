@@ -3,7 +3,7 @@
 import json
 from collections import deque
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Any, Callable
 
 import networkx as nx
 import numpy as np
@@ -56,6 +56,7 @@ class MessageCounter:
     bytes: int = 0
     by_type: dict[str, int] = field(default_factory=dict)
     bytes_by_type: dict[str, int] = field(default_factory=dict)
+    on_send: Callable[[str, dict[str, Any]], None] | None = None
 
     def send(self, message_type: str, payload: dict[str, Any]) -> None:
         if "type" in payload:
@@ -68,6 +69,8 @@ class MessageCounter:
         self.bytes += len(encoded)
         self.by_type[message_type] = self.by_type.get(message_type, 0) + 1
         self.bytes_by_type[message_type] = self.bytes_by_type.get(message_type, 0) + len(encoded)
+        if self.on_send is not None:
+            self.on_send(message_type, payload)
 
     def forward(self, graph: nx.Graph, path: list[int], message_type: str,
                 payload: dict[str, Any]) -> None:
