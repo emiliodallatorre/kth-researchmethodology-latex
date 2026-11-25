@@ -66,6 +66,7 @@ class BatchConfig:
     heartbeat_steps: int
     timeout_steps: int
     d_max: float
+    max_tasks_per_drone: int | None = None
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> "BatchConfig":
@@ -73,7 +74,7 @@ class BatchConfig:
             raise ValueError("configuration must be a JSON object")
         allowed = {"seeds", "swarm_sizes", "strategies", "failure_conditions", "communication_radii",
                    "max_steps", "failure_steps", "sensing", "movement", "heartbeat_steps", "timeout_steps",
-                   "d_max"}
+                   "d_max", "max_tasks_per_drone"}
         unknown = set(data) - allowed
         if unknown:
             raise ValueError(f"unknown configuration fields: {sorted(unknown)}")
@@ -121,8 +122,12 @@ class BatchConfig:
         d_max = data.get("d_max", 100.0)
         if type(d_max) not in (int, float) or not math.isfinite(d_max) or d_max <= 0:
             raise ValueError("d_max must be finite and positive")
+        capacity = data.get("max_tasks_per_drone")
+        if capacity is not None and (type(capacity) is not int or capacity < 1):
+            raise ValueError("max_tasks_per_drone must be a positive integer or null")
         return cls(seeds, sizes, strategies, failures, tuple(float(r) for r in raw_radii),
-                   max_steps, failure_steps, sensing, movement, heartbeat, timeout, float(d_max))
+                   max_steps, failure_steps, sensing, movement, heartbeat, timeout, float(d_max),
+                   capacity)
 
 
 @dataclass(frozen=True)
@@ -147,7 +152,7 @@ def trial_configs(config: BatchConfig):
     ):
         radii = config.communication_radii if strategy == "decentralized" else (None,)
         for radius in radii:
-            yield {
+            spec = {
                 "seed": seed, "N": size, "strategy": strategy, "R_c": radius,
                 "failure_condition": condition,
                 "failure_step": None if condition == "nominal" else config.failure_steps[size],
@@ -156,6 +161,9 @@ def trial_configs(config: BatchConfig):
                 "timeout_steps": config.timeout_steps,
                 "d_max": config.d_max,
             }
+            if strategy == "decentralized" and config.max_tasks_per_drone is not None:
+                spec["max_tasks_per_drone"] = config.max_tasks_per_drone
+            yield spec
 
 
 def configuration_hash(config: dict[str, Any]) -> str:
@@ -334,6 +342,7 @@ def _run_batch_locked(config: BatchConfig, output: Path, version: CodeVersion, *
                 "sensing": config.sensing, "movement": config.movement,
                 "heartbeat_steps": config.heartbeat_steps, "timeout_steps": config.timeout_steps,
                 "d_max": config.d_max,
+                "max_tasks_per_drone": spec.get("max_tasks_per_drone"),
                 "communication_radius": spec["R_c"] if spec["R_c"] is not None else 8.0,
             }
             event_file = trajectory_file = None

@@ -143,6 +143,38 @@ includes the recorded steps for assignment changes, localizations, failures,
 and detections. Positions are not interpolated between samples. The
 visualizer does not run or modify the simulation.
 
+## Export a failure and recovery video
+
+Run a recorded decentralized trial with a mid-flight drone failure, then render
+an MP4 showing the cartoon failure burst, actual re-auction awards, assignment
+links, and localization progress:
+
+```sh
+uv run python -m drone_swarm_sim.experiment --config configs/failure-video.example.json --output results/failure-video-single-task --record
+uv run python -m drone_swarm_sim.video --batch results/failure-video-single-task --output results/failure-video-single-task/failure-video.mp4
+```
+
+FFmpeg must be installed. The example uses the provisional pilot movement and
+sensing parameters, five drones, ten targets, and a seeded random failure at
+step 60. The example opts into `max_tasks_per_drone: 1`, so each drone bids for
+one unfinished task at a time instead of allowing one drone to queue many
+targets. All five drones initially receive different targets. Seed 100 removes
+drone 2 mid-flight. Surviving drones detect silence or expired leases; when a
+survivor finishes its current task, the expired task takes priority over new
+work in the next auction.
+
+This capacity limit is a demonstration variant, not a change to the agreed
+research method. Omitting `max_tasks_per_drone` retains the existing unlimited
+route queues and original bidding formula. The effective capacity is recorded
+in the batch configuration and its hash; do not pool the variant with the
+existing pilot results. Surviving drones remain operational after completing
+tasks. The burst and short playback pauses are presentation effects only.
+
+The video command also accepts `--trial` for another one-based batch row.
+Older drone-failure recordings without the exact failure position must be
+rerun before video export. Completion is shown from recorded events, not
+assumed from reaching a target.
+
 ## Render an arrival demo
 
 Generate a separate illustrative simulation and an MP4 with a small cartoon

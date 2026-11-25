@@ -167,6 +167,41 @@ def test_neighbor_silence_is_detected_even_without_a_lease():
     assert allocator.heartbeat_detections[1] == [15]
 
 
+def test_single_task_capacity_spreads_initial_work_across_drones():
+    scenario = Scenario.create(5, 100)
+    allocator = Decentralized(scenario, SensingConfig(), radius=16, max_tasks_per_drone=1)
+    allocator.heartbeat(scenario, 0)
+    assignments = allocator.assignments(scenario)
+    assert set(assignments) == set(scenario.active_ids)
+    assert len(set(assignments.values())) == 5
+    assert all(len(route) == 1 for route in allocator.routes.values())
+    assert allocator.auction_rounds == 5
+
+
+def test_single_task_capacity_recovers_failed_work_before_new_work():
+    scenario = Scenario.create(2, 0)
+    sensing = SensingConfig(sigma=0.1)
+    allocator = Decentralized(scenario, sensing, radius=16, max_tasks_per_drone=1)
+    allocator.heartbeat(scenario, 0)
+    original = allocator.tables[0][0]
+    failed = original.owner
+    survivor = next(drone for drone in scenario.active_ids if drone != failed)
+    current = allocator.assignments(scenario)[survivor]
+    scenario.remove_drone(failed)
+    allocator.heartbeat(scenario, 15)
+    assert allocator.assignments(scenario)[survivor] == current
+    assert allocator.reauctions == 0
+    allocator.record_observation(survivor, current, scenario.targets[current])
+    allocator.information_round(scenario, 16)
+    allocator.heartbeat(scenario, 20)
+    recovered = allocator.tables[survivor][0]
+    assert recovered.owner == survivor
+    assert recovered.epoch == original.epoch + 1
+    assert allocator.assignments(scenario) == {survivor: 0}
+    assert allocator.reauctions == 1
+    assert len(allocator.routes[survivor]) == 1
+
+
 def test_observations_wait_for_connectivity_and_fuse_at_owner():
     scenario = Scenario.create(2, 0)
     scenario.world.swarm.positions[:] = [[0, 0], [1, 0]]

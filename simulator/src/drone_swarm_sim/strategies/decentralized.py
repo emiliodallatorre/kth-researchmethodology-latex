@@ -60,12 +60,17 @@ class Decentralized(AllocationStrategy):
     _last_heard: dict[tuple[int, int], int] = field(default_factory=dict)
     _silent_neighbors: set[tuple[int, int]] = field(default_factory=set)
     on_event: Callable[[str, dict[str, Any]], None] | None = None
+    max_tasks_per_drone: int | None = None
 
     def __post_init__(self) -> None:
         if self.heartbeat_steps < 1 or self.timeout_steps < 1:
             raise ValueError("heartbeat and timeout must be positive step counts")
         if not np.isfinite(self.d_max) or self.d_max <= 0:
             raise ValueError("d_max must be finite and positive")
+        if self.max_tasks_per_drone is not None and (
+            type(self.max_tasks_per_drone) is not int or self.max_tasks_per_drone < 1
+        ):
+            raise ValueError("max_tasks_per_drone must be a positive integer or None")
         # Validate the radius even when no heartbeat has been run.
         communication_graph(self.scenario, self.radius)
         self.tables = {
@@ -195,10 +200,21 @@ class Decentralized(AllocationStrategy):
     def _auction_component(self, scenario: Scenario, graph: nx.Graph,
                            component: list[int], step: int) -> None:
         indices = {drone_id: scenario.active_ids.index(drone_id) for drone_id in component}
-        for target in range(len(scenario.targets)):
+        targets = list(range(len(scenario.targets)))
+        if self.max_tasks_per_drone is not None:
+            # Recover expired work before assigning new work when capacity becomes available.
+            targets.sort(key=lambda target: not (
+                self.tables[component[0]][target].status == "assigned"
+                and step - self.tables[component[0]][target].lease_step >= self.timeout_steps
+            ))
+        for target in targets:
             entry = self.tables[component[0]][target]
             expired = entry.status == "assigned" and step - entry.lease_step >= self.timeout_steps
             if entry.status != "pending" and not expired:
+                continue
+            eligible = [drone for drone in component if self.max_tasks_per_drone is None
+                        or len(self.routes[drone]) < self.max_tasks_per_drone]
+            if not eligible:
                 continue
             if expired:
                 assert entry.owner is not None
@@ -210,7 +226,7 @@ class Decentralized(AllocationStrategy):
             ))
             self.messages.flood(graph, announcer, "announce", {"target": target, "epoch": epoch, "step": step})
             bids = []
-            for drone_id in component:
+            for drone_id in eligible:
                 endpoint = (scenario.targets[self.routes[drone_id][-1]] if self.routes[drone_id]
                             else scenario.world.swarm.positions[indices[drone_id]])
                 battery = 1 - scenario.distance_by_drone[drone_id] / self.d_max

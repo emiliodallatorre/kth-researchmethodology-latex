@@ -1,0 +1,16 @@
+{
+  "seeds": [100],
+  "swarm_sizes": [5],
+  "strategies": ["decentralized"],
+  "failure_conditions": ["random"],
+  "communication_radii": [16],
+  "max_steps": {"5": 3000},
+  "failure_steps": {"5": 60},
+  "max_tasks_per_drone": 1,
+  "movement": {
+    "seek_weight": 1.0,
+    "alignment_weight": 0.1,
+    "cohesion_weight": 0.05
+  },
+  "sensing": {"radius": 1.2}
+}
