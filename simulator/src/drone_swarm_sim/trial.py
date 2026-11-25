@@ -5,8 +5,10 @@ from typing import Literal
 
 import numpy as np
 from numpy.typing import NDArray
+from swarm_sim.config import SimulationConfig
 
 from drone_swarm_sim.failures import FailureConfig, select_failed_drone
+from drone_swarm_sim.metrics import localization_rmse, workload_statistics
 from drone_swarm_sim.sensing import Fusion, SensingConfig, observe
 from drone_swarm_sim.strategies.centralized import Centralized
 from drone_swarm_sim.strategies.decentralized import Decentralized
@@ -25,6 +27,12 @@ class TrialResult:
     collisions: int
     minimum_separation: float | None
     safety_overrides: int
+    completion_rate: float = 0.0
+    localization_rmse: float | None = None
+    localization_count: int = 0
+    workload_cv: float | None = None
+    workloads: dict[int, int] = field(default_factory=dict)
+    unattributed_completions: int = 0
     failure_injected: bool = False
     failed_drone_id: int | None = None
     detection_latency: float | None = None
@@ -45,12 +53,13 @@ def run_trial(seed: int, drones: int, max_steps: int,
               strategy: Literal["non_cooperative", "centralized", "decentralized"] = "non_cooperative",
               failure: FailureConfig | None = None,
               heartbeat_steps: int = 5, timeout_steps: int = 15,
-              communication_radius: float = 8.0) -> TrialResult:
+              communication_radius: float = 8.0,
+              movement: SimulationConfig | None = None) -> TrialResult:
     if max_steps < 1:
         raise ValueError("max_steps must be positive")
     sensing = sensing or SensingConfig()
     failure = failure or FailureConfig()
-    scenario = Scenario.create(drones, seed)
+    scenario = Scenario.create(drones, seed, movement)
     failed_id = select_failed_drone(scenario, seed, failure.condition)
     if strategy == "centralized":
         allocator = Centralized(scenario, sensing, heartbeat_steps, timeout_steps)
@@ -62,6 +71,7 @@ def run_trial(seed: int, drones: int, max_steps: int,
         raise ValueError("unknown allocation strategy")
     fusions = {target_id: Fusion(sensing) for target_id in range(len(scenario.targets))}
     estimates: dict[int, NDArray[np.float64]] = {}
+    completion_owners: dict[int, int | None] = {}
     failure_injected = False
     steps = 0
     for step in range(max_steps):
@@ -75,6 +85,7 @@ def run_trial(seed: int, drones: int, max_steps: int,
         if isinstance(allocator, (Centralized, Decentralized)):
             allocator.heartbeat(scenario, step)
             estimates = allocator.estimates
+            completion_owners = allocator.completion_owners
             if len(estimates) == len(scenario.targets):
                 break
         assignments = allocator.assignments(scenario)
@@ -106,6 +117,7 @@ def run_trial(seed: int, drones: int, max_steps: int,
                         fusion.add(observation)
                         if fusion.complete:
                             estimates[target_id] = fusion.estimate
+                            completion_owners[target_id] = drone_id
                             allocator.complete(drone_id, target_id)
         if len(estimates) == len(scenario.targets):
             break
@@ -124,6 +136,7 @@ def run_trial(seed: int, drones: int, max_steps: int,
             detection_latency = (min(expirations) - failure.step) * scenario.world.config.dt
     messages = allocator.messages if isinstance(allocator, (Centralized, Decentralized)) else None
     decentralized = allocator if isinstance(allocator, Decentralized) else None
+    workloads, workload_cv = workload_statistics(scenario.active_ids, completion_owners)
     return TrialResult(
         completed=completed, steps=steps,
         mission_time=steps * scenario.world.config.dt if completed else None,
@@ -131,6 +144,10 @@ def run_trial(seed: int, drones: int, max_steps: int,
         distance=scenario.distance, collisions=scenario.collisions,
         minimum_separation=minimum if np.isfinite(minimum) else None,
         safety_overrides=scenario.world.safety_overrides,
+        completion_rate=len(estimates) / len(scenario.targets),
+        localization_rmse=localization_rmse(estimates, scenario.targets),
+        localization_count=len(estimates), workload_cv=workload_cv, workloads=workloads,
+        unattributed_completions=sum(owner is None for owner in completion_owners.values()),
         failure_injected=failure_injected, failed_drone_id=failed_id if failure_injected else None,
         detection_latency=detection_latency, messages=messages.messages if messages else 0,
         message_bytes=messages.bytes if messages else 0,

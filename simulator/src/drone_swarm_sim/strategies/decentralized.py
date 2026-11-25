@@ -43,6 +43,7 @@ class Decentralized(AllocationStrategy):
     timeout_steps: int = 15
     messages: MessageCounter = field(default_factory=MessageCounter)
     estimates: dict[int, FloatArray] = field(default_factory=dict)
+    completion_owners: dict[int, int | None] = field(default_factory=dict)
     tables: dict[int, dict[int, Entry]] = field(init=False)
     routes: dict[int, list[int]] = field(init=False)
     consensus_rounds: list[int] = field(default_factory=list)
@@ -255,7 +256,9 @@ class Decentralized(AllocationStrategy):
         if not fusion.complete:
             raise ValueError("completion requires the observation threshold")
         estimate = fusion.estimate
-        self.estimates.setdefault(target_id, estimate)
+        if target_id not in self.estimates:
+            self.estimates[target_id] = estimate
+            self.completion_owners[target_id] = drone_id
         completed = replace(entry, status="completed")
         self.tables[drone_id][target_id] = completed
         self._pending_completions[(drone_id, target_id)] = (completed, estimate)

@@ -59,6 +59,10 @@ components.
 localized. Collision counts represent new pairwise encounters below the
 collision threshold, not the number of steps spent in contact. The idle
 position is a seek target, not a guarantee of stationary flight.
+Localization RMSE uses the Euclidean position error over completed targets.
+Workload credits the task owner at completion and includes surviving drones
+only. Centralized completions without an assigned owner are counted separately
+as unattributed, rather than assigning credit to an arbitrary observer.
 
 The JSON summary includes message counts and compact-JSON payload byte totals.
 The experiment runner, event logs, analysis and pilot are not implemented. Do

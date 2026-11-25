@@ -22,6 +22,7 @@ class Centralized(AllocationStrategy):
     timeout_steps: int = 15
     messages: MessageCounter = field(default_factory=MessageCounter)
     estimates: dict[int, FloatArray] = field(default_factory=dict)
+    completion_owners: dict[int, int | None] = field(default_factory=dict)
     assigned: dict[int, int] = field(default_factory=dict)
     detections: dict[int, int] = field(default_factory=dict)
     station_alive: bool = True
@@ -64,6 +65,7 @@ class Centralized(AllocationStrategy):
                     if fusion.complete:
                         self.estimates[target] = fusion.estimate
                         owners = [owner for owner, task in self.assigned.items() if task == target]
+                        self.completion_owners[target] = owners[0] if owners else None
                         for owner in owners:
                             self.complete(owner, target)
                             self.messages.send("completion", {
