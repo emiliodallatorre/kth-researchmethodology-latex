@@ -28,6 +28,7 @@ def _normalized(base: BatchConfig) -> dict[str, Any]:
         "failure_trigger": base.failure_trigger,
         "failure_steps": {str(key): value for key, value in base.failure_steps.items()},
         "sensing": asdict(base.sensing), "movement": asdict(base.movement),
+        "damping_rate": base.damping_rate,
         "heartbeat_steps": base.heartbeat_steps, "timeout_steps": base.timeout_steps,
         "d_max": base.d_max,
     }

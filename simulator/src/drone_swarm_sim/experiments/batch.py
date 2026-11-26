@@ -68,6 +68,7 @@ class BatchConfig:
     heartbeat_steps: int
     timeout_steps: int
     d_max: float | None
+    damping_rate: float = 0.0
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> "BatchConfig":
@@ -75,7 +76,7 @@ class BatchConfig:
             raise ValueError("configuration must be a JSON object")
         allowed = {"seeds", "swarm_sizes", "strategies", "failure_conditions", "communication_radii",
                    "max_steps", "failure_trigger", "failure_steps", "sensing", "movement", "heartbeat_steps", "timeout_steps",
-                   "d_max"}
+                   "d_max", "damping_rate"}
         unknown = set(data) - allowed
         if unknown:
             raise ValueError(f"unknown configuration fields: {sorted(unknown)}")
@@ -131,8 +132,12 @@ class BatchConfig:
         if d_max is not None and type(d_max) not in (int, float):
             raise ValueError("d_max must be a number or null")
         validate_d_max(d_max)
+        damping = data.get("damping_rate", 0.0)
+        if type(damping) not in (int, float) or not math.isfinite(damping) or damping < 0:
+            raise ValueError("damping_rate must be a finite non-negative number")
         return cls(seeds, sizes, strategies, failures, tuple(float(r) for r in raw_radii),
-                   max_steps, trigger, failure_steps, sensing, movement, heartbeat, timeout, None if d_max is None else float(d_max))
+                   max_steps, trigger, failure_steps, sensing, movement, heartbeat, timeout,
+                   None if d_max is None else float(d_max), float(damping))
 
 
 @dataclass(frozen=True)
@@ -163,7 +168,8 @@ def trial_configs(config: BatchConfig):
                 "failure_trigger": None if condition == "nominal" else config.failure_trigger,
                 "failure_threshold": _failure_threshold(config, condition, size),
                 "max_steps": config.max_steps[size], "sensing": asdict(config.sensing),
-                "movement": asdict(config.movement), "heartbeat_steps": config.heartbeat_steps,
+                "movement": asdict(config.movement), "damping_rate": config.damping_rate,
+                "heartbeat_steps": config.heartbeat_steps,
                 "timeout_steps": config.timeout_steps,
                 "d_max": config.d_max,
             }
@@ -203,6 +209,8 @@ def result_row(spec: dict[str, Any], result: TrialResult, version: CodeVersion, 
         "code_version": version.commit, "code_dirty": version.dirty,
         "configuration_hash": configuration_hash(spec), "completed": result.completed,
         "T_mission": result.mission_time, "R_comp": result.completion_rate, "D_total": result.distance,
+        "D_last_completion": result.distance_to_last_completion,
+        "T_last_completion": result.last_completion_time,
         "distance_by_drone": json.dumps(result.distance_by_drone, sort_keys=True),
         "workload_cv": result.workload_cv, "workloads": json.dumps(result.workloads, sort_keys=True),
         "unattributed_completions": result.unattributed_completions,
@@ -367,6 +375,7 @@ def _run_batch_locked(config: BatchConfig, output: Path, version: CodeVersion, *
                 "strategy": spec["strategy"],
                 "failure": failure_config(spec),
                 "sensing": config.sensing, "movement": config.movement,
+                "damping_rate": config.damping_rate,
                 "heartbeat_steps": config.heartbeat_steps, "timeout_steps": config.timeout_steps,
                 "d_max": config.d_max,
                 "communication_radius": spec["R_c"] if spec["R_c"] is not None else 8.0,

@@ -66,3 +66,27 @@ def test_collision_boundary_uses_numpy_norm_rounding():
     scenario._colliding.clear()
     scenario._record_spacing()
     assert scenario.collisions == 1
+
+
+def test_damping_lets_an_idle_drone_settle_at_its_hover_point():
+    from swarm_sim.config import SimulationConfig
+    movement = SimulationConfig(seek_weight=1.0, alignment_weight=0.1, cohesion_weight=0.05)
+    spreads = {}
+    for rate in (0.0, 1.0):
+        scenario = Scenario.create(1, 0, movement, damping_rate=rate)
+        scenario.world.swarm.velocities[:] = [[2.0, 0.0]]
+        start = scenario.world.swarm.positions[0].copy()
+        for _ in range(300):
+            scenario.step({})
+        distance_before = scenario.distance
+        for _ in range(100):
+            scenario.step({})
+        spreads[rate] = (float(np.linalg.norm(scenario.world.swarm.positions[0] - start)),
+                         scenario.distance - distance_before)
+    assert spreads[1.0][0] < 0.05 and spreads[1.0][1] < 0.05
+    assert spreads[0.0][1] > 1.0
+
+
+def test_invalid_damping_rate_is_rejected():
+    with pytest.raises(ValueError):
+        Scenario.create(1, 0, damping_rate=-1)

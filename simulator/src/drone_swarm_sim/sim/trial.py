@@ -39,6 +39,8 @@ class TrialResult:
     duplicate_completions: int = 0
     distance_by_drone: dict[int, float] = field(default_factory=dict)
     one_third_time: float | None = None
+    distance_to_last_completion: float | None = None
+    last_completion_time: float | None = None
     completion_steps: dict[int, int] = field(default_factory=dict)
     failure_injected: bool = False
     failure_step: int | None = None
@@ -104,7 +106,12 @@ def run_trial(seed: int, drones: int, max_steps: int,
             event_sink({"kind": kind, "step": current_step,
                         "time": current_step * scenario.world.config.dt, **data})
 
+    last_completion_distance: float | None = None
+
     def report_completions() -> None:
+        nonlocal last_completion_distance
+        if set(estimates) - reported_completions:
+            last_completion_distance = scenario.distance
         for target in sorted(set(estimates) - reported_completions):
             emit("completion", target=target, owner=completion_owners.get(target),
                  estimate=estimates[target].tolist())
@@ -261,6 +268,9 @@ def run_trial(seed: int, drones: int, max_steps: int,
         duplicate_completions=allocator.duplicate_completions if isinstance(allocator, Centralized) else 0,
         distance_by_drone=scenario.distance_by_drone.copy(),
         one_third_time=one_third_time, completion_steps=completion_steps,
+        distance_to_last_completion=last_completion_distance,
+        last_completion_time=(completion_order[-1] * scenario.world.config.dt
+                              if completion_order else None),
         failure_injected=failure_injected, failure_step=failure_step,
         failure_time=None if failure_step is None else failure_step * scenario.world.config.dt,
         failed_drone_id=failed_id if failure_injected else None,

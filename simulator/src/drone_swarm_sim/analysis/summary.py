@@ -87,8 +87,9 @@ def load_trials(path: Path, *, allow_dirty: bool = False) -> pd.DataFrame:
         if digest != configuration_hash(spec) or digest in manifest:
             raise ValueError("configuration manifest has an invalid or duplicate hash")
         manifest[digest] = spec
-        shared.add(json.dumps({key: spec[key] for key in ("movement", "sensing", "heartbeat_steps",
-                                                           "timeout_steps")}, sort_keys=True))
+        shared.add(json.dumps({key: spec[key] for key in ("movement", "damping_rate", "sensing",
+                                                           "heartbeat_steps", "timeout_steps", "d_max")},
+                              sort_keys=True))
         limits.setdefault(spec["N"], set()).add(spec["max_steps"])
         if spec["failure_trigger"] is not None:
             failure_triggers.setdefault(spec["N"], set()).add(
@@ -246,7 +247,7 @@ def descriptive_table(data: pd.DataFrame, mission: pd.DataFrame, failure_cost: p
     groups = ["strategy", "N", "failure_condition", "R_c"]
     tables = []
     for metric, frame in (("T_mission", mission), ("C_fail", failure_cost),
-                          ("R_comp", data), ("D_total", data), ("M_comm_bytes", data)):
+                          ("R_comp", data), ("D_total", mission), ("M_comm_bytes", data)):
         grouped = frame.groupby(groups, dropna=False)[metric].agg(["count", "mean", "std"]).reset_index()
         grouped.insert(len(groups), "metric", metric)
         tables.append(grouped)
@@ -311,7 +312,7 @@ def write_figures(data: pd.DataFrame, mission: pd.DataFrame, scaling_data: pd.Da
     for size in sorted(data["N"].unique()):
         figure, axes = plt.subplots(1, 2, figsize=(11, 4), constrained_layout=True)
         for axis, (metric, frame, label) in zip(axes, [
-            ("T_mission", mission, "Mission time"), ("D_total", data, "Total distance")
+            ("T_mission", mission, "Mission time"), ("D_total", mission, "Total distance")
         ]):
             table = _strategy_pivot(frame[frame["N"] == size], metric).reindex(conditions)
             for index, strategy in enumerate(STRATEGIES):
@@ -396,7 +397,7 @@ def main() -> None:
         model_inputs = [
             ("rq1_mission", mission[mission["failure_condition"] == "nominal"],
              "T_mission", False, False, None),
-            ("rq1_distance", reference[reference["failure_condition"] == "nominal"],
+            ("rq1_distance", mission[mission["failure_condition"] == "nominal"],
              "D_total", False, False, None),
             ("rq1_completion", reference[reference["failure_condition"] == "nominal"],
              "R_comp", False, False, None),
@@ -454,7 +455,7 @@ def main() -> None:
                  condition_levels),
                 ("sensitivity_failure_cost", sensitivity_cost, "C_fail", True, False,
                  condition_levels),
-                ("sensitivity_distance", sensitivity_reference, "D_total", True, False,
+                ("sensitivity_distance", sensitivity_mission, "D_total", True, False,
                  condition_levels),
                 ("sensitivity_completion", sensitivity_reference, "R_comp", True, False,
                  condition_levels),

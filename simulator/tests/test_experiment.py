@@ -61,6 +61,8 @@ def test_batch_writes_paired_rows_configs_and_recordings(tmp_path):
     {"d_max": 0},
     {"d_max": float("inf")},
     {"d_max": "100"},
+    {"damping_rate": -1},
+    {"damping_rate": float("nan")},
     {"max_tasks_per_drone": 1},
     {"unknown": 1},
 ])
@@ -90,6 +92,8 @@ def test_d_max_defaults_to_disabled_and_is_part_of_the_trial_spec():
     config = BatchConfig.from_dict({**small_config(), "d_max": 700})
     assert config.d_max == 700.0
     assert {spec["d_max"] for spec in trial_configs(config)} == {700.0}
+    damped = BatchConfig.from_dict({**small_config(), "damping_rate": 1})
+    assert {spec["damping_rate"] for spec in trial_configs(damped)} == {1.0}
 
 
 def test_configuration_hash_includes_effective_parameters():
