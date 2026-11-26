@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from drone_swarm_sim.kernels import pairwise_distances, sensing_range
+from drone_swarm_sim.sim.kernels import pairwise_distances, sensing_range
 
 
 @pytest.mark.parametrize("count", [0, 1, 5, 20])

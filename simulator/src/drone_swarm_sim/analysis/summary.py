@@ -15,7 +15,7 @@ import numpy as np
 import pandas as pd
 from statsmodels.stats.power import TTestPower
 
-from drone_swarm_sim.experiment import BatchConfig, STRATEGIES, configuration_hash, trial_configs
+from drone_swarm_sim.experiments.batch import BatchConfig, STRATEGIES, configuration_hash, trial_configs
 
 KEYS = ["strategy", "N", "seed", "R_c"]
 REQUIRED = {
@@ -383,7 +383,7 @@ def main() -> None:
     models = {}
     model_status = {}
     if args.inferential:
-        from drone_swarm_sim.inference import InsufficientDesign, aligned_rank_model, factorial_model
+        from drone_swarm_sim.analysis.inference import InsufficientDesign, aligned_rank_model, factorial_model
 
         model_inputs = [
             ("rq1_mission", mission[mission["failure_condition"] == "nominal"],
@@ -488,7 +488,7 @@ def main() -> None:
     )
     write_figures(reference, mission, analysis_data, args.output / "figures")
     if args.inferential:
-        from drone_swarm_sim.inference import coordinator_comparisons, paired_comparisons, residual_figure
+        from drone_swarm_sim.analysis.inference import coordinator_comparisons, paired_comparisons, residual_figure
 
         model_dir = args.output / "models"
         model_dir.mkdir()

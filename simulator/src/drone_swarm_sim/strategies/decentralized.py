@@ -8,15 +8,15 @@ import networkx as nx
 import numpy as np
 from numpy.typing import NDArray
 
-from drone_swarm_sim.comms import (
+from drone_swarm_sim.sim.comms import (
     MessageCounter,
     breadth_first_forest,
     communication_graph,
     route,
 )
-from drone_swarm_sim.sensing import SensingConfig
+from drone_swarm_sim.sim.sensing import SensingConfig
 from drone_swarm_sim.strategies.base import AllocationStrategy
-from drone_swarm_sim.world import Scenario
+from drone_swarm_sim.sim.world import Scenario
 
 FloatArray = NDArray[np.float64]
 

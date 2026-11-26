@@ -6,11 +6,11 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from drone_swarm_sim.analysis import (
+from drone_swarm_sim.analysis.summary import (
     add_failure_cost, failure_injection_summary, load_trials, matched_complete, matched_ranges,
     observed_trials, paired_power, power_summary, reference_trials,
 )
-from drone_swarm_sim.experiment import BatchConfig, CodeVersion, run_batch
+from drone_swarm_sim.experiments.batch import BatchConfig, CodeVersion, run_batch
 
 
 def paired_data():
@@ -173,7 +173,7 @@ def test_analysis_rejects_partially_completed_batch(tmp_path):
 def test_analysis_cli_handles_incomplete_trials_and_writes_figures(tmp_path):
     path = build_batch(tmp_path / "trials")
     output = tmp_path / "analysis"
-    subprocess.run([sys.executable, "-m", "drone_swarm_sim.analysis",
+    subprocess.run([sys.executable, "-m", "drone_swarm_sim.analysis.summary",
                     "--input", str(path), "--output", str(output), "--inferential", "--power-check"],
                    check=True, capture_output=True)
     with (output / "matched_seed_exclusions.csv").open(newline="", encoding="utf-8") as stream:

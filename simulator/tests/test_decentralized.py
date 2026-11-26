@@ -2,12 +2,12 @@ import networkx as nx
 import numpy as np
 import pytest
 
-from drone_swarm_sim.comms import MessageCounter, breadth_first_forest, breadth_first_tree, route
-from drone_swarm_sim.failures import FailureConfig
-from drone_swarm_sim.sensing import SensingConfig
+from drone_swarm_sim.sim.comms import MessageCounter, breadth_first_forest, breadth_first_tree, route
+from drone_swarm_sim.sim.failures import FailureConfig
+from drone_swarm_sim.sim.sensing import SensingConfig
 from drone_swarm_sim.strategies.decentralized import Decentralized, Entry
-from drone_swarm_sim.trial import run_trial
-from drone_swarm_sim.world import Scenario
+from drone_swarm_sim.sim.trial import run_trial
+from drone_swarm_sim.sim.world import Scenario
 
 
 def test_flood_and_routes_use_sorted_breadth_first_hops():

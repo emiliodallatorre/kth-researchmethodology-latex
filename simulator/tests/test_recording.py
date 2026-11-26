@@ -5,9 +5,9 @@ import numpy as np
 import pytest
 from swarm_sim.config import SimulationConfig
 
-from drone_swarm_sim.failures import FailureConfig
-from drone_swarm_sim.recording import JsonlEvents, Trajectory
-from drone_swarm_sim.trial import run_trial
+from drone_swarm_sim.sim.failures import FailureConfig
+from drone_swarm_sim.sim.recording import JsonlEvents, Trajectory
+from drone_swarm_sim.sim.trial import run_trial
 
 
 def test_event_log_and_trajectory_capture_failure_and_messages(tmp_path):

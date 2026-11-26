@@ -6,10 +6,10 @@ import numpy as np
 from numpy.typing import NDArray
 from scipy.optimize import linear_sum_assignment
 
-from drone_swarm_sim.comms import MessageCounter
-from drone_swarm_sim.sensing import Fusion, SensingConfig
+from drone_swarm_sim.sim.comms import MessageCounter
+from drone_swarm_sim.sim.sensing import Fusion, SensingConfig
 from drone_swarm_sim.strategies.base import AllocationStrategy
-from drone_swarm_sim.world import Scenario
+from drone_swarm_sim.sim.world import Scenario
 
 FloatArray = NDArray[np.float64]
 

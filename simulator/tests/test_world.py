@@ -2,7 +2,7 @@ import numpy as np
 import pytest
 from swarm_sim.config import SimulationConfig
 
-from drone_swarm_sim.world import Scenario
+from drone_swarm_sim.sim.world import Scenario
 
 
 def test_seeded_scenario_and_motion_are_reproducible():

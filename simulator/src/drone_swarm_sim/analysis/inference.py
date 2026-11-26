@@ -17,7 +17,7 @@ from statsmodels.graphics.gofplots import qqplot
 from statsmodels.stats.anova import anova_lm
 from statsmodels.stats.multitest import multipletests
 
-from drone_swarm_sim.experiment import STRATEGIES
+from drone_swarm_sim.experiments.batch import STRATEGIES
 
 
 class InsufficientDesign(ValueError):

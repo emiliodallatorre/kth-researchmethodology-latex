@@ -5,8 +5,8 @@ from typing import Literal
 
 import numpy as np
 
-from drone_swarm_sim.comms import communication_graph
-from drone_swarm_sim.world import Scenario
+from drone_swarm_sim.sim.comms import communication_graph
+from drone_swarm_sim.sim.world import Scenario
 
 FailureCondition = Literal["nominal", "random", "targeted", "coordinator"]
 

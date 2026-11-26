@@ -2,7 +2,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from drone_swarm_sim.inference import (
+from drone_swarm_sim.analysis.inference import (
     FactorialResult, InsufficientDesign, aligned_rank_model, coordinator_comparisons,
     factorial_model, paired_comparisons,
 )
@@ -115,7 +115,7 @@ def test_aligned_rank_model_uses_artool_and_enables_interaction_posthoc(monkeypa
              "F": 5.0, "p_value": 0.01},
         ]).to_csv(command[4], index=False)
 
-    monkeypatch.setattr("drone_swarm_sim.inference.subprocess.run", fake_run)
+    monkeypatch.setattr("drone_swarm_sim.analysis.inference.subprocess.run", fake_run)
     result = aligned_rank_model(factorial_data(), "D_total", failure=True)
     assert result.diagnostics["analysis_method"] == "ARTool"
     assert result.interactions_significant
@@ -127,7 +127,7 @@ def test_aligned_rank_model_reports_missing_rscript(monkeypatch):
     def missing_rscript(*args, **kwargs):
         raise FileNotFoundError("Rscript")
 
-    monkeypatch.setattr("drone_swarm_sim.inference.subprocess.run", missing_rscript)
+    monkeypatch.setattr("drone_swarm_sim.analysis.inference.subprocess.run", missing_rscript)
     with pytest.raises(RuntimeError, match="requires Rscript.*ARTool"):
         aligned_rank_model(factorial_data(), "D_total", failure=True)
 

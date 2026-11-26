@@ -9,8 +9,8 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from drone_swarm_sim.analysis import load_trials
-from drone_swarm_sim.experiment import STRATEGIES
+from drone_swarm_sim.analysis.summary import load_trials
+from drone_swarm_sim.experiments.batch import STRATEGIES
 
 
 def propose_timings(data: pd.DataFrame, dt: float, *,

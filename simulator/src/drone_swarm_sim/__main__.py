@@ -4,8 +4,8 @@ import argparse
 import json
 from dataclasses import asdict
 
-from drone_swarm_sim.failures import FailureConfig
-from drone_swarm_sim.trial import run_trial
+from drone_swarm_sim.sim.failures import FailureConfig
+from drone_swarm_sim.sim.trial import run_trial
 
 
 def main() -> None:

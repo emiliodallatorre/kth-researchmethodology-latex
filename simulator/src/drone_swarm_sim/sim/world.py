@@ -9,7 +9,7 @@ from swarm_sim.config import SimulationConfig
 from swarm_sim.formation import offsets_for
 from swarm_sim.world import World
 
-from drone_swarm_sim.kernels import pairwise_distances, threshold_tolerance
+from drone_swarm_sim.sim.kernels import pairwise_distances, threshold_tolerance
 
 FloatArray = NDArray[np.float64]
 

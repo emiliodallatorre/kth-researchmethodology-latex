@@ -8,16 +8,16 @@ import numpy as np
 from numpy.typing import NDArray
 from swarm_sim.config import SimulationConfig
 
-from drone_swarm_sim.comms import communication_graph
-from drone_swarm_sim.failures import FailureConfig, select_failed_drone
-from drone_swarm_sim.kernels import sensing_range
-from drone_swarm_sim.metrics import localization_rmse, workload_statistics
-from drone_swarm_sim.recording import Trajectory
-from drone_swarm_sim.sensing import Fusion, SensingConfig, observe
+from drone_swarm_sim.sim.comms import communication_graph
+from drone_swarm_sim.sim.failures import FailureConfig, select_failed_drone
+from drone_swarm_sim.sim.kernels import sensing_range
+from drone_swarm_sim.sim.metrics import localization_rmse, workload_statistics
+from drone_swarm_sim.sim.recording import Trajectory
+from drone_swarm_sim.sim.sensing import Fusion, SensingConfig, observe
 from drone_swarm_sim.strategies.centralized import Centralized
 from drone_swarm_sim.strategies.decentralized import Decentralized
 from drone_swarm_sim.strategies.non_cooperative import NonCooperative
-from drone_swarm_sim.world import Scenario
+from drone_swarm_sim.sim.world import Scenario
 
 
 @dataclass

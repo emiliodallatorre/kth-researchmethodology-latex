@@ -1,9 +1,9 @@
 import numpy as np
-from drone_swarm_sim.failures import FailureConfig
-from drone_swarm_sim.sensing import SensingConfig
+from drone_swarm_sim.sim.failures import FailureConfig
+from drone_swarm_sim.sim.sensing import SensingConfig
 from drone_swarm_sim.strategies.centralized import Centralized
-from drone_swarm_sim.trial import run_trial
-from drone_swarm_sim.world import Scenario
+from drone_swarm_sim.sim.trial import run_trial
+from drone_swarm_sim.sim.world import Scenario
 
 
 def test_rectangular_matching_and_silence_reassignment():

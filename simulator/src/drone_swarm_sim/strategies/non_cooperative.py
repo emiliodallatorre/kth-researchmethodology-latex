@@ -3,7 +3,7 @@
 import numpy as np
 
 from drone_swarm_sim.strategies.base import AllocationStrategy
-from drone_swarm_sim.world import Scenario
+from drone_swarm_sim.sim.world import Scenario
 
 
 class NonCooperative(AllocationStrategy):

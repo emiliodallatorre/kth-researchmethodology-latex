@@ -5,7 +5,7 @@ from pathlib import Path
 
 import numpy as np
 
-from drone_swarm_sim.replay import Replay, load_replay
+from drone_swarm_sim.visualization.replay import Replay, load_replay
 
 
 def render_video(replay: Replay, output: Path) -> None:

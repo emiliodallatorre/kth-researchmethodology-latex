@@ -11,7 +11,7 @@ from scipy.optimize import linear_sum_assignment
 from swarm_sim.config import SimulationConfig
 from swarm_sim.formation import offsets_for
 
-from drone_swarm_sim.world import FloatArray, Scenario
+from drone_swarm_sim.sim.world import FloatArray, Scenario
 
 
 class ArrivalEvent(TypedDict):

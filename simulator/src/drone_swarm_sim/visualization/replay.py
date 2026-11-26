@@ -86,7 +86,7 @@ def load_replay(batch: Path, trial: int) -> Replay:
 
 
 def write_replay(replay: Replay, output: Path) -> None:
-    template = files("drone_swarm_sim").joinpath("replay.html").read_text(encoding="utf-8")
+    template = files("drone_swarm_sim.visualization").joinpath("replay.html").read_text(encoding="utf-8")
     # Keep data inside the inert JSON script element even if a CSV field contains markup.
     payload = json.dumps(asdict(replay), allow_nan=False, separators=(",", ":")).replace("<", "\\u003c")
     with output.open("x", encoding="utf-8") as stream:

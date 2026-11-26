@@ -94,7 +94,7 @@ times. Recording is disabled unless requested.
 Run the short, provisional batch configuration with:
 
 ```sh
-uv run python -m drone_swarm_sim.experiment --config configs/reference.json --output results
+uv run python -m drone_swarm_sim.experiments.batch --config configs/reference.json --output results
 ```
 
 Add `--record` to write JSON Lines events and compressed trajectories under
@@ -128,8 +128,8 @@ Record a fresh reference batch in a separate directory, then export its
 centralized targeted-failure trial as an interactive HTML file:
 
 ```sh
-uv run python -m drone_swarm_sim.experiment --config configs/reference.json --output results/recorded-reference --record
-uv run python -m drone_swarm_sim.replay --batch results/recorded-reference --trial 4
+uv run python -m drone_swarm_sim.experiments.batch --config configs/reference.json --output results/recorded-reference --record
+uv run python -m drone_swarm_sim.visualization.replay --batch results/recorded-reference --trial 4
 ```
 
 Open `results/recorded-reference/replay-4.html` in a browser. The file works
@@ -152,8 +152,8 @@ an MP4 showing the cartoon failure burst, actual re-auction awards, assignment
 links, and localization progress:
 
 ```sh
-uv run python -m drone_swarm_sim.experiment --config configs/failure-video.example.json --output results/failure-video-single-task --record
-uv run python -m drone_swarm_sim.video --batch results/failure-video-single-task --output results/failure-video-single-task/failure-video.mp4
+uv run python -m drone_swarm_sim.experiments.batch --config configs/failure-video.example.json --output results/failure-video-single-task --record
+uv run python -m drone_swarm_sim.visualization.video --batch results/failure-video-single-task --output results/failure-video-single-task/failure-video.mp4
 ```
 
 FFmpeg must be installed. The example uses the provisional pilot movement and
@@ -183,7 +183,7 @@ Generate a separate illustrative simulation and an MP4 with a small cartoon
 burst when each drone reaches its target:
 
 ```sh
-uv run python -m drone_swarm_sim.arrival_demo --output results/arrival-demo/arrival-demo.mp4
+uv run python -m drone_swarm_sim.demos.arrival --output results/arrival-demo/arrival-demo.mp4
 ```
 
 FFmpeg must be installed. The default is 20 drones and 20 targets, with seed
@@ -205,7 +205,7 @@ Generate an illustrative auction demo where each drone is consumed when it
 reaches its target and some drones fail before arriving:
 
 ```sh
-uv run python -m drone_swarm_sim.strike_demo --output results/strike-demo/strike-demo.mp4
+uv run python -m drone_swarm_sim.demos.strike --output results/strike-demo/strike-demo.mp4
 ```
 
 The default is 11 targets, 13 drones and 3 mid-air failures at steps 40, 80
@@ -227,7 +227,7 @@ Prepare paired failure costs, descriptive summaries, seed-exclusion counts and
 figures from a completed batch:
 
 ```sh
-uv run python -m drone_swarm_sim.analysis --input results/trials.csv --output results/analysis
+uv run python -m drone_swarm_sim.analysis.summary --input results/trials.csv --output results/analysis
 ```
 
 Add `--inferential` to fit the planned Type II factorial ANOVAs, block on seed,
@@ -269,8 +269,8 @@ not validated or frozen, and the full batch may take substantial time. Run the
 nominal pilot and then derive provisional failure and run-limit steps with:
 
 ```sh
-uv run python -m drone_swarm_sim.experiment --config configs/pilot-nominal.example.json --output results/pilot-nominal
-uv run python -m drone_swarm_sim.pilot --input results/pilot-nominal/trials.csv --output results/pilot-timing
+uv run python -m drone_swarm_sim.experiments.batch --config configs/pilot-nominal.example.json --output results/pilot-nominal
+uv run python -m drone_swarm_sim.experiments.pilot --input results/pilot-nominal/trials.csv --output results/pilot-timing
 ```
 
 The candidate failure step is the median one-third-completion step across all
@@ -285,7 +285,7 @@ After reviewing the frozen base configuration, prepare sensitivity batch
 configurations with:
 
 ```sh
-uv run python -m drone_swarm_sim.sensitivity --base configs/sensitivity-base.json --values configs/sensitivity-values.json --output results/sensitivity-configs
+uv run python -m drone_swarm_sim.experiments.sensitivity --base configs/sensitivity-base.json --values configs/sensitivity-values.json --output results/sensitivity-configs
 ```
 
 The base must specify 10 seeds, swarm size 10, all strategies, nominal and

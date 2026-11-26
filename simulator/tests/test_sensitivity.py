@@ -4,7 +4,7 @@ import sys
 
 import pytest
 
-from drone_swarm_sim.sensitivity import prepare_sweep
+from drone_swarm_sim.experiments.sensitivity import prepare_sweep
 
 
 def base_config():
@@ -63,7 +63,7 @@ def test_sensitivity_cli_writes_configs_and_index(tmp_path):
     base.write_text(json.dumps(base_config()), encoding="utf-8")
     values.write_text(json.dumps(sweep_values()), encoding="utf-8")
     output = tmp_path / "configs"
-    subprocess.run([sys.executable, "-m", "drone_swarm_sim.sensitivity",
+    subprocess.run([sys.executable, "-m", "drone_swarm_sim.experiments.sensitivity",
                     "--base", str(base), "--values", str(values), "--output", str(output)],
                    check=True, capture_output=True)
     index = json.loads((output / "index.json").read_text())

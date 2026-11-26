@@ -9,8 +9,8 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from drone_swarm_sim.experiment import BatchConfig, CodeVersion, configuration_hash, run_batch, trial_configs
-import drone_swarm_sim.experiment as experiment
+from drone_swarm_sim.experiments.batch import BatchConfig, CodeVersion, configuration_hash, run_batch, trial_configs
+import drone_swarm_sim.experiments.batch as experiment
 
 
 def small_config():
@@ -97,7 +97,7 @@ def test_batch_cli_records_the_current_git_revision(tmp_path):
     path = tmp_path / "config.json"
     path.write_text(json.dumps(config), encoding="utf-8")
     output = tmp_path / "output"
-    subprocess.run([sys.executable, "-m", "drone_swarm_sim.experiment",
+    subprocess.run([sys.executable, "-m", "drone_swarm_sim.experiments.batch",
                     "--config", str(path), "--output", str(output)], check=True, capture_output=True)
     with (output / "trials.csv").open(newline="", encoding="utf-8") as stream:
         rows = list(csv.DictReader(stream))
@@ -234,9 +234,9 @@ def test_resume_rejects_dirty_code_and_concurrent_batch(tmp_path):
 
 def test_code_dirty_flag_ignores_results_but_detects_source_changes(tmp_path, monkeypatch):
     repo = tmp_path / "repo"
-    source = repo / "simulator" / "src" / "drone_swarm_sim"
+    source = repo / "simulator" / "src" / "drone_swarm_sim" / "experiments"
     source.mkdir(parents=True)
-    source_file = source / "experiment.py"
+    source_file = source / "batch.py"
     source_file.write_text("pass\n", encoding="utf-8")
     subprocess.run(["git", "init", "-q", str(repo)], check=True)
     subprocess.run(["git", "-C", str(repo), "config", "user.name", "Test"], check=True)

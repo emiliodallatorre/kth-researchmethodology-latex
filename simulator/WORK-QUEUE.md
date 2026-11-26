@@ -106,7 +106,7 @@ Replace announce, routed bid, award, and forest-based max-consensus with a local
 - [ ] Commit all changes; run the pilot only from a clean, committed version
 - [ ] **Calibrate `d_max`:** run the nominal pilot with the battery term disabled (`d_max` effectively infinite), set `d_max` to twice the largest per-drone nominal distance, then rerun the nominal pilot with that value. This avoids calibrating `d_max` from runs it influenced
 - [ ] Tune movement weights, `R_s`, `σ`, `u*`, `h`, and `τ` only if Step 6 shows a need; record each change and its reason
-- [ ] Derive run limits with `drone_swarm_sim.pilot`
+- [ ] Derive run limits with `drone_swarm_sim.experiments.pilot`
 - [ ] Run the failure pilot: random, targeted and coordinator, seeds 100–104, all strategies and ranges
 - [ ] Run `analysis --power-check` for `T_mission`, `C_fail` and `R_comp`; recompute the required seeds for `d = 0.5` (the provisional pilot suggested 34)
 - [ ] Time one `N = 20` trial per strategy, and estimate the main-batch wall-clock time

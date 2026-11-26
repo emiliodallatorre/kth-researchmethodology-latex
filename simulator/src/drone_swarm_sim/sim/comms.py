@@ -8,8 +8,8 @@ from typing import Any, Callable
 import networkx as nx
 import numpy as np
 
-from drone_swarm_sim.kernels import pairwise_distances, threshold_tolerance
-from drone_swarm_sim.world import Scenario
+from drone_swarm_sim.sim.kernels import pairwise_distances, threshold_tolerance
+from drone_swarm_sim.sim.world import Scenario
 
 
 def communication_graph(scenario: Scenario, radius: float) -> nx.Graph:

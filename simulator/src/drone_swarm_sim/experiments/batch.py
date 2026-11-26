@@ -15,10 +15,10 @@ from typing import Any
 
 from swarm_sim.config import SimulationConfig
 
-from drone_swarm_sim.failures import FailureConfig
-from drone_swarm_sim.recording import JsonlEvents, Trajectory
-from drone_swarm_sim.sensing import SensingConfig
-from drone_swarm_sim.trial import TrialResult, run_trial
+from drone_swarm_sim.sim.failures import FailureConfig
+from drone_swarm_sim.sim.recording import JsonlEvents, Trajectory
+from drone_swarm_sim.sim.sensing import SensingConfig
+from drone_swarm_sim.sim.trial import TrialResult, run_trial
 
 STRATEGIES = ("non_cooperative", "centralized", "decentralized")
 FAILURES = ("nominal", "random", "targeted", "coordinator")
@@ -137,7 +137,7 @@ class CodeVersion:
 
 
 def code_version() -> CodeVersion:
-    repo = Path(__file__).resolve().parents[2]
+    repo = Path(__file__).resolve().parents[3]
     def git(*args: str) -> str:
         return subprocess.run(["git", "-C", str(repo), *args], check=True,
                               capture_output=True, text=True).stdout.strip()

@@ -211,21 +211,26 @@ Add a figure for `R_comp` under failure if it is needed to answer RQ2.
 
 ```
 simulator/
-  pyproject.toml, uv.lock, PLAN.md, README.md
-  configs/            frozen pilot and main experiment configurations
+  pyproject.toml, uv.lock, PLAN.md, README.md, WORK-QUEUE.md
+  configs/              pilot, main and example batch configurations
   src/drone_swarm_sim/
-    world.py          scenario generation and upstream World integration
-    kernels.py        compiled distance and sensing checks
-    sensing.py        observations and fusion
-    comms.py          graph, flooding, heartbeats, message accounting
-    strategies/       non_cooperative.py, centralized.py, decentralized.py
-    failures.py       failure selection and injection
-    trial.py          trial loop and metrics
-    experiment.py     batch runner and CLI
-    replay.py         offline browser replay export
-    analysis.py       statistics, tables, and figures
+    __main__.py         single-trial command line
+    sim/                simulation core
+      world.py          scenario generation and upstream World integration
+      kernels.py        compiled distance and sensing checks
+      sensing.py        observations and fusion
+      comms.py          graph, flooding, message accounting
+      failures.py       failure selection and triggers
+      metrics.py        trial metrics
+      recording.py      event and trajectory recording
+      trial.py          trial loop
+    strategies/         base.py, non_cooperative.py, centralized.py, decentralized.py
+    experiments/        batch.py (batch runner), pilot.py, sensitivity.py
+    analysis/           summary.py (descriptive analysis and figures), inference.py
+    visualization/      replay.py and replay.html (browser replay), video.py
+    demos/              arrival.py, strike.py (illustrative, not research strategies)
   tests/
-  results/            trials.csv, analysis summaries, figures
+  results/              trials.csv, analysis summaries, figures
 ```
 
 `README.md` documents commands for one trial, browser replay, the pilot, the main experiment, the sensitivity sweeps, and the analysis.
@@ -387,10 +392,10 @@ This section covers the simulator, experiment, and statistical work still needed
 ### Phase 3: pilot
 
 - Tune movement weights, `R_s`, `σ`, `u*`, `h`, `τ`, and `D_max` so missions complete reliably without collisions; record each change and its reason
-- Run the nominal pilot from a clean, committed version, then derive candidate failure steps and run limits with `drone_swarm_sim.pilot`
+- Run the nominal pilot from a clean, committed version, then derive candidate failure steps and run limits with `drone_swarm_sim.experiments.pilot`
 - Run the failure pilot with random, targeted, and coordinator conditions on seeds 100–104
 - Profile one `N = 20` trial with Numba enabled and estimate the main-batch wall-clock time against the agreed compute budget
-- Run the power check with `drone_swarm_sim.analysis --power-check` on the pilot data for `T_mission`, `C_fail`, and `R_comp`
+- Run the power check with `drone_swarm_sim.analysis.summary --power-check` on the pilot data for `T_mission`, `C_fail`, and `R_comp`
 - Check: the number of seeds is justified, the batch fits the compute budget, and the user approves the settings
 
 ### Phase 4: freeze the configuration
@@ -404,12 +409,12 @@ This section covers the simulator, experiment, and statistical work still needed
 
 - Run the main batch from the tagged, clean version without `--record`; resume with `--resume` after interruptions
 - Record a small subset of trials separately for replay inspection of surprising results
-- Generate and run the sensitivity configurations with `drone_swarm_sim.sensitivity`, each in its own output directory
+- Generate and run the sensitivity configurations with `drone_swarm_sim.experiments.sensitivity`, each in its own output directory
 - Check: every planned trial is present, all rows share one commit and configuration, and no run is dirty
 
 ### Phase 6: statistical analysis
 
-- Run `drone_swarm_sim.analysis` with `--inferential` on the main batch and on each sensitivity batch
+- Run `drone_swarm_sim.analysis.summary` with `--inferential` on the main batch and on each sensitivity batch
 - If any model violates parametric assumptions, the analysis runs the chosen ARTool aligned-rank mixed-effects ANOVA; verify the fallback against an environment with R and ARTool installed
 - Check: the 95% confidence intervals are narrow enough to separate the strategies; if not, discuss adding seeds with the user
 

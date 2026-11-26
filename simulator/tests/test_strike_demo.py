@@ -1,4 +1,4 @@
-from drone_swarm_sim.strike_demo import simulate_strikes
+from drone_swarm_sim.demos.strike import simulate_strikes
 
 
 def test_failed_tasks_go_to_spares_until_none_remain():

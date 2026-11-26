@@ -6,8 +6,8 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from drone_swarm_sim.pilot import propose_timings
-from drone_swarm_sim.experiment import BatchConfig, CodeVersion, run_batch
+from drone_swarm_sim.experiments.pilot import propose_timings
+from drone_swarm_sim.experiments.batch import BatchConfig, CodeVersion, run_batch
 
 
 def nominal_pilot():
@@ -59,7 +59,7 @@ def test_pilot_cli_marks_missing_design_as_incomplete(tmp_path):
     batch = tmp_path / "batch"
     run_batch(config, batch, CodeVersion("0123456789abcdef", False))
     output = tmp_path / "pilot"
-    subprocess.run([sys.executable, "-m", "drone_swarm_sim.pilot", "--input", str(batch / "trials.csv"),
+    subprocess.run([sys.executable, "-m", "drone_swarm_sim.experiments.pilot", "--input", str(batch / "trials.csv"),
                     "--output", str(output)], check=True, capture_output=True)
     candidates = json.loads((output / "candidate_settings.json").read_text())
     assert candidates["status"] == "incomplete_pilot"

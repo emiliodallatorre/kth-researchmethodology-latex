@@ -3,10 +3,10 @@ import json
 import numpy as np
 import pytest
 
-from drone_swarm_sim.comms import MessageCounter, communication_graph
-from drone_swarm_sim.failures import FailureConfig, select_failed_drone
-from drone_swarm_sim.trial import run_trial
-from drone_swarm_sim.world import Scenario
+from drone_swarm_sim.sim.comms import MessageCounter, communication_graph
+from drone_swarm_sim.sim.failures import FailureConfig, select_failed_drone
+from drone_swarm_sim.sim.trial import run_trial
+from drone_swarm_sim.sim.world import Scenario
 
 
 def test_message_size_counts_compact_sorted_utf8_json():
@@ -42,7 +42,7 @@ def test_graph_boundary_uses_numpy_norm_rounding():
 
 
 def test_targeted_workload_tie_break_is_paired_at_failure_time(monkeypatch):
-    import drone_swarm_sim.trial as trial
+    import drone_swarm_sim.sim.trial as trial
     real_run = trial.run_trial
 
     def run_reference(*args, **kwargs):

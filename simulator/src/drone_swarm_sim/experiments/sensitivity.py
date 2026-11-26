@@ -9,7 +9,7 @@ from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 
-from drone_swarm_sim.experiment import BatchConfig, STRATEGIES
+from drone_swarm_sim.experiments.batch import BatchConfig, STRATEGIES
 
 PARAMETERS = {
     "sigma": ("sensing", "sigma"),

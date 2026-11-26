@@ -2,8 +2,8 @@ import json
 
 import pytest
 
-from drone_swarm_sim.experiment import BatchConfig, CodeVersion, run_batch
-from drone_swarm_sim.replay import load_replay, write_replay
+from drone_swarm_sim.experiments.batch import BatchConfig, CodeVersion, run_batch
+from drone_swarm_sim.visualization.replay import load_replay, write_replay
 
 
 def test_replay_exports_sampled_positions_and_events(tmp_path):
