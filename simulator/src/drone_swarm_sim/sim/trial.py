@@ -59,6 +59,7 @@ class TrialResult:
     false_reauctions: int = 0
     failure_reauctions: int = 0
     duplicate_claim_steps: int = 0
+    failed_task: int | None = None
     recovery_latency: float | None = None
     estimates: dict[int, NDArray[np.float64]] = field(default_factory=dict)
 
@@ -99,6 +100,8 @@ def run_trial(seed: int, drones: int, max_steps: int,
     reported_completions: set[int] = set()
     completion_steps: dict[int, int] = {}
     previous_assignments: dict[int, int] = {}
+    failed_task: int | None = None
+    recovery_step: int | None = None
     current_step = 0
 
     def emit(kind: str, **data: Any) -> None:
@@ -137,6 +140,8 @@ def run_trial(seed: int, drones: int, max_steps: int,
                 position = scenario.world.swarm.positions[
                     scenario.active_ids.index(failed_id)
                 ].copy()
+                # The task held at injection; strategies may have changed it since the last move.
+                failed_task = allocator.assignments(scenario).get(failed_id)
                 scenario.remove_drone(failed_id)
                 failure_injected = True
                 emit("failure", drone_id=failed_id, condition=failure.condition,
@@ -174,6 +179,9 @@ def run_trial(seed: int, drones: int, max_steps: int,
             if len(estimates) == len(scenario.targets):
                 break
         assignments = allocator.assignments(scenario)
+        if failed_task is not None and recovery_step is None and (
+                failed_task in estimates or failed_task in assignments.values()):
+            recovery_step = step
         for drone_id in sorted(set(previous_assignments) | set(assignments)):
             if previous_assignments.get(drone_id) != assignments.get(drone_id):
                 emit("assignment", drone_id=drone_id, target=assignments.get(drone_id))
@@ -239,11 +247,9 @@ def run_trial(seed: int, drones: int, max_steps: int,
     decentralized = allocator if isinstance(allocator, Decentralized) else None
     failure_orphans = [key for key, (owner, _) in decentralized.orphaned.items()
                        if failure_injected and owner == failed_id] if decentralized else []
-    recovery_latency = None
-    if failure_orphans and all(key in decentralized.reclaimed for key in failure_orphans):
-        assert failure_step is not None
-        recovery_latency = (max(decentralized.reclaimed[key] for key in failure_orphans)
-                            - failure_step) * scenario.world.config.dt
+    # Time until another drone is assigned the failed drone's task, or the task completes.
+    recovery_latency = (None if recovery_step is None or failure_step is None
+                        else (recovery_step - failure_step) * scenario.world.config.dt)
     workloads, workload_cv = workload_statistics(scenario.active_ids, completion_owners)
     completion_order = sorted(completion_steps.values())
     one_third_count = ceil(len(scenario.targets) / 3)
@@ -286,6 +292,6 @@ def run_trial(seed: int, drones: int, max_steps: int,
         false_reauctions=decentralized.false_reauctions if decentralized else 0,
         failure_reauctions=len(failure_orphans),
         duplicate_claim_steps=decentralized.duplicate_claim_steps if decentralized else 0,
-        recovery_latency=recovery_latency,
+        failed_task=failed_task, recovery_latency=recovery_latency,
         estimates=estimates,
     )

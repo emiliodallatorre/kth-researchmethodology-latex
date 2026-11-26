@@ -113,3 +113,19 @@ def test_invalid_failure_config(condition, step):
 def test_invalid_progress_failure_config(kwargs):
     with pytest.raises(ValueError):
         FailureConfig(**kwargs)
+
+
+def test_recovery_latency_measures_reassignment_of_the_failed_drones_task():
+    movement = SimulationConfig(seek_weight=1.0, alignment_weight=0.1, cohesion_weight=0.05)
+    failure = FailureConfig("random", after_completions=progress_threshold(10))
+    results = {name: run_trial(101, 5, 3000, SensingConfig(radius=1.2), strategy=name, failure=failure,
+                               communication_radius=8, movement=movement, damping_rate=1.0)
+               for name in ("non_cooperative", "centralized", "decentralized")}
+    assert all(result.failed_task is not None for result in results.values())
+    assert results["non_cooperative"].recovery_latency is None
+    assert not results["non_cooperative"].completed
+    for name in ("centralized", "decentralized"):
+        assert results[name].completed
+        assert 0 < results[name].recovery_latency < 5
+    # The station reassigns only after detecting the silence.
+    assert results["centralized"].recovery_latency >= results["centralized"].detection_latency

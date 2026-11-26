@@ -478,10 +478,16 @@ def main() -> None:
                 model_status[name] = {"status": "insufficient_design", "reason": str(error)}
             else:
                 if model.diagnostics["rank_fallback_required"]:
-                    model = aligned_rank_model(
-                        frame, metric, failure=failure_model, range_model=range_model,
-                        failure_conditions=condition_levels,
-                    )
+                    try:
+                        model = aligned_rank_model(
+                            frame, metric, failure=failure_model, range_model=range_model,
+                            failure_conditions=condition_levels,
+                        )
+                    except RuntimeError as error:
+                        # Without R the parametric model is not valid, so it is not reported.
+                        model_status[name] = {"status": "rank_fallback_unavailable", "reason": str(error),
+                                              **model.diagnostics}
+                        continue
                 models[name] = (model, failure_model)
                 model_status[name] = {
                     "status": ("aligned_rank_transform" if model.diagnostics.get("aligned_rank_fallback_used")
