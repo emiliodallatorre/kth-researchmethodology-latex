@@ -79,4 +79,4 @@ Nine batches at N = 10 with seeds 200–209, nominal and targeted failure, each 
 - The arena is small and failures are mild (one drone, after one third of the tasks), so failure costs are a few percent. Differences between centralized and decentralized are statistically detectable but small in absolute terms (about 1 s)
 - Centralized drones are idle between heartbeats (the station plans every 0.4 s), which explains part of the decentralized advantage at N = 5 and N = 20
 - Report figures with 95% confidence intervals are in `../report-figures/`
-- Harsher failures are planned for the final report (see `WORK-QUEUE.md`); the draft should say so
+- Harsher failures are planned for the final report (see `../../PLAN.md`); the draft should say so

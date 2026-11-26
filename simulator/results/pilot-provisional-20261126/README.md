@@ -1,6 +1,6 @@
 # Provisional pilot
 
-These are exploratory results, not validated evidence for the report. The decentralized communication accounting uses unaccounted component-wide knowledge, and many centralized trials finished before failure injection. See `../../WORK-QUEUE.md` for the limitations and remaining work.
+These are exploratory results, not validated evidence for the report. The decentralized communication accounting uses unaccounted component-wide knowledge, and many centralized trials finished before failure injection. It is superseded by `../pilot-20261126/` after the simulator fixes described in `../../PLAN.md`.
 
 `nominal/` contains the 75-trial nominal pilot and its analysis. `matched/` contains the 300-trial matched pilot and its analysis. `timing/` contains provisional failure steps and run limits derived from the nominal pilot. Figures and power calculations are provisional and must not be interpreted as final results.
 
