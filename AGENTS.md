@@ -2,7 +2,7 @@
 
 ## Repository conventions
 
-- Never compile LaTeX. Do not run `latexmk`, `pdflatex`, or any other LaTeX compilation commands
+- Compile LaTeX only to produce a preview PDF for the user, with LuaLaTeX, in a directory outside the repository (for example a scratchpad). Never commit PDFs or LaTeX build files
 - Use sentence case for all headings and titles
 - Do not end `itemize` or `enumerate` items with periods or commas
 - Appendix space is not constrained; tables and visual artifacts may use `[htbp]` or `[h!]` placement and detailed schematic layouts
