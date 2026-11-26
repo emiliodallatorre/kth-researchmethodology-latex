@@ -30,7 +30,6 @@ def _normalized(base: BatchConfig) -> dict[str, Any]:
         "sensing": asdict(base.sensing), "movement": asdict(base.movement),
         "heartbeat_steps": base.heartbeat_steps, "timeout_steps": base.timeout_steps,
         "d_max": base.d_max,
-        "max_tasks_per_drone": base.max_tasks_per_drone,
     }
 
 

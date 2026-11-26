@@ -24,8 +24,7 @@ from drone_swarm_sim.sim.trial import TrialResult, run_trial
 STRATEGIES = ("non_cooperative", "centralized", "decentralized")
 FAILURES = ("nominal", "random", "targeted", "coordinator")
 TRIGGERS = ("progress", "step")
-MESSAGE_TYPES = ("heartbeat", "state_report", "assignment", "completion", "announce",
-                 "bid", "award", "consensus", "observation")
+MESSAGE_TYPES = ("heartbeat", "state_report", "assignment", "completion", "consensus", "evidence")
 
 
 def _integer_list(value: Any, name: str, minimum: int) -> tuple[int, ...]:
@@ -69,7 +68,6 @@ class BatchConfig:
     heartbeat_steps: int
     timeout_steps: int
     d_max: float | None
-    max_tasks_per_drone: int | None = None
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> "BatchConfig":
@@ -77,7 +75,7 @@ class BatchConfig:
             raise ValueError("configuration must be a JSON object")
         allowed = {"seeds", "swarm_sizes", "strategies", "failure_conditions", "communication_radii",
                    "max_steps", "failure_trigger", "failure_steps", "sensing", "movement", "heartbeat_steps", "timeout_steps",
-                   "d_max", "max_tasks_per_drone"}
+                   "d_max"}
         unknown = set(data) - allowed
         if unknown:
             raise ValueError(f"unknown configuration fields: {sorted(unknown)}")
@@ -133,12 +131,8 @@ class BatchConfig:
         if d_max is not None and type(d_max) not in (int, float):
             raise ValueError("d_max must be a number or null")
         validate_d_max(d_max)
-        capacity = data.get("max_tasks_per_drone")
-        if capacity is not None and (type(capacity) is not int or capacity < 1):
-            raise ValueError("max_tasks_per_drone must be a positive integer or null")
         return cls(seeds, sizes, strategies, failures, tuple(float(r) for r in raw_radii),
-                   max_steps, trigger, failure_steps, sensing, movement, heartbeat, timeout, None if d_max is None else float(d_max),
-                   capacity)
+                   max_steps, trigger, failure_steps, sensing, movement, heartbeat, timeout, None if d_max is None else float(d_max))
 
 
 @dataclass(frozen=True)
@@ -173,8 +167,6 @@ def trial_configs(config: BatchConfig):
                 "timeout_steps": config.timeout_steps,
                 "d_max": config.d_max,
             }
-            if strategy == "decentralized" and config.max_tasks_per_drone is not None:
-                spec["max_tasks_per_drone"] = config.max_tasks_per_drone
             yield spec
 
 
@@ -222,10 +214,13 @@ def result_row(spec: dict[str, Any], result: TrialResult, version: CodeVersion, 
         "T_one_third": result.one_third_time,
         "completion_steps": json.dumps(result.completion_steps, sort_keys=True),
         "collision_count": result.collisions, "minimum_separation": result.minimum_separation,
-        "safety_overrides": result.safety_overrides, "auction_rounds": result.auction_rounds,
-        "reauctions": result.reauctions, "conflicts_detected": result.conflicts_detected,
-        "conflicts_resolved": result.conflicts_resolved, "detection_latency": result.detection_latency,
-        "consensus_rounds": json.dumps(result.consensus_rounds), "steps": result.steps,
+        "safety_overrides": result.safety_overrides,
+        "M_comm_transmissions": result.transmissions, "M_comm_transmission_bytes": result.transmission_bytes,
+        "claims": result.claims, "outbids": result.outbids, "reauctions": result.reauctions,
+        "false_reauctions": result.false_reauctions, "failure_reauctions": result.failure_reauctions,
+        "duplicate_claim_steps": result.duplicate_claim_steps,
+        "detection_latency": result.detection_latency, "recovery_latency": result.recovery_latency,
+        "steps": result.steps,
         "completed_targets": result.completed_targets, "total_targets": result.total_targets,
         "event_file": event_file, "trajectory_file": trajectory_file,
     }
@@ -374,7 +369,6 @@ def _run_batch_locked(config: BatchConfig, output: Path, version: CodeVersion, *
                 "sensing": config.sensing, "movement": config.movement,
                 "heartbeat_steps": config.heartbeat_steps, "timeout_steps": config.timeout_steps,
                 "d_max": config.d_max,
-                "max_tasks_per_drone": spec.get("max_tasks_per_drone"),
                 "communication_radius": spec["R_c"] if spec["R_c"] is not None else 8.0,
             }
             event_file = trajectory_file = None

@@ -12,7 +12,8 @@ from zipfile import BadZipFile
 
 import numpy as np
 
-DISPLAY_EVENTS = {"assignment", "auction", "completion", "failure", "detection", "observation_summary"}
+DISPLAY_EVENTS = {"assignment", "claim", "outbid", "orphaned", "completion", "failure", "detection",
+                  "observation_summary"}
 
 
 @dataclass(frozen=True)

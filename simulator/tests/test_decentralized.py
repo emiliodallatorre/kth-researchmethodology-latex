@@ -1,106 +1,78 @@
 import networkx as nx
 import numpy as np
 import pytest
+from swarm_sim.config import SimulationConfig
 
-from drone_swarm_sim.sim.comms import MessageCounter, breadth_first_forest, breadth_first_tree, route
-from drone_swarm_sim.sim.failures import FailureConfig
+from drone_swarm_sim.sim.comms import MessageCounter
+from drone_swarm_sim.sim.failures import FailureConfig, progress_threshold
 from drone_swarm_sim.sim.sensing import SensingConfig
-from drone_swarm_sim.strategies.decentralized import Decentralized, Entry
 from drone_swarm_sim.sim.trial import run_trial
 from drone_swarm_sim.sim.world import Scenario
+from drone_swarm_sim.strategies.decentralized import Decentralized, Entry, EvidenceExchange
+
+PILOT_MOVEMENT = SimulationConfig(seek_weight=1.0, alignment_weight=0.1, cohesion_weight=0.05)
 
 
-def test_flood_and_routes_use_sorted_breadth_first_hops():
-    graph = nx.Graph()
-    graph.add_edges_from([(0, 2), (0, 1), (2, 3), (1, 3)])
-    graph.add_node(4)
-    assert breadth_first_tree(graph, 0) == {0: None, 1: 0, 2: 0, 3: 1}
-    assert breadth_first_forest(nx.path_graph(3), [0, 2]) == {0: None, 2: None, 1: 0}
-    assert route(graph, 0, 3) == [0, 1, 3]
-    with pytest.raises(ValueError, match="reachable"):
-        route(graph, 0, 4)
-    counter = MessageCounter()
-    assert counter.flood(graph, 0, "announce", {"target": 0}) == [0, 1, 2, 3]
-    counter.forward(graph, route(graph, 3, 0), "bid", {"bidder": 3})
-    assert counter.by_type == {"announce": 3, "bid": 2}
+def two_drone_scenario(positions, targets=None):
+    scenario = Scenario.create(len(positions), 0)
+    scenario.world.swarm.positions[:] = positions
+    if targets is not None:
+        scenario.targets[:] = targets
+    return scenario
 
 
-def test_auctions_are_component_local_and_break_bid_ties_by_id():
-    scenario = Scenario.create(3, 0)
-    scenario.world.swarm.positions[:] = [[0, 0], [0, 0], [100, 0]]
-    allocator = Decentralized(scenario, SensingConfig(), radius=1)
-    allocator.heartbeat(scenario, 0)
-    assert allocator.tables[0][0].owner == allocator.tables[1][0].owner == 0
-    assert allocator.tables[2][0].owner == 2
-    assert allocator.auction_rounds == 2 * len(scenario.targets)
-    assert allocator.tables[0] != allocator.tables[2]
+def settle(allocator, scenario, steps, start=1):
+    for step in range(start, start + steps):
+        allocator.heartbeat(scenario, step)
+        allocator.exchange(scenario, step)
 
 
-def test_bids_account_for_distance_and_clamp_depleted_battery():
-    scenario = Scenario.create(2, 0)
-    scenario.world.swarm.positions[:] = [[0, 0], [1, 0]]
-    scenario.targets[:] = [2, 0]
-    scenario.distance_by_drone[1] = 100
-    allocator = Decentralized(scenario, SensingConfig(), radius=8, d_max=100)
-    allocator.heartbeat(scenario, 0)
-    assert allocator.tables[0][0].owner == 0
-    assert allocator.tables[0][0].bid == 2
-    assert all(entry.owner == 0 for entry in allocator.tables[0].values())
-    scenario.distance_by_drone[0] = 200
-    allocator = Decentralized(scenario, SensingConfig(), radius=8, d_max=100)
-    allocator.heartbeat(scenario, 0)
-    assert allocator.tables[0][0].owner == 1
-    assert allocator.tables[0][0].bid == 20
-
-
-def test_disconnected_conflicts_resolve_when_components_reconnect():
-    scenario = Scenario.create(2, 0)
-    scenario.world.swarm.positions[:] = [[0, 0], [100, 0]]
-    allocator = Decentralized(scenario, SensingConfig(), radius=2)
-    allocator.heartbeat(scenario, 0)
-    assert allocator.tables[0][0].owner == 0
-    assert allocator.tables[1][0].owner == 1
-    scenario.world.swarm.positions[1] = [1, 0]
-    allocator.heartbeat(scenario, 5)
+def test_idle_drones_claim_their_cheapest_task_and_consensus_removes_duplicates():
+    scenario = two_drone_scenario([[0, 0], [0.5, 0]], [[1, 0], [10, 0], [20, 0], [30, 0]])
+    allocator = Decentralized(scenario, SensingConfig(), radius=8)
+    allocator.exchange(scenario, 1)
+    # Both drones claim target 0 locally; drone 1 is closer and wins the consensus.
+    assert allocator.claims == {0: None, 1: 0}
+    assert allocator.outbids == 1
+    assert allocator.tables[0][0] == allocator.tables[1][0] == Entry("assigned", 0, 1, 0.5, 1)
+    allocator.exchange(scenario, 2)
+    assert allocator.claims == {0: 1, 1: 0}
+    settle(allocator, scenario, 2, start=3)
     assert allocator.tables[0] == allocator.tables[1]
-    winner = allocator.tables[0][0].owner
-    loser = 1 - winner
-    assert 0 not in allocator.routes[loser]
-    assert allocator.conflicts_detected == len(scenario.targets)
-    assert allocator.conflicts_resolved == allocator.conflicts_detected
 
 
-def test_independent_completions_survive_reconnection():
-    scenario = Scenario.create(2, 0)
-    scenario.world.swarm.positions[:] = [[0, 0], [100, 0]]
-    allocator = Decentralized(scenario, SensingConfig(sigma=0.1), radius=2)
-    allocator.heartbeat(scenario, 0)
-    allocator.record_observation(0, 0, np.array([1.0, 0.0]))
-    allocator.record_observation(1, 0, np.array([2.0, 0.0]))
-    allocator.information_round(scenario, 1)
-    scenario.world.swarm.positions[1] = [1, 0]
-    allocator.heartbeat(scenario, 5)
-    assert allocator.tables[0][0] == allocator.tables[1][0]
-    assert allocator.tables[0][0].status == "completed"
-    assert allocator.conflicts_detected >= 1
-    assert allocator.conflicts_resolved == allocator.conflicts_detected
-    np.testing.assert_array_equal(allocator.estimates[0], [1.0, 0.0])
+def test_drone_outbids_a_worse_claim_in_the_same_epoch():
+    scenario = two_drone_scenario([[0, 0], [5, 0]], [[1, 0], [50, 0], [60, 0], [70, 0]])
+    allocator = Decentralized(scenario, SensingConfig(), radius=1)
+    allocator.exchange(scenario, 1)
+    assert allocator.claims == {0: 0, 1: 0}
+    assert allocator.duplicate_claim_steps == 1
+    scenario.world.swarm.positions[1] = [0.5, 0]
+    allocator.exchange(scenario, 2)
+    # Reconnection: drone 0 holds the lower bid (1.0 < 4.0) and keeps the task.
+    assert allocator.claims[0] == 0 and allocator.claims[1] is None
+    assert allocator.tables[1][0].owner == 0
 
 
-def test_max_consensus_is_synchronous_and_sends_only_tree_deltas():
-    scenario = Scenario.create(3, 0)
-    allocator = Decentralized(scenario, SensingConfig())
-    graph = nx.path_graph(3)
-    sent = []
-    allocator.messages.on_send = lambda kind, payload: sent.append((kind, payload))
-    allocator.tables[0][0] = Entry("assigned", 0, 0, 2, 0)
-    allocator.tables[2][0] = Entry("assigned", 1, 2, 9, 0)
-    allocator._consensus(graph, 5)
-    assert all(allocator.tables[drone][0].owner == 2 for drone in graph.nodes)
-    assert allocator.consensus_rounds == [3]
-    assert allocator.messages.by_type["consensus"] == 2
-    assert all(kind == "consensus" and set(payload["table"]) == {"0"}
-               for kind, payload in sent)
+def test_disconnected_drone_receives_no_assignment_information():
+    scenario = two_drone_scenario([[0, 0], [100, 0]])
+    allocator = Decentralized(scenario, SensingConfig(), radius=2)
+    settle(allocator, scenario, 10)
+    assert allocator.messages.messages == allocator.messages.transmissions == 0
+    for drone, other in ((0, 1), (1, 0)):
+        assert all(entry.owner != other for entry in allocator.tables[drone].values())
+
+
+def test_no_drone_holds_more_than_one_task_and_owners_are_unique_after_quiescence():
+    scenario = Scenario.create(6, 3)
+    allocator = Decentralized(scenario, SensingConfig(), radius=16)
+    settle(allocator, scenario, 12)
+    held = [task for task in allocator.claims.values() if task is not None]
+    assert len(held) == len(set(held)) == 6
+    for task in range(len(scenario.targets)):
+        assert len({allocator.tables[drone][task] for drone in scenario.active_ids}) == 1
+    for drone, task in allocator.claims.items():
+        assert allocator.tables[drone][task].owner == drone
 
 
 @pytest.mark.parametrize(
@@ -110,6 +82,7 @@ def test_max_consensus_is_synchronous_and_sends_only_tree_deltas():
         (Entry("completed", 0, 0, 9, 0), Entry("assigned", 1, 1, 1, 0), 0),
         (Entry("assigned", 0, 0, 2, 0), Entry("assigned", 0, 1, 1, 0), 1),
         (Entry("assigned", 0, 0, 1, 0), Entry("assigned", 0, 1, 1, 0), 0),
+        (Entry("pending", 1, None, None, 5), Entry("assigned", 0, 1, 1, 9), None),
     ],
 )
 def test_consensus_priority(left, right, winner):
@@ -117,184 +90,167 @@ def test_consensus_priority(left, right, winner):
     allocator = Decentralized(scenario, SensingConfig())
     allocator.tables[0][0] = left
     allocator.tables[1][0] = right
-    allocator._consensus(nx.path_graph(2), 5)
-    assert allocator.tables[0][0].owner == winner
+    allocator._consensus_round(nx.path_graph(2), 5)
     assert allocator.tables[0][0] == allocator.tables[1][0]
+    assert allocator.tables[0][0].owner == winner
 
 
-def test_lease_renewal_reaches_the_component():
-    scenario = Scenario.create(2, 0)
-    scenario.world.swarm.positions[:] = [[0, 0], [1, 0]]
-    allocator = Decentralized(scenario, SensingConfig(), radius=8)
-    allocator.heartbeat(scenario, 0)
+def test_consensus_sends_only_entries_the_neighbor_is_not_known_to_hold():
+    scenario = Scenario.create(3, 0)
+    allocator = Decentralized(scenario, SensingConfig())
+    graph = nx.path_graph(3)
+    sent = []
+    allocator.messages.on_send = lambda kind, payload: sent.append(payload)
+    allocator.tables[0][0] = Entry("assigned", 0, 0, 2, 0)
+    allocator._consensus_round(graph, 1)
+    assert [(p["sender"], p["recipient"], set(p["entries"])) for p in sent] == [(0, 1, {"0"})]
+    sent.clear()
+    allocator._consensus_round(graph, 2)
+    # Drone 1 forwards to drone 2, but not back to drone 0, which sent it.
+    assert [(p["sender"], p["recipient"]) for p in sent] == [(1, 2)]
+    sent.clear()
+    allocator._consensus_round(graph, 3)
+    assert sent == []
+    assert all(allocator.tables[drone][0].owner == 0 for drone in graph)
+    assert allocator.messages.by_type["consensus"] == 2
+    assert allocator.messages.transmissions == 2
+
+
+def test_broadcast_transmission_counts_one_message_for_all_neighbors():
+    scenario = Scenario.create(3, 0)
+    allocator = Decentralized(scenario, SensingConfig())
+    graph = nx.star_graph(2)
+    allocator.tables[0][1] = Entry("assigned", 0, 0, 2, 0)
+    allocator._consensus_round(graph, 1)
+    assert allocator.messages.messages == 2
+    assert allocator.messages.transmissions == 1
+    counter = MessageCounter()
+    counter.transmit("consensus", {"sender": 0})
+    assert counter.transmissions == 1 and counter.messages == 0
+
+
+def test_lease_renewal_spreads_and_lowers_the_bid_only():
+    scenario = two_drone_scenario([[0, 0], [1, 0]], [[3, 0], [50, 0], [60, 0], [70, 0]])
+    allocator = Decentralized(scenario, SensingConfig(), radius=8, heartbeat_steps=5)
+    settle(allocator, scenario, 4)
+    owner = allocator.tables[0][0].owner
+    bid = allocator.tables[0][0].bid
+    scenario.world.swarm.positions[scenario.active_ids.index(owner)] = [2.5, 0]
     allocator.heartbeat(scenario, 5)
-    assert allocator.tables[0] == allocator.tables[1]
-    assert all(entry.lease_step == 5 for entry in allocator.tables[0].values())
+    renewed = allocator.tables[owner][0]
+    assert renewed.lease_step == 5 and renewed.bid == pytest.approx(0.5) and renewed.bid < bid
+    allocator.exchange(scenario, 5)
+    assert allocator.tables[1 - owner][0] == renewed
+    scenario.world.swarm.positions[scenario.active_ids.index(owner)] = [-20, 0]
+    allocator.heartbeat(scenario, 10)
+    assert allocator.tables[owner][0].bid == pytest.approx(0.5)
     assert allocator.reauctions == 0
 
 
-def test_failure_reauction_waits_for_lease_expiry():
-    scenario = Scenario.create(2, 0)
-    scenario.world.swarm.positions[:] = [[0, 0], [1, 0]]
-    allocator = Decentralized(scenario, SensingConfig(), radius=8)
-    allocator.heartbeat(scenario, 0)
-    original = allocator.tables[0][0]
-    failed = original.owner
-    assert failed is not None
+def test_failed_owner_lease_expires_and_task_is_reclaimed_in_a_new_epoch():
+    scenario = two_drone_scenario([[0, 0], [1, 0]], [[0.5, 0], [1.5, 0], [60, 0], [70, 0]])
+    allocator = Decentralized(scenario, SensingConfig(), radius=8, heartbeat_steps=5, timeout_steps=15)
+    settle(allocator, scenario, 4)
+    failed = allocator.tables[0][0].owner
     survivor = 1 - failed
+    original = allocator.tables[survivor][0]
+    assert original.lease_step == 1
     scenario.remove_drone(failed)
-    allocator.heartbeat(scenario, 5)
-    allocator.heartbeat(scenario, 10)
+    for step in range(5, 20):
+        allocator.heartbeat(scenario, step)
     assert allocator.tables[survivor][0] == original
-    allocator.heartbeat(scenario, 15)
-    recovered = allocator.tables[survivor][0]
-    assert recovered.owner == survivor
-    assert recovered.epoch == original.epoch + 1
-    assert allocator.reauctions >= 1
-    assert allocator.lease_expirations[failed][0] == 15
+    allocator.heartbeat(scenario, 20)
+    orphan = allocator.tables[survivor][0]
+    assert orphan.status == "pending" and orphan.epoch == original.epoch + 1
+    assert allocator.orphaned == {(0, orphan.epoch): (failed, 20)}
+    assert allocator.lease_expirations == {failed: [20]}
+    assert allocator.false_reauctions == 0
+    # The survivor finishes its own task first, then reclaims the orphaned one.
+    task = allocator.claims[survivor]
+    for _ in range(25):
+        allocator.record_observation(survivor, task, scenario.targets[task])
+    allocator.exchange(scenario, 21)
+    assert task in allocator.estimates
+    assert allocator.claims[survivor] == 0
+    assert allocator.tables[survivor][0].epoch == original.epoch + 1
+    assert allocator.reclaimed == {(0, original.epoch + 1): 21}
     assert failed not in allocator.assignments(scenario)
 
 
-def test_neighbor_silence_is_detected_even_without_a_lease():
-    scenario = Scenario.create(2, 0)
-    scenario.world.swarm.positions[:] = [[0, 0], [7, 0]]
-    scenario.targets[:] = [[0, 0], [0.1, 0], [0.2, 0], [0.3, 0]]
+def test_disconnection_is_counted_as_a_false_reauction():
+    scenario = two_drone_scenario([[0, 0], [1, 0]], [[0.5, 0], [1.5, 0], [60, 0], [70, 0]])
+    allocator = Decentralized(scenario, SensingConfig(), radius=8, timeout_steps=15)
+    settle(allocator, scenario, 4)
+    scenario.world.swarm.positions[1] = [100, 0]
+    for step in range(5, 21):
+        allocator.heartbeat(scenario, step)
+    assert allocator.reauctions == 2
+    assert allocator.false_reauctions == 2
+
+
+def test_neighbor_silence_is_detected_once():
+    scenario = two_drone_scenario([[0, 0], [7, 0]])
     allocator = Decentralized(scenario, SensingConfig(), radius=8)
     allocator.heartbeat(scenario, 0)
-    assert all(entry.owner == 0 for entry in allocator.tables[0].values())
     scenario.remove_drone(1)
     for step in (5, 10):
         allocator.heartbeat(scenario, step)
     assert 1 not in allocator.heartbeat_detections
     allocator.heartbeat(scenario, 15)
-    assert allocator.heartbeat_detections[1] == [15]
     allocator.heartbeat(scenario, 20)
     assert allocator.heartbeat_detections[1] == [15]
 
 
-def test_single_task_capacity_spreads_initial_work_across_drones():
-    scenario = Scenario.create(5, 100)
-    allocator = Decentralized(scenario, SensingConfig(), radius=16, max_tasks_per_drone=1)
-    allocator.heartbeat(scenario, 0)
-    assignments = allocator.assignments(scenario)
-    assert set(assignments) == set(scenario.active_ids)
-    assert len(set(assignments.values())) == 5
-    assert all(len(route) == 1 for route in allocator.routes.values())
-    assert allocator.auction_rounds == 5
-
-
-def test_single_task_capacity_recovers_failed_work_before_new_work():
-    scenario = Scenario.create(2, 0)
-    sensing = SensingConfig(sigma=0.1)
-    allocator = Decentralized(scenario, sensing, radius=16, max_tasks_per_drone=1)
-    allocator.heartbeat(scenario, 0)
-    original = allocator.tables[0][0]
-    failed = original.owner
-    survivor = next(drone for drone in scenario.active_ids if drone != failed)
-    current = allocator.assignments(scenario)[survivor]
-    scenario.remove_drone(failed)
-    allocator.heartbeat(scenario, 15)
-    assert allocator.assignments(scenario)[survivor] == current
-    assert allocator.reauctions == 0
-    allocator.record_observation(survivor, current, scenario.targets[current])
-    allocator.information_round(scenario, 16)
-    allocator.heartbeat(scenario, 20)
-    recovered = allocator.tables[survivor][0]
-    assert recovered.owner == survivor
-    assert recovered.epoch == original.epoch + 1
-    assert allocator.assignments(scenario) == {survivor: 0}
-    assert allocator.reauctions == 1
-    assert len(allocator.routes[survivor]) == 1
-
-
-def test_observations_wait_for_connectivity_and_fuse_at_owner():
-    scenario = Scenario.create(2, 0)
-    scenario.world.swarm.positions[:] = [[0, 0], [1, 0]]
+def test_shared_evidence_completes_at_the_owner_and_completion_spreads():
+    scenario = two_drone_scenario([[0, 0], [1, 0]], [[0.5, 0], [1.5, 0], [60, 0], [70, 0]])
     allocator = Decentralized(scenario, SensingConfig(sigma=0.1, uncertainty=0.08), radius=2)
-    allocator.heartbeat(scenario, 0)
-    target = 0
-    owner = allocator.tables[0][target].owner
-    assert owner is not None
-    sender = 1 - owner
-    allocator.record_observation(owner, target, np.array([0.0, 2.0]))
-    scenario.world.swarm.positions[sender] = [100, 0]
-    allocator.record_observation(sender, target, np.array([2.0, 4.0]))
-    allocator.information_round(scenario, 5)
-    assert target not in allocator.estimates
-    scenario.world.swarm.positions[sender] = [1, 0]
-    allocator.information_round(scenario, 10)
-    np.testing.assert_allclose(allocator.estimates[target], [1.0, 3.0])
-    assert allocator.tables[0][target].status == allocator.tables[1][target].status == "completed"
-    assert allocator.messages.by_type["consensus"] >= 2
-
-
-def test_information_consensus_is_synchronous_and_preserves_information_on_reassignment():
-    scenario = Scenario.create(3, 0)
-    scenario.world.swarm.positions[:] = [[0, 0], [1, 0], [2, 0]]
-    allocator = Decentralized(scenario, SensingConfig(), radius=1.1)
-    allocator.record_observation(0, 0, np.array([2.0, 4.0]))
-    before = allocator.messages.messages
-    allocator.information_round(scenario, 1)
-    assert allocator.messages.messages - before == 1
-    np.testing.assert_allclose(allocator.information[0][0], np.eye(2) * 4)
-    np.testing.assert_allclose(allocator.information[1][0], np.eye(2) * 4)
-    np.testing.assert_allclose(allocator.information[2][0], 0)
-    before = allocator.messages.messages
-    allocator.information_round(scenario, 2)
-    assert allocator.messages.messages - before == 1
-    np.testing.assert_allclose(allocator.information[2][0], np.eye(2) * 4)
-    retained = allocator.information[2][0].copy()
-    allocator.tables[2][0] = Entry("assigned", 1, 2, 1, 2)
-    before = allocator.messages.messages
-    allocator.information_round(scenario, 3)
-    assert allocator.messages.messages == before
-    np.testing.assert_array_equal(allocator.information[2][0], retained)
-    assert allocator.evidence_counts[2][0].sum() == 1
-
-
-def test_shared_information_survives_owner_failure_and_completion_is_flooded():
-    scenario = Scenario.create(2, 0)
-    scenario.world.swarm.positions[:] = [[0, 0], [1, 0]]
-    allocator = Decentralized(scenario, SensingConfig(sigma=0.1, uncertainty=0.08), radius=2)
-    allocator.heartbeat(scenario, 0)
+    settle(allocator, scenario, 3)
     owner = allocator.tables[0][0].owner
-    assert owner is not None
-    survivor = 1 - owner
+    other = 1 - owner
+    allocator.record_observation(other, 0, np.array([0.0, 2.0]))
+    allocator.exchange(scenario, 4)
+    assert 0 not in allocator.estimates
     allocator.record_observation(owner, 0, np.array([2.0, 4.0]))
-    allocator.information_round(scenario, 1)
-    scenario.remove_drone(owner)
-    for step in (5, 10, 15):
-        allocator.heartbeat(scenario, step)
-    assert allocator.tables[survivor][0].owner == survivor
-    for _ in range(2):
-        allocator.record_observation(survivor, 0, np.array([2.0, 4.0]))
-    allocator.information_round(scenario, 16)
-    np.testing.assert_allclose(allocator.estimates[0], [2.0, 4.0])
+    allocator.exchange(scenario, 5)
+    np.testing.assert_allclose(allocator.estimates[0], [1.0, 3.0])
+    assert allocator.completion_owners[0] == owner
+    assert allocator.tables[owner][0].status == "completed"
+    allocator.exchange(scenario, 6)
+    assert allocator.tables[other][0].status == "completed"
+    before = allocator.evidence.observation_count(other, 0)
+    allocator.record_observation(other, 0, np.array([9.0, 9.0]))
+    assert allocator.evidence.observation_count(other, 0) == before
 
 
-def test_consensus_completion_stops_recipient_observations_without_double_counting():
-    scenario = Scenario.create(2, 0)
-    scenario.world.swarm.positions[:] = [[0, 0], [1, 0]]
-    allocator = Decentralized(scenario, SensingConfig(sigma=0.1, uncertainty=0.05), radius=2)
-    allocator.heartbeat(scenario, 0)
-    for drone in (0, 1):
-        allocator.record_observation(drone, 0, np.array([1.0, 2.0]))
-    for step in range(1, 5):
-        allocator.information_round(scenario, step)
-    assert 0 not in allocator.estimates
-    np.testing.assert_allclose(allocator.information[0][0], np.eye(2) * 200)
-    np.testing.assert_allclose(allocator.information[1][0], np.eye(2) * 200)
-    for step in range(5, 9):
-        allocator.information_round(scenario, step)
-    assert 0 not in allocator.estimates
-    np.testing.assert_allclose(allocator.information[0][0], np.eye(2) * 200)
-    for drone in (0, 1):
-        allocator.record_observation(drone, 0, np.array([1.0, 2.0]))
-    allocator.information_round(scenario, 9)
-    assert all(allocator.tables[drone][0].status == "completed" for drone in (0, 1))
-    before = allocator.information[1][0].copy()
-    allocator.record_observation(1, 0, np.array([9.0, 9.0]))
-    np.testing.assert_array_equal(allocator.information[1][0], before)
+def test_evidence_exchange_does_not_double_count_or_echo():
+    exchange = EvidenceExchange((0, 1, 2), 1, 0.5)
+    graph = nx.path_graph(3)
+    counter = MessageCounter()
+    exchange.record(0, 0, np.array([2.0, 4.0]))
+    exchange.exchange(graph, 1, counter)
+    assert counter.messages == 1
+    assert [exchange.observation_count(drone, 0) for drone in (0, 1, 2)] == [1, 1, 0]
+    exchange.exchange(graph, 2, counter)
+    assert counter.messages == 2
+    assert [exchange.observation_count(drone, 0) for drone in (0, 1, 2)] == [1, 1, 1]
+    for step in range(3, 6):
+        exchange.exchange(graph, step, counter)
+    assert counter.messages == 2
+    np.testing.assert_allclose(exchange.information(2, 0), np.eye(2) * 4)
+    np.testing.assert_allclose(exchange.estimate(2, 0), [2.0, 4.0])
+
+
+def test_evidence_waits_for_connectivity_and_is_lost_only_if_unshared():
+    scenario = two_drone_scenario([[0, 0], [100, 0]])
+    exchange = EvidenceExchange((0, 1), 4, 0.5)
+    counter = MessageCounter()
+    exchange.record(1, 0, np.array([1.0, 1.0]))
+    from drone_swarm_sim.sim.comms import communication_graph
+    exchange.exchange(communication_graph(scenario, 2), 1, counter)
+    assert exchange.observation_count(0, 0) == 0
+    scenario.world.swarm.positions[1] = [1, 0]
+    exchange.exchange(communication_graph(scenario, 2), 2, counter)
+    assert exchange.observation_count(0, 0) == 1
 
 
 def test_trial_is_deterministic_and_coordinator_condition_is_nominal():
@@ -305,9 +261,22 @@ def test_trial_is_deterministic_and_coordinator_condition_is_nominal():
     assert first.distance == second.distance
     assert first.messages_by_type == second.messages_by_type
     assert first.message_bytes == second.message_bytes
-    assert first.consensus_rounds == second.consensus_rounds
-    assert first.auction_rounds > 0
+    assert first.transmission_bytes == second.transmission_bytes
+    assert first.claims > 0
     assert first.messages == sum(first.messages_by_type.values())
+
+
+@pytest.mark.parametrize("radius", [4, 16])
+def test_failed_owner_task_is_reclaimed_and_mission_completes(radius):
+    failure = FailureConfig("targeted", after_completions=progress_threshold(10))
+    result = run_trial(100, 5, 3000, SensingConfig(radius=1.2), strategy="decentralized",
+                       communication_radius=radius, failure=failure, movement=PILOT_MOVEMENT,
+                       damping_rate=1.0)
+    assert result.completed and result.failure_injected
+    assert result.failure_reauctions == 1
+    assert result.recovery_latency is not None and result.recovery_latency > 0
+    assert result.detection_latency is not None
+    assert result.collisions == 0
 
 
 def test_failed_drone_selection_matches_other_strategies():

@@ -130,8 +130,12 @@ function eventText(event) {
     case "assignment":
       return event.target === null ? `D${event.drone_id} released its assignment`
         : `D${event.drone_id} assigned to T${event.target}`;
-    case "auction":
-      return `${event.reauction ? "Re-auction" : "Auction"}: T${event.target} awarded to D${event.owner} (bid ${event.bid.toFixed(2)})`;
+    case "claim":
+      return `${event.reauction ? "Reclaim" : "Claim"}: D${event.owner} bids ${event.bid.toFixed(2)} for T${event.target}`;
+    case "outbid":
+      return `D${event.drone_id} outbid on T${event.target} by D${event.owner}`;
+    case "orphaned":
+      return `T${event.target} lease of D${event.previous_owner} expired (seen by D${event.detector})`;
     case "completion": {
       const estimate = event.estimate.map(value => value.toFixed(2)).join(", ");
       const owner = event.owner === null ? "" : ` by D${event.owner}`;

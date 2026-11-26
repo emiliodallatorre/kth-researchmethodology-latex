@@ -61,8 +61,7 @@ def test_batch_writes_paired_rows_configs_and_recordings(tmp_path):
     {"d_max": 0},
     {"d_max": float("inf")},
     {"d_max": "100"},
-    {"max_tasks_per_drone": 0},
-    {"max_tasks_per_drone": True},
+    {"max_tasks_per_drone": 1},
     {"unknown": 1},
 ])
 def test_config_rejects_invalid_values(changes):
@@ -100,20 +99,21 @@ def test_configuration_hash_includes_effective_parameters():
     assert configuration_hash(original) == configuration_hash(dict(reversed(list(original.items()))))
 
 
-def test_batch_records_and_applies_single_task_auction_capacity(tmp_path):
+def test_decentralized_batch_gives_each_drone_at_most_one_task(tmp_path):
     config = BatchConfig.from_dict({
         "seeds": [100], "swarm_sizes": [5], "strategies": ["decentralized"],
         "failure_conditions": ["nominal"], "communication_radii": [16],
-        "max_steps": {"5": 1}, "max_tasks_per_drone": 1,
+        "max_steps": {"5": 10},
     })
     run_batch(config, tmp_path, CodeVersion("0123456789abcdef", False), record=True)
-    spec = json.loads((tmp_path / "configurations.jsonl").read_text())["configuration"]
-    assert spec["max_tasks_per_drone"] == 1
     events = [json.loads(line) for line in next((tmp_path / "events").glob("*.jsonl")).read_text().splitlines()]
-    assignments = [event for event in events if event["kind"] == "assignment"]
-    assert len(assignments) == 5
-    assert len({event["drone_id"] for event in assignments}) == 5
-    assert len({event["target"] for event in assignments}) == 5
+    current: dict[int, int | None] = {}
+    for event in events:
+        if event["kind"] == "assignment":
+            current[event["drone_id"]] = event["target"]
+            held = [target for target in current.values() if target is not None]
+            assert len(held) == len(set(held))
+    assert len([target for target in current.values() if target is not None]) == 5
 
 
 def test_batch_cli_records_the_current_git_revision(tmp_path):

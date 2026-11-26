@@ -1,4 +1,4 @@
-"""Render recorded research trials with auction awards and cartoon failure bursts."""
+"""Render recorded research trials with auction claims and cartoon failure bursts."""
 
 import argparse
 from pathlib import Path
@@ -37,7 +37,7 @@ def render_video(replay: Replay, output: Path) -> None:
     pause_steps = {
         event["step"] for event in replay.events
         if event["kind"] == "failure"
-        or (event["kind"] == "auction" and event["reauction"])
+        or (event["kind"] == "claim" and event["reauction"])
     }
     pauses = {min(int(np.searchsorted(replay.steps, step)), len(replay.steps) - 1)
               for step in pause_steps}
@@ -88,12 +88,11 @@ def render_video(replay: Replay, output: Path) -> None:
                     event = replay.events[cursor]
                     if event["kind"] == "assignment":
                         assignments[event["drone_id"]] = event["target"]
-                    elif event["kind"] == "auction":
+                    elif event["kind"] == "claim":
                         owners[event["target"]] = event["owner"]
                         award_text.set_text(
-                            f"{'Re-auction' if event['reauction'] else 'Auction'}: "
-                            f"T{event['target']} awarded to D{event['owner']} "
-                            f"with bid {event['bid']:.2f}"
+                            f"{'Reclaim' if event['reauction'] else 'Claim'}: "
+                            f"D{event['owner']} bids {event['bid']:.2f} for T{event['target']}"
                         )
                         if event["reauction"] and event["target"] in affected_tasks:
                             reassigned.add(event["target"])
@@ -106,14 +105,14 @@ def render_video(replay: Replay, output: Path) -> None:
                                               if owner == drone and target not in done)
                         burst_events.append((frame, event["position"]))
                         recovery.set_text(f"D{drone} failed at time {event['time']:.2f} | "
-                                          "Waiting for timeout and re-auction")
+                                          "Waiting for lease expiry and reclaim")
                     elif (event["kind"] == "detection" and event["drone_id"] in failed
                           and not reassigned):
                         recovery.set_text(f"Failure detected: {event['source'].replace('_', ' ')}")
                     cursor += 1
                 if reassigned:
                     recovery.set_text(
-                        f"{len(reassigned)}/{len(affected_tasks)} affected tasks re-awarded to survivors"
+                        f"{len(reassigned)}/{len(affected_tasks)} affected tasks reclaimed by survivors"
                     )
                 for patch in patches:
                     patch.remove()

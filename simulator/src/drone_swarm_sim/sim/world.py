@@ -25,15 +25,24 @@ class Scenario:
     _colliding: set[tuple[int, int]] = field(default_factory=set)
     _hover: dict[int, FloatArray] = field(default_factory=dict)
     _busy: set[int] = field(default_factory=set)
+    damping_rate: float = 0.0
 
     @classmethod
-    def create(cls, drones: int, seed: int, config: SimulationConfig | None = None) -> "Scenario":
+    def create(cls, drones: int, seed: int, config: SimulationConfig | None = None, *,
+               damping_rate: float = 0.0) -> "Scenario":
+        """Create a seeded scenario.
+
+        ``damping_rate`` adds linear velocity drag, ``v <- v * exp(-rate * dt)`` before each
+        upstream step, so drones settle at their seek point instead of orbiting it.
+        """
         if drones < 1 or seed < 0:
             raise ValueError("drones must be positive and seed must be non-negative")
+        if not np.isfinite(damping_rate) or damping_rate < 0:
+            raise ValueError("damping rate must be finite and non-negative")
         world = World.random_swarm(config or SimulationConfig(), drones, seed)
         world.swarm.positions += np.array([-10.0, 0.0])
         targets = offsets_for("grid", 2 * drones, spacing=2.2) + np.array([10.0, 0.0])
-        scenario = cls(world, targets, list(range(drones)))
+        scenario = cls(world, targets, list(range(drones)), damping_rate=float(damping_rate))
         scenario.distance_by_drone = {drone_id: 0.0 for drone_id in scenario.active_ids}
         scenario._hover = {
             drone_id: position.copy()
@@ -74,6 +83,8 @@ class Scenario:
         self._busy = set(assignments)
         self.world.task_targets = np.asarray(destinations)
         previous = self.world.swarm.positions.copy()
+        if self.damping_rate:
+            self.world.swarm.velocities *= np.exp(-self.damping_rate * self.world.config.dt)
         self.world.step()
         distances = np.linalg.norm(self.world.swarm.positions - previous, axis=1)
         self.distance += float(distances.sum())

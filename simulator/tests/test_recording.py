@@ -41,13 +41,13 @@ def test_event_log_and_trajectory_capture_failure_and_messages(tmp_path):
         assert data["targets"].shape == (4, 2)
 
 
-def test_auction_events_include_isolated_component_without_messages():
+def test_isolated_drone_claims_one_task_without_messages():
     events = []
     result = run_trial(0, 1, 10, strategy="decentralized", event_sink=events.append)
-    auctions = [event for event in events if event["kind"] == "auction"]
-    assert len(auctions) == result.auction_rounds == 2
-    assert all(event["component"] == [0] for event in auctions)
-    assert result.messages == 0
+    claims = [event for event in events if event["kind"] == "claim"]
+    assert len(claims) == result.claims == 1
+    assert claims[0]["owner"] == 0 and not claims[0]["reauction"]
+    assert result.messages == result.transmissions == 0
 
 
 def test_recording_is_optional_and_movement_can_be_configured():

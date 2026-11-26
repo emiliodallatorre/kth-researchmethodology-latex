@@ -49,11 +49,15 @@ class TrialResult:
     message_bytes: int = 0
     messages_by_type: dict[str, int] = field(default_factory=dict)
     message_bytes_by_type: dict[str, int] = field(default_factory=dict)
-    auction_rounds: int = 0
+    transmissions: int = 0
+    transmission_bytes: int = 0
+    claims: int = 0
+    outbids: int = 0
     reauctions: int = 0
-    conflicts_detected: int = 0
-    conflicts_resolved: int = 0
-    consensus_rounds: list[int] = field(default_factory=list)
+    false_reauctions: int = 0
+    failure_reauctions: int = 0
+    duplicate_claim_steps: int = 0
+    recovery_latency: float | None = None
     estimates: dict[int, NDArray[np.float64]] = field(default_factory=dict)
 
 
@@ -64,21 +68,21 @@ def run_trial(seed: int, drones: int, max_steps: int,
               heartbeat_steps: int = 5, timeout_steps: int = 15,
               communication_radius: float = 8.0,
               d_max: float | None = None,
-              max_tasks_per_drone: int | None = None,
               movement: SimulationConfig | None = None,
+              damping_rate: float = 0.0,
               event_sink: Callable[[dict[str, Any]], None] | None = None,
               trajectory: Trajectory | None = None) -> TrialResult:
     if max_steps < 1:
         raise ValueError("max_steps must be positive")
     sensing = sensing or SensingConfig()
     failure = failure or FailureConfig()
-    scenario = Scenario.create(drones, seed, movement)
+    scenario = Scenario.create(drones, seed, movement, damping_rate=damping_rate)
     failed_id = select_failed_drone(scenario, seed, failure.condition)
     if strategy == "centralized":
         allocator = Centralized(scenario, sensing, heartbeat_steps, timeout_steps, d_max=d_max)
     elif strategy == "decentralized":
         allocator = Decentralized(scenario, sensing, communication_radius, heartbeat_steps, timeout_steps,
-                                  d_max=d_max, max_tasks_per_drone=max_tasks_per_drone)
+                                  d_max=d_max)
     elif strategy == "non_cooperative":
         allocator = NonCooperative(scenario)
     else:
@@ -205,7 +209,7 @@ def run_trial(seed: int, drones: int, max_steps: int,
                             completion_owners[target_id] = drone_id
                             allocator.complete(drone_id, target_id)
         if isinstance(allocator, Decentralized):
-            allocator.information_round(scenario, steps)
+            allocator.exchange(scenario, steps)
         if observation_counts:
             emit("observation_summary", counts=observation_counts)
         report_completions()
@@ -226,6 +230,13 @@ def run_trial(seed: int, drones: int, max_steps: int,
             detection_latency = (min(expirations) - failure_step) * scenario.world.config.dt
     messages = allocator.messages if isinstance(allocator, (Centralized, Decentralized)) else None
     decentralized = allocator if isinstance(allocator, Decentralized) else None
+    failure_orphans = [key for key, (owner, _) in decentralized.orphaned.items()
+                       if failure_injected and owner == failed_id] if decentralized else []
+    recovery_latency = None
+    if failure_orphans and all(key in decentralized.reclaimed for key in failure_orphans):
+        assert failure_step is not None
+        recovery_latency = (max(decentralized.reclaimed[key] for key in failure_orphans)
+                            - failure_step) * scenario.world.config.dt
     workloads, workload_cv = workload_statistics(scenario.active_ids, completion_owners)
     completion_order = sorted(completion_steps.values())
     one_third_count = ceil(len(scenario.targets) / 3)
@@ -257,10 +268,14 @@ def run_trial(seed: int, drones: int, max_steps: int,
         message_bytes=messages.bytes if messages else 0,
         messages_by_type=messages.by_type.copy() if messages else {},
         message_bytes_by_type=messages.bytes_by_type.copy() if messages else {},
-        auction_rounds=decentralized.auction_rounds if decentralized else 0,
+        transmissions=messages.transmissions if messages else 0,
+        transmission_bytes=messages.transmission_bytes if messages else 0,
+        claims=decentralized.claims_made if decentralized else 0,
+        outbids=decentralized.outbids if decentralized else 0,
         reauctions=decentralized.reauctions if decentralized else 0,
-        conflicts_detected=decentralized.conflicts_detected if decentralized else 0,
-        conflicts_resolved=decentralized.conflicts_resolved if decentralized else 0,
-        consensus_rounds=decentralized.consensus_rounds.copy() if decentralized else [],
+        false_reauctions=decentralized.false_reauctions if decentralized else 0,
+        failure_reauctions=len(failure_orphans),
+        duplicate_claim_steps=decentralized.duplicate_claim_steps if decentralized else 0,
+        recovery_latency=recovery_latency,
         estimates=estimates,
     )
