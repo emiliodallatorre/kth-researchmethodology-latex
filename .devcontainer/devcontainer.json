@@ -1,14 +1,19 @@
 {
-    "name": "LaTeX and uv",
+    "name": "LaTeX, Python (uv) and R",
     "build": {
         "dockerfile": "Dockerfile"
     },
+    "remoteUser": "vscode",
+    "postCreateCommand": "cd simulator && uv sync --locked",
     "customizations": {
         "vscode": {
             "extensions": [
-                "James-Yu.latex-workshop"
+                "James-Yu.latex-workshop",
+                "ms-python.python",
+                "REditorSupport.r"
             ],
             "settings": {
+                "python.defaultInterpreterPath": "${containerWorkspaceFolder}/simulator/.venv/bin/python",
                 "latex-workshop.latex.outDir": "%DIR%/out",
                 "latex-workshop.latex.autoBuild.run": "onFileChange",
                 "latex-workshop.latex.autoClean.run": "onBuilt",
@@ -24,6 +29,12 @@
                         "name": "latexmk (xelatex)",
                         "tools": [
                             "latexmk-xe"
+                        ]
+                    },
+                    {
+                        "name": "latexmk (lualatex)",
+                        "tools": [
+                            "latexmk-lua"
                         ]
                     }
                 ],
@@ -51,10 +62,21 @@
                             "-outdir=%OUTDIR%",
                             "%DOC%"
                         ]
+                    },
+                    {
+                        "name": "latexmk-lua",
+                        "command": "latexmk",
+                        "args": [
+                            "-synctex=1",
+                            "-interaction=nonstopmode",
+                            "-file-line-error",
+                            "-lualatex",
+                            "-outdir=%OUTDIR%",
+                            "%DOC%"
+                        ]
                     }
                 ]
             }
         }
-    },
-    "remoteUser": "texlive"
+    }
 }
