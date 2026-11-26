@@ -9,4 +9,10 @@ Recorded copies of four main-design trials (`configs/showcase.json`): seed 0, N=
 | `targeted-n10-seed0-decentralized-rc2.mp4` | Decentralized, `R_c = 2` | Complete in 16.5 s; another drone in a separate component already held the failed drone's task (duplicate claim), so recovery was immediate |
 | `targeted-n10-seed0-decentralized-rc8.mp4` | Decentralized, `R_c = 8` | Complete in 15.7 s; the task was reclaimed 1.52 s after the failure |
 
+`comparison-targeted-n10-seed0-rc8.mp4` shows the non-cooperative, centralized, and decentralized (`R_c = 8`) trials stacked on a shared simulated clock (0.1 s per frame, without pauses), rendered with:
+
+```sh
+uv run python -m drone_swarm_sim.visualization.compare --batch results/showcase --trials 1 2 4 --until 26 --output results/showcase/comparison-targeted-n10-seed0-rc8.mp4
+```
+
 Render more with `drone_swarm_sim.visualization.video` (see the simulator README). The burst and pauses are presentation effects only.

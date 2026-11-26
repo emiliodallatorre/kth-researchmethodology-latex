@@ -89,6 +89,7 @@ uv run python -m drone_swarm_sim.visualization.replay --batch results/showcase -
 uv run python -m drone_swarm_sim.visualization.video --batch results/showcase --trial 1 --output results/showcase/trial-1.mp4
 ```
 
-Videos are stored with Git LFS. The `demos` package renders separate illustrative videos
+`drone_swarm_sim.visualization.compare --batch <dir> --trials 1 2 4 --output <file>` renders several
+trials of one seed stacked on a shared clock. Videos are stored with Git LFS. The `demos` package renders separate illustrative videos
 (`python -m drone_swarm_sim.demos.arrival` or `.strike` with `--output`); they use simplified
 rules and are not part of the experiment.
