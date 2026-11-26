@@ -25,7 +25,7 @@ def paired_data():
                              "R_c": 8.0 if strategy == "decentralized" else np.nan,
                              "failure_condition": condition, "T_mission": time,
                              "failure_injected": condition == "targeted"})
-    rows.append({"strategy": "decentralized", "N": 5, "seed": 0, "R_c": 16.0,
+    rows.append({"strategy": "decentralized", "N": 5, "seed": 0, "R_c": 4.0,
                  "failure_condition": "nominal", "T_mission": 7.0, "failure_injected": False})
     return pd.DataFrame(rows)
 
@@ -95,7 +95,8 @@ def test_complete_case_filter_excludes_unmatched_seeds_for_each_cell():
     data = reference_trials(add_failure_cost(paired_data()))
     selected, audit = matched_complete(data[data["failure_condition"] == "targeted"], "C_fail")
     assert set(selected["seed"]) == {0}
-    assert set(selected["strategy"]) == {"non_cooperative", "centralized", "decentralized"}
+    # Non-cooperative missions cannot complete under drone failure, so they are not compared.
+    assert set(selected["strategy"]) == {"centralized", "decentralized"}
     assert audit.iloc[0]["seeds_total"] == 2
     assert audit.iloc[0]["seeds_excluded"] == 1
     mission, audit = matched_complete(data[data["failure_condition"] == "nominal"], "T_mission")
@@ -105,13 +106,13 @@ def test_complete_case_filter_excludes_unmatched_seeds_for_each_cell():
 
 def test_range_matching_requires_each_planned_radius():
     rows = []
-    for seed, radii in [(0, (4, 8, 16, 32)), (1, (4, 8))]:
+    for seed, radii in [(0, (2, 4, 8, 16)), (1, (4, 8))]:
         for radius in radii:
             rows.append({"strategy": "decentralized", "N": 10, "seed": seed, "R_c": radius,
                          "failure_condition": "nominal", "T_mission": 10.0})
     selected, audit = matched_ranges(pd.DataFrame(rows), "T_mission")
     assert set(selected["seed"]) == {0}
-    assert set(selected["R_c"]) == {4, 8, 16}
+    assert set(selected["R_c"]) == {2, 4, 8}
     assert audit.iloc[0]["seeds_excluded"] == 1
 
 
@@ -139,7 +140,7 @@ def build_batch(tmp_path, *, dirty=False):
     config = BatchConfig.from_dict({
         "seeds": [0], "swarm_sizes": [1],
         "strategies": ["non_cooperative", "centralized", "decentralized"],
-        "failure_conditions": ["nominal", "targeted"], "communication_radii": [8, 16],
+        "failure_conditions": ["nominal", "targeted"], "communication_radii": [4, 8],
         "max_steps": {"1": 6}, "failure_trigger": "step", "failure_steps": {"1": 2},
     })
     run_batch(config, tmp_path, CodeVersion("0123456789abcdef", dirty))

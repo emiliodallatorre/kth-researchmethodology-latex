@@ -9,7 +9,7 @@ from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 
-from drone_swarm_sim.experiments.batch import BatchConfig, STRATEGIES
+from drone_swarm_sim.experiments.batch import BatchConfig, COMMUNICATION_RADII, STRATEGIES
 
 PARAMETERS = {
     "sigma": ("sensing", "sigma"),
@@ -38,8 +38,9 @@ def prepare_sweep(base_data: dict[str, Any], values: dict[str, Any]) -> list[tup
     base = BatchConfig.from_dict(base_data)
     if (base.swarm_sizes != (10,) or len(base.seeds) != 10 or set(base.strategies) != set(STRATEGIES)
             or set(base.failure_conditions) != {"nominal", "targeted"}
-            or set(base.communication_radii) != {4, 8, 16}):
-        raise ValueError("sensitivity base must contain N=10, 10 seeds, all strategies, nominal/targeted and radii 4/8/16")
+            or set(base.communication_radii) != set(COMMUNICATION_RADII)):
+        raise ValueError("sensitivity base must contain N=10, 10 seeds, all strategies, nominal/targeted "
+                         f"and radii {'/'.join(f'{radius:g}' for radius in COMMUNICATION_RADII)}")
     if not isinstance(values, dict) or set(values) != set(PARAMETERS):
         raise ValueError(f"sweep values must specify exactly {sorted(PARAMETERS)}")
     normalized = _normalized(base)

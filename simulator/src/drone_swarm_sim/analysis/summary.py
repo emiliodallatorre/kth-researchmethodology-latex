@@ -15,9 +15,20 @@ import numpy as np
 import pandas as pd
 from statsmodels.stats.power import TTestPower
 
-from drone_swarm_sim.experiments.batch import BatchConfig, STRATEGIES, configuration_hash, trial_configs
+from drone_swarm_sim.experiments.batch import (
+    COMMUNICATION_RADII, REFERENCE_RADIUS, BatchConfig, STRATEGIES, configuration_hash, trial_configs,
+)
 
 KEYS = ["strategy", "N", "seed", "R_c"]
+# Non-cooperative drones never reassign a failed drone's targets, so its missions cannot complete
+# under drone failure; mission time and failure cost then compare only these strategies.
+COMPLETABLE_UNDER_FAILURE = ("centralized", "decentralized")
+DRONE_FAILURES = ("random", "targeted")
+
+
+def compared_strategies(condition: str) -> tuple[str, ...]:
+    """Strategies whose mission time and failure cost are compared in a failure condition."""
+    return COMPLETABLE_UNDER_FAILURE if condition in DRONE_FAILURES else STRATEGIES
 REQUIRED = {
     *KEYS, "failure_condition", "completed", "T_mission", "R_comp", "D_total",
     "M_comm_bytes", "workloads", "configuration_hash", "code_version", "code_dirty",
@@ -129,7 +140,7 @@ def load_trials(path: Path, *, allow_dirty: bool = False) -> pd.DataFrame:
     return data
 
 
-def reference_trials(data: pd.DataFrame, radius: float = 8.0) -> pd.DataFrame:
+def reference_trials(data: pd.DataFrame, radius: float = REFERENCE_RADIUS) -> pd.DataFrame:
     return data[(data["strategy"] != "decentralized") | (data["R_c"] == radius)].copy()
 
 
@@ -208,9 +219,17 @@ def matched_complete(data: pd.DataFrame, metric: str) -> tuple[pd.DataFrame, pd.
     if metric not in ("T_mission", "C_fail"):
         raise ValueError("matched filtering is only defined for mission time or failure cost")
     groups = ["N", "failure_condition", "seed"]
-    valid = data[data[metric].notna()]
-    eligible = valid.groupby(groups, dropna=False)["strategy"].agg(lambda values: set(values) == set(STRATEGIES))
-    included = eligible[eligible].reset_index()[groups]
+    compared = np.array([strategy in compared_strategies(condition)
+                         for strategy, condition in zip(data["strategy"], data["failure_condition"])],
+                        dtype=bool)
+    valid = data[data[metric].notna().to_numpy() & compared]
+    if valid.empty:
+        included = pd.DataFrame(columns=groups)
+    else:
+        eligible = valid.groupby(groups, dropna=False)["strategy"].agg(set).reset_index()
+        eligible = eligible[[values == set(compared_strategies(condition))
+                             for values, condition in zip(eligible["strategy"], eligible["failure_condition"])]]
+        included = eligible[groups]
     selected = valid.merge(included, on=groups, how="inner", validate="many_to_one")
     available = data[groups].drop_duplicates()
     available = available.merge(included.assign(included=True), on=groups, how="left")
@@ -226,10 +245,10 @@ def matched_complete(data: pd.DataFrame, metric: str) -> tuple[pd.DataFrame, pd.
 def matched_ranges(data: pd.DataFrame, metric: str) -> tuple[pd.DataFrame, pd.DataFrame]:
     if metric not in ("T_mission", "C_fail"):
         raise ValueError("range matching is only defined for mission time or failure cost")
-    decentralized = data[(data["strategy"] == "decentralized") & data["R_c"].isin([4, 8, 16])]
+    decentralized = data[(data["strategy"] == "decentralized") & data["R_c"].isin(COMMUNICATION_RADII)]
     groups = ["N", "failure_condition", "seed"]
     valid = decentralized[decentralized[metric].notna()]
-    eligible = valid.groupby(groups, dropna=False)["R_c"].agg(lambda values: set(values) == {4, 8, 16})
+    eligible = valid.groupby(groups, dropna=False)["R_c"].agg(lambda values: set(values) == set(COMMUNICATION_RADII))
     included = eligible[eligible].reset_index()[groups]
     selected = valid.merge(included, on=groups, how="inner", validate="many_to_one")
     available = decentralized[groups].drop_duplicates()
@@ -410,21 +429,21 @@ def main() -> None:
             ("range_mission", range_mission[range_mission["failure_condition"] == "nominal"],
              "T_mission", False, True, None),
             ("range_completion", analysis_data[(analysis_data["strategy"] == "decentralized")
-                                                & analysis_data["R_c"].isin([4, 8, 16])
+                                                & analysis_data["R_c"].isin(COMMUNICATION_RADII)
                                                 & (analysis_data["failure_condition"] == "nominal")],
              "R_comp", False, True, None),
             ("range_bytes", analysis_data[(analysis_data["strategy"] == "decentralized")
-                                           & analysis_data["R_c"].isin([4, 8, 16])
+                                           & analysis_data["R_c"].isin(COMMUNICATION_RADII)
                                            & (analysis_data["failure_condition"] == "nominal")],
              "M_comm_bytes", False, True, None),
             ("range_failure_cost", range_cost[range_cost["failure_condition"].isin(["random", "targeted"])],
              "C_fail", True, True, None),
             ("range_failure_completion", analysis_data[(analysis_data["strategy"] == "decentralized")
-                                                        & analysis_data["R_c"].isin([4, 8, 16])
+                                                        & analysis_data["R_c"].isin(COMMUNICATION_RADII)
                                                         & analysis_data["failure_condition"].isin(["random", "targeted"])],
              "R_comp", True, True, None),
             ("range_failure_bytes", analysis_data[(analysis_data["strategy"] == "decentralized")
-                                                   & analysis_data["R_c"].isin([4, 8, 16])
+                                                   & analysis_data["R_c"].isin(COMMUNICATION_RADII)
                                                    & analysis_data["failure_condition"].isin(["random", "targeted"])],
              "M_comm_bytes", True, True, None),
         ]
@@ -442,7 +461,7 @@ def main() -> None:
             )
             sensitivity_range = analysis_data[
                 (analysis_data["strategy"] == "decentralized")
-                & analysis_data["R_c"].isin([4, 8, 16])
+                & analysis_data["R_c"].isin(COMMUNICATION_RADII)
                 & analysis_data["failure_condition"].isin(sensitivity_conditions)
             ]
             sensitivity_range_mission, _ = matched_ranges(
@@ -471,6 +490,12 @@ def main() -> None:
                  condition_levels),
             ])
         for name, frame, metric, failure_model, range_model, condition_levels in model_inputs:
+            conditions = condition_levels or (DRONE_FAILURES if failure_model else ("nominal",))
+            strategies = STRATEGIES
+            if (not range_model and metric in ("T_mission", "C_fail", "D_total")
+                    and set(conditions) & set(DRONE_FAILURES)):
+                strategies = COMPLETABLE_UNDER_FAILURE
+                frame = frame[frame["strategy"].isin(strategies)]
             if frame[metric].notna().sum() == 0:
                 model_status[name] = {"status": "insufficient_design",
                                       "reason": f"no matched observations of {metric}"}
@@ -482,7 +507,7 @@ def main() -> None:
             try:
                 model = factorial_model(
                     frame, metric, failure=failure_model, range_model=range_model,
-                    failure_conditions=condition_levels,
+                    failure_conditions=condition_levels, strategies=strategies,
                 )
             except InsufficientDesign as error:
                 model_status[name] = {"status": "insufficient_design", "reason": str(error)}
@@ -491,7 +516,7 @@ def main() -> None:
                     try:
                         model = aligned_rank_model(
                             frame, metric, failure=failure_model, range_model=range_model,
-                            failure_conditions=condition_levels,
+                            failure_conditions=condition_levels, strategies=strategies,
                         )
                     except RuntimeError as error:
                         # The parametric model's assumptions failed, so it is not reported either.

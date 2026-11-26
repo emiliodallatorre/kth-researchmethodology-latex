@@ -3,7 +3,7 @@
   "swarm_sizes": [5, 10, 20],
   "strategies": ["non_cooperative", "centralized", "decentralized"],
   "failure_conditions": ["nominal"],
-  "communication_radii": [4, 8, 16],
+  "communication_radii": [2, 4, 8],
   "max_steps": {"5": 3000, "10": 3000, "20": 3000},
   "movement": {
     "seek_weight": 1.0,

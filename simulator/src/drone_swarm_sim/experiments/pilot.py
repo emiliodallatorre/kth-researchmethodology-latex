@@ -14,13 +14,13 @@ import numpy as np
 import pandas as pd
 
 from drone_swarm_sim.analysis.summary import load_trials
-from drone_swarm_sim.experiments.batch import STRATEGIES
+from drone_swarm_sim.experiments.batch import COMMUNICATION_RADII, STRATEGIES
 
 
 def propose_timings(data: pd.DataFrame, dt: float, *,
                     sizes: tuple[int, ...] = (5, 10, 20),
                     seeds: tuple[int, ...] = (100, 101, 102, 103, 104),
-                    radii: tuple[float, ...] = (4, 8, 16)) -> pd.DataFrame:
+                    radii: tuple[float, ...] = COMMUNICATION_RADII) -> pd.DataFrame:
     if not math.isfinite(dt) or dt <= 0 or not sizes or not seeds or not radii:
         raise ValueError("pilot sizes, seeds, radii and time step must be valid and non-empty")
     if (len(set(sizes)) != len(sizes) or len(set(seeds)) != len(seeds)

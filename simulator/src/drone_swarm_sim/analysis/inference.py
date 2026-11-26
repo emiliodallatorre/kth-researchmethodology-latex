@@ -17,7 +17,7 @@ from statsmodels.graphics.gofplots import qqplot
 from statsmodels.stats.anova import anova_lm
 from statsmodels.stats.multitest import multipletests
 
-from drone_swarm_sim.experiments.batch import STRATEGIES
+from drone_swarm_sim.experiments.batch import COMMUNICATION_RADII, STRATEGIES
 
 
 class RankFallbackUnavailable(RuntimeError):
@@ -39,7 +39,8 @@ class FactorialResult:
 
 
 def _fit(frame: pd.DataFrame, metric: str, failure: bool, log_transform: bool,
-         range_model: bool, failure_conditions: tuple[str, ...] | None) -> FactorialResult:
+         range_model: bool, failure_conditions: tuple[str, ...] | None,
+         strategies: tuple[str, ...] = STRATEGIES) -> FactorialResult:
     factor = "R_c" if range_model else "strategy"
     if "N" not in frame or frame["N"].nunique() == 0:
         raise InsufficientDesign("at least one swarm size is required")
@@ -49,7 +50,8 @@ def _fit(frame: pd.DataFrame, metric: str, failure: bool, log_transform: bool,
         factors.append("failure_condition")
     columns = factors + ["seed", metric]
     data = frame[columns].dropna().copy()
-    expected = {4, 8, 16} if range_model else set(STRATEGIES)
+    levels = COMMUNICATION_RADII if range_model else strategies
+    expected = set(levels)
     if set(data[factor]) != expected or data["seed"].nunique() < 2:
         raise InsufficientDesign(
             "all comparison levels and at least two seeds are required"
@@ -96,6 +98,7 @@ def _fit(frame: pd.DataFrame, metric: str, failure: bool, log_transform: bool,
     diagnostics = {
         "metric": metric, "model": "failure" if failure else "nominal",
         "comparison_factor": factor,
+        "comparison_levels": list(levels),
         "size_factor_included": include_size,
         "observations": len(data), "seeds": int(data["seed"].nunique()),
         "transformation": "log" if log_transform else "none",
@@ -109,14 +112,15 @@ def _fit(frame: pd.DataFrame, metric: str, failure: bool, log_transform: bool,
 
 
 def factorial_model(frame: pd.DataFrame, metric: str, *, failure: bool = False,
+                    strategies: tuple[str, ...] = STRATEGIES,
                     range_model: bool = False,
                     failure_conditions: tuple[str, ...] | None = None) -> FactorialResult:
     """Fit Type II ANOVA, retrying time/distance on a log scale when needed."""
-    result = _fit(frame, metric, failure, False, range_model, failure_conditions)
+    result = _fit(frame, metric, failure, False, range_model, failure_conditions, strategies)
     if not result.diagnostics["assumptions_pass"] and metric in ("T_mission", "D_total"):
         if (result.observations[metric] > 0).all():
             raw_diagnostics = result.diagnostics
-            result = _fit(frame, metric, failure, True, range_model, failure_conditions)
+            result = _fit(frame, metric, failure, True, range_model, failure_conditions, strategies)
             result.diagnostics["raw_shapiro_p"] = raw_diagnostics["shapiro_p"]
             result.diagnostics["raw_levene_p"] = raw_diagnostics["levene_p"]
     result.diagnostics["rank_fallback_required"] = not result.diagnostics["assumptions_pass"]
@@ -124,10 +128,11 @@ def factorial_model(frame: pd.DataFrame, metric: str, *, failure: bool = False,
 
 
 def aligned_rank_model(frame: pd.DataFrame, metric: str, *, failure: bool = False,
+                       strategies: tuple[str, ...] = STRATEGIES,
                        range_model: bool = False,
                        failure_conditions: tuple[str, ...] | None = None) -> FactorialResult:
     """Fit the planned ARTool mixed-effects ANOVA when parametric assumptions fail."""
-    baseline = _fit(frame, metric, failure, False, range_model, failure_conditions)
+    baseline = _fit(frame, metric, failure, False, range_model, failure_conditions, strategies)
     factor = baseline.diagnostics["comparison_factor"]
     include_size = baseline.diagnostics["size_factor_included"]
     include_failure = failure
@@ -302,7 +307,8 @@ def paired_comparisons(result: FactorialResult, *, failure: bool = False) -> pd.
         return pd.DataFrame()
     data = result.observations
     factor = result.diagnostics.get("comparison_factor", "strategy")
-    levels = (4, 8, 16) if factor == "R_c" else STRATEGIES
+    levels = result.diagnostics.get(
+        "comparison_levels", COMMUNICATION_RADII if factor == "R_c" else STRATEGIES)
     for cell, group in data.groupby(columns, observed=True):
         cell_values = cell if isinstance(cell, tuple) else (cell,)
         for left, right in combinations(levels, 2):

@@ -49,7 +49,7 @@ def test_one_size_range_model_supports_sensitivity_design():
     rng = np.random.default_rng(7)
     rows = []
     for seed in range(10):
-        for radius in (4, 8, 16):
+        for radius in (2, 4, 8):
             for condition in ("nominal", "targeted"):
                 rows.append({
                     "seed": seed,
@@ -69,15 +69,15 @@ def test_one_size_range_model_supports_sensitivity_design():
 
 def test_range_model_uses_radius_factor_and_range_pairwise_comparisons():
     data = factorial_data()
-    data["R_c"] = data["strategy"].map({"non_cooperative": 4.0, "centralized": 8.0, "decentralized": 16.0})
+    data["R_c"] = data["strategy"].map({"non_cooperative": 2.0, "centralized": 4.0, "decentralized": 8.0})
     result = factorial_model(data, "D_total", failure=True, range_model=True)
     assert "C(R_c):C(N):C(failure_condition)" in result.table.index
     assert result.diagnostics["comparison_factor"] == "R_c"
     result.interactions_significant = True
     result.diagnostics["assumptions_pass"] = True
     comparisons = paired_comparisons(result, failure=True)
-    assert set(comparisons["left"]) == {4, 8}
-    assert set(comparisons["right"]) == {8, 16}
+    assert set(comparisons["left"]) == {2, 4}
+    assert set(comparisons["right"]) == {4, 8}
 
 
 def test_factorial_model_rejects_missing_cells_instead_of_fitting_singular_design():

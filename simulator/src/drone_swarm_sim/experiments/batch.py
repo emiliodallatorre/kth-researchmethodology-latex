@@ -24,6 +24,9 @@ from drone_swarm_sim.sim.trial import TrialResult, run_trial
 STRATEGIES = ("non_cooperative", "centralized", "decentralized")
 FAILURES = ("nominal", "random", "targeted", "coordinator")
 TRIGGERS = ("progress", "step")
+# Planned decentralized communication radii; the middle level is the reference for the RQ models.
+COMMUNICATION_RADII = (2.0, 4.0, 8.0)
+REFERENCE_RADIUS = 8.0
 MESSAGE_TYPES = ("heartbeat", "state_report", "assignment", "completion", "consensus", "evidence")
 
 
@@ -84,7 +87,7 @@ class BatchConfig:
         sizes = _integer_list(data.get("swarm_sizes"), "swarm_sizes", 1)
         strategies = _choices(data.get("strategies", list(STRATEGIES)), "strategies", STRATEGIES)
         failures = _choices(data.get("failure_conditions", ["nominal"]), "failure_conditions", FAILURES)
-        raw_radii = data.get("communication_radii", [4, 8, 16])
+        raw_radii = data.get("communication_radii", list(COMMUNICATION_RADII))
         if (not isinstance(raw_radii, list) or not raw_radii
                 or any(type(radius) not in (int, float) or not math.isfinite(radius) or radius <= 0
                        for radius in raw_radii)
