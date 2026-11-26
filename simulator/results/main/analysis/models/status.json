@@ -1,0 +1,213 @@
+{
+  "range_bytes": {
+    "aligned_rank_fallback_used": true,
+    "analysis_method": "ARTool",
+    "anova_type": 2,
+    "artool_random_effect": "seed",
+    "assumptions_pass": false,
+    "comparison_factor": "R_c",
+    "comparison_levels": [
+      2.0,
+      4.0,
+      8.0
+    ],
+    "levene_p": 2.910743520540414e-27,
+    "metric": "M_comm_bytes",
+    "model": "nominal",
+    "observations": 360,
+    "rank_fallback_required": false,
+    "seeds": 40,
+    "shapiro_p": 5.712886360293541e-19,
+    "shapiro_sample_size": 360,
+    "significant_comparison_interaction": true,
+    "size_factor_included": true,
+    "status": "aligned_rank_transform",
+    "transformation": "none"
+  },
+  "range_completion": {
+    "reason": "R_comp takes at most one value in this design",
+    "status": "no_variance"
+  },
+  "range_failure_bytes": {
+    "aligned_rank_fallback_used": true,
+    "analysis_method": "ARTool",
+    "anova_type": 2,
+    "artool_random_effect": "seed",
+    "assumptions_pass": false,
+    "comparison_factor": "R_c",
+    "comparison_levels": [
+      2.0,
+      4.0,
+      8.0
+    ],
+    "levene_p": 1.4583491135418519e-86,
+    "metric": "M_comm_bytes",
+    "model": "failure",
+    "observations": 720,
+    "rank_fallback_required": false,
+    "seeds": 40,
+    "shapiro_p": 3.189188232787554e-26,
+    "shapiro_sample_size": 720,
+    "significant_comparison_interaction": true,
+    "size_factor_included": true,
+    "status": "aligned_rank_transform",
+    "transformation": "none"
+  },
+  "range_failure_completion": {
+    "reason": "R_comp takes at most one value in this design",
+    "status": "no_variance"
+  },
+  "range_failure_cost": {
+    "aligned_rank_fallback_used": true,
+    "analysis_method": "ARTool",
+    "anova_type": 2,
+    "artool_random_effect": "seed",
+    "assumptions_pass": false,
+    "comparison_factor": "R_c",
+    "comparison_levels": [
+      2.0,
+      4.0,
+      8.0
+    ],
+    "levene_p": 0.02001850718498494,
+    "metric": "C_fail",
+    "model": "failure",
+    "observations": 720,
+    "rank_fallback_required": false,
+    "seeds": 40,
+    "shapiro_p": 4.044042470763453e-07,
+    "shapiro_sample_size": 720,
+    "significant_comparison_interaction": true,
+    "size_factor_included": true,
+    "status": "aligned_rank_transform",
+    "transformation": "none"
+  },
+  "range_mission": {
+    "aligned_rank_fallback_used": true,
+    "analysis_method": "ARTool",
+    "anova_type": 2,
+    "artool_random_effect": "seed",
+    "assumptions_pass": false,
+    "comparison_factor": "R_c",
+    "comparison_levels": [
+      2.0,
+      4.0,
+      8.0
+    ],
+    "levene_p": 0.23895027258989965,
+    "metric": "T_mission",
+    "model": "nominal",
+    "observations": 360,
+    "rank_fallback_required": false,
+    "seeds": 40,
+    "shapiro_p": 1.7839148490891879e-06,
+    "shapiro_sample_size": 360,
+    "significant_comparison_interaction": true,
+    "size_factor_included": true,
+    "status": "aligned_rank_transform",
+    "transformation": "none"
+  },
+  "rq1_completion": {
+    "reason": "R_comp takes at most one value in this design",
+    "status": "no_variance"
+  },
+  "rq1_distance": {
+    "aligned_rank_fallback_used": true,
+    "analysis_method": "ARTool",
+    "anova_type": 2,
+    "artool_random_effect": "seed",
+    "assumptions_pass": false,
+    "comparison_factor": "strategy",
+    "comparison_levels": [
+      "non_cooperative",
+      "centralized",
+      "decentralized"
+    ],
+    "levene_p": 5.891207337823197e-35,
+    "metric": "D_total",
+    "model": "nominal",
+    "observations": 360,
+    "rank_fallback_required": false,
+    "seeds": 40,
+    "shapiro_p": 2.77088016606872e-19,
+    "shapiro_sample_size": 360,
+    "significant_comparison_interaction": true,
+    "size_factor_included": true,
+    "status": "aligned_rank_transform",
+    "transformation": "none"
+  },
+  "rq1_mission": {
+    "aligned_rank_fallback_used": true,
+    "analysis_method": "ARTool",
+    "anova_type": 2,
+    "artool_random_effect": "seed",
+    "assumptions_pass": false,
+    "comparison_factor": "strategy",
+    "comparison_levels": [
+      "non_cooperative",
+      "centralized",
+      "decentralized"
+    ],
+    "levene_p": 2.096780585757021e-14,
+    "metric": "T_mission",
+    "model": "nominal",
+    "observations": 360,
+    "rank_fallback_required": false,
+    "seeds": 40,
+    "shapiro_p": 4.005594380625483e-23,
+    "shapiro_sample_size": 360,
+    "significant_comparison_interaction": true,
+    "size_factor_included": true,
+    "status": "aligned_rank_transform",
+    "transformation": "none"
+  },
+  "rq2_completion": {
+    "aligned_rank_fallback_used": true,
+    "analysis_method": "ARTool",
+    "anova_type": 2,
+    "artool_random_effect": "seed",
+    "assumptions_pass": false,
+    "comparison_factor": "strategy",
+    "comparison_levels": [
+      "non_cooperative",
+      "centralized",
+      "decentralized"
+    ],
+    "levene_p": 6.353592389895416e-49,
+    "metric": "R_comp",
+    "model": "failure",
+    "observations": 720,
+    "rank_fallback_required": false,
+    "seeds": 40,
+    "shapiro_p": 2.0492728157412015e-26,
+    "shapiro_sample_size": 720,
+    "significant_comparison_interaction": true,
+    "size_factor_included": true,
+    "status": "aligned_rank_transform",
+    "transformation": "none"
+  },
+  "rq2_failure_cost": {
+    "aligned_rank_fallback_used": true,
+    "analysis_method": "ARTool",
+    "anova_type": 2,
+    "artool_random_effect": "seed",
+    "assumptions_pass": false,
+    "comparison_factor": "strategy",
+    "comparison_levels": [
+      "centralized",
+      "decentralized"
+    ],
+    "levene_p": 2.2905978686236543e-05,
+    "metric": "C_fail",
+    "model": "failure",
+    "observations": 480,
+    "rank_fallback_required": false,
+    "seeds": 40,
+    "shapiro_p": 6.446458057030912e-08,
+    "shapiro_sample_size": 480,
+    "significant_comparison_interaction": false,
+    "size_factor_included": true,
+    "status": "aligned_rank_transform",
+    "transformation": "none"
+  }
+}

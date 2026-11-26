@@ -1,0 +1,10 @@
+N,strategy,pairs,test,normality_p,p_value,effect_type,effect,ci_low,ci_high,status,p_holm
+5,centralized,40,wilcoxon,0.004198601166494039,0.0010731689183990816,rank_biserial,0.6086369770580297,0.30476726726726727,0.8512887989203778,ok,0.007512182428793571
+5,decentralized,40,identical,,1.0,rank_biserial,0.0,0.0,0.0,ok,1.0
+5,non_cooperative,40,identical,,1.0,rank_biserial,0.0,0.0,0.0,ok,1.0
+10,centralized,40,wilcoxon,5.644090199649376e-06,5.215962092084334e-08,rank_biserial,0.9878048780487805,0.9463414634146341,1.0,ok,4.1727696736674673e-07
+10,decentralized,40,identical,,1.0,rank_biserial,0.0,0.0,0.0,ok,1.0
+10,non_cooperative,40,identical,,1.0,rank_biserial,0.0,0.0,0.0,ok,1.0
+20,centralized,40,paired_t,0.8488525365128741,1.9785383583878483e-08,cohen_d,1.1107950877949506,0.8092719064648635,1.5602231108568179,ok,1.7806845225490634e-07
+20,decentralized,40,identical,,1.0,rank_biserial,0.0,0.0,0.0,ok,1.0
+20,non_cooperative,40,identical,,1.0,rank_biserial,0.0,0.0,0.0,ok,1.0
