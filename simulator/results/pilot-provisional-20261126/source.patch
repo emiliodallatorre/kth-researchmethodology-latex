@@ -1,0 +1,723 @@
+diff --git a/simulator/src/drone_swarm_sim/analysis.py b/simulator/src/drone_swarm_sim/analysis.py
+index 66ee77b..4b41eef 100644
+--- a/simulator/src/drone_swarm_sim/analysis.py
++++ b/simulator/src/drone_swarm_sim/analysis.py
+@@ -21,7 +21,7 @@ KEYS = ["strategy", "N", "seed", "R_c"]
+ REQUIRED = {
+     *KEYS, "failure_condition", "completed", "T_mission", "R_comp", "D_total",
+     "M_comm_bytes", "workloads", "configuration_hash", "code_version", "code_dirty",
+-    "failure_step", "completed_targets", "total_targets",
++    "failure_step", "failure_injected", "completed_targets", "total_targets",
+ }
+ 
+ 
+@@ -31,8 +31,10 @@ def load_trials(path: Path, *, allow_dirty: bool = False) -> pd.DataFrame:
+         raise ValueError(f"missing trial columns: {sorted(REQUIRED - set(data.columns))}")
+     if data.empty:
+         raise ValueError("the trial file is empty")
+-    if not data["completed"].isin([True, False]).all() or not data["code_dirty"].isin([True, False]).all():
+-        raise ValueError("completed and code_dirty must be boolean")
++    if (not data["completed"].isin([True, False]).all()
++            or not data["code_dirty"].isin([True, False]).all()
++            or not data["failure_injected"].isin([True, False]).all()):
++        raise ValueError("completed, code_dirty and failure_injected must be boolean")
+     if data["code_dirty"].any() and not allow_dirty:
+         raise ValueError("dirty-code trials require --allow-dirty and are not reproducible from the commit")
+     if data["code_version"].isna().any() or data["code_version"].nunique() != 1:
+@@ -128,16 +130,71 @@ def add_failure_cost(data: pd.DataFrame) -> pd.DataFrame:
+         columns={"T_mission": "T_nominal"}
+     )
+     result = data.merge(nominal, on=KEYS, how="left", validate="many_to_one")
+-    valid = (result["failure_condition"] != "nominal") & result["T_mission"].notna() & result["T_nominal"].notna()
++    coordinator_control = (
++        (result["failure_condition"] == "coordinator")
++        & (result["strategy"] != "centralized")
++        & ~result["failure_injected"]
++    )
++    valid = (
++        (result["failure_condition"] != "nominal")
++        & (result["failure_injected"] | coordinator_control)
++        & result["T_mission"].notna()
++        & result["T_nominal"].notna()
++    )
+     if (result.loc[valid, "T_nominal"] <= 0).any():
+         raise ValueError("nominal completion time must be positive")
+     result["C_fail"] = np.nan
++    nominal_complete = (
++        (result["failure_condition"] == "nominal")
++        & result["T_mission"].notna()
++    )
++    result.loc[nominal_complete, "C_fail"] = 0.0
+     result.loc[valid, "C_fail"] = (
+         result.loc[valid, "T_mission"] - result.loc[valid, "T_nominal"]
+     ) / result.loc[valid, "T_nominal"]
++    result.loc[coordinator_control & valid, "C_fail"] = 0.0
+     return result
+ 
+ 
++def observed_trials(data: pd.DataFrame) -> pd.DataFrame:
++    """Keep actual failure exposures and the nominal coordinator control trials."""
++    coordinator_control = (
++        (data["failure_condition"] == "coordinator")
++        & (data["strategy"] != "centralized")
++        & ~data["failure_injected"]
++    )
++    return data[
++        (data["failure_condition"] == "nominal")
++        | data["failure_injected"]
++        | coordinator_control
++    ].copy()
++
++
++def failure_injection_summary(data: pd.DataFrame) -> pd.DataFrame:
++    """Audit scheduled failures that were injected, skipped, or not applicable."""
++    scheduled = data[data["failure_condition"] != "nominal"].copy()
++    if scheduled.empty:
++        return pd.DataFrame(columns=[
++            "N", "strategy", "failure_condition", "trials", "injected",
++            "skipped_before_failure", "not_applicable",
++        ])
++    scheduled["not_applicable"] = (
++        (scheduled["failure_condition"] == "coordinator")
++        & (scheduled["strategy"] != "centralized")
++    )
++    scheduled["skipped_before_failure"] = (
++        ~scheduled["failure_injected"] & ~scheduled["not_applicable"]
++    )
++    return scheduled.groupby(
++        ["N", "strategy", "failure_condition"], as_index=False, observed=True
++    ).agg(
++        trials=("seed", "size"),
++        injected=("failure_injected", "sum"),
++        skipped_before_failure=("skipped_before_failure", "sum"),
++        not_applicable=("not_applicable", "sum"),
++    )
++
++
+ def matched_complete(data: pd.DataFrame, metric: str) -> tuple[pd.DataFrame, pd.DataFrame]:
+     if metric not in ("T_mission", "C_fail"):
+         raise ValueError("matched filtering is only defined for mission time or failure cost")
+@@ -253,7 +310,8 @@ def write_figures(data: pd.DataFrame, mission: pd.DataFrame, scaling_data: pd.Da
+                 values = table[strategy].to_numpy() if strategy in table else np.full(len(conditions), np.nan)
+                 axis.bar(np.arange(len(conditions)) + (index - 1) * 0.24, values, width=0.24, label=strategy)
+             axis.set_xticks(np.arange(len(conditions)), conditions, rotation=20)
+-            axis.set_ylabel(label)
++            unit = "simulation time units" if metric == "T_mission" else "simulation distance units"
++            axis.set_ylabel(f"{label} ({unit})")
+             axis.set_title(f"{label}, N={size}")
+         axes[0].legend()
+         figure.savefig(output / f"efficiency_n{size}.png", dpi=150)
+@@ -271,15 +329,16 @@ def write_figures(data: pd.DataFrame, mission: pd.DataFrame, scaling_data: pd.Da
+         figure.savefig(output / f"completion_n{size}.png", dpi=150)
+         plt.close(figure)
+     figure, axis = plt.subplots(figsize=(7, 4), constrained_layout=True)
+-    for (strategy, radius), group in scaling_data.groupby(["strategy", "R_c"], dropna=False):
++    nominal_scaling = scaling_data[scaling_data["failure_condition"] == "nominal"]
++    for (strategy, radius), group in nominal_scaling.groupby(["strategy", "R_c"], dropna=False):
+         if strategy == "non_cooperative":
+             continue
+         points = group.groupby("N")["M_comm_bytes"].mean().sort_index()
+         label = strategy if pd.isna(radius) else f"{strategy}, R_c={radius:g}"
+         axis.plot(points.index, points.values, marker="o", label=label)
+     axis.set_xlabel("Swarm size")
+-    axis.set_ylabel("Mean transmitted bytes")
+-    axis.set_title("Communication scaling across conditions")
++    axis.set_ylabel("Mean transmitted bytes per trial")
++    axis.set_title("Communication scaling under nominal conditions")
+     if axis.lines:
+         axis.legend()
+     figure.savefig(output / "communication_scaling.png", dpi=150)
+@@ -312,63 +371,122 @@ def main() -> None:
+     if args.power_check and (not math.isfinite(args.effect_size) or args.effect_size <= 0):
+         parser.error("--effect-size must be finite and positive")
+     data = add_failure_cost(load_trials(args.input, allow_dirty=args.allow_dirty))
+-    reference = reference_trials(data)
++    injection_audit = failure_injection_summary(data)
++    analysis_data = observed_trials(data)
++    reference = reference_trials(analysis_data)
+     mission, mission_audit = matched_complete(reference, "T_mission")
+     failure_cost, failure_audit = matched_complete(
+         reference[reference["failure_condition"].isin(["random", "targeted", "coordinator"])], "C_fail"
+     )
+-    range_mission, range_mission_audit = matched_ranges(data, "T_mission")
+-    range_cost, range_cost_audit = matched_ranges(
+-        data[data["failure_condition"].isin(["random", "targeted", "coordinator"])], "C_fail"
+-    )
++    range_mission, range_mission_audit = matched_ranges(analysis_data, "T_mission")
++    range_cost, range_cost_audit = matched_ranges(analysis_data, "C_fail")
+     models = {}
+     model_status = {}
+     if args.inferential:
+-        from drone_swarm_sim.inference import InsufficientDesign, factorial_model
++        from drone_swarm_sim.inference import InsufficientDesign, aligned_rank_model, factorial_model
+ 
+         model_inputs = [
+-            ("rq1_mission", mission[mission["failure_condition"] == "nominal"], "T_mission", False, False),
+-            ("rq1_distance", reference[reference["failure_condition"] == "nominal"], "D_total", False, False),
+-            ("rq1_completion", reference[reference["failure_condition"] == "nominal"], "R_comp", False, False),
++            ("rq1_mission", mission[mission["failure_condition"] == "nominal"],
++             "T_mission", False, False, None),
++            ("rq1_distance", reference[reference["failure_condition"] == "nominal"],
++             "D_total", False, False, None),
++            ("rq1_completion", reference[reference["failure_condition"] == "nominal"],
++             "R_comp", False, False, None),
+             ("rq2_failure_cost", failure_cost[failure_cost["failure_condition"].isin(["random", "targeted"])],
+-             "C_fail", True, False),
++             "C_fail", True, False, None),
+             ("rq2_completion", reference[reference["failure_condition"].isin(["random", "targeted"])],
+-             "R_comp", True, False),
++             "R_comp", True, False, None),
+             ("range_mission", range_mission[range_mission["failure_condition"] == "nominal"],
+-             "T_mission", False, True),
+-            ("range_completion", data[(data["strategy"] == "decentralized") & data["R_c"].isin([4, 8, 16])
+-                                       & (data["failure_condition"] == "nominal")],
+-             "R_comp", False, True),
+-            ("range_bytes", data[(data["strategy"] == "decentralized") & data["R_c"].isin([4, 8, 16])
+-                                  & (data["failure_condition"] == "nominal")],
+-             "M_comm_bytes", False, True),
++             "T_mission", False, True, None),
++            ("range_completion", analysis_data[(analysis_data["strategy"] == "decentralized")
++                                                & analysis_data["R_c"].isin([4, 8, 16])
++                                                & (analysis_data["failure_condition"] == "nominal")],
++             "R_comp", False, True, None),
++            ("range_bytes", analysis_data[(analysis_data["strategy"] == "decentralized")
++                                           & analysis_data["R_c"].isin([4, 8, 16])
++                                           & (analysis_data["failure_condition"] == "nominal")],
++             "M_comm_bytes", False, True, None),
+             ("range_failure_cost", range_cost[range_cost["failure_condition"].isin(["random", "targeted"])],
+-             "C_fail", True, True),
+-            ("range_failure_completion", data[(data["strategy"] == "decentralized") & data["R_c"].isin([4, 8, 16])
+-                                               & data["failure_condition"].isin(["random", "targeted"])],
+-             "R_comp", True, True),
+-            ("range_failure_bytes", data[(data["strategy"] == "decentralized") & data["R_c"].isin([4, 8, 16])
+-                                          & data["failure_condition"].isin(["random", "targeted"])],
+-             "M_comm_bytes", True, True),
++             "C_fail", True, True, None),
++            ("range_failure_completion", analysis_data[(analysis_data["strategy"] == "decentralized")
++                                                        & analysis_data["R_c"].isin([4, 8, 16])
++                                                        & analysis_data["failure_condition"].isin(["random", "targeted"])],
++             "R_comp", True, True, None),
++            ("range_failure_bytes", analysis_data[(analysis_data["strategy"] == "decentralized")
++                                                   & analysis_data["R_c"].isin([4, 8, 16])
++                                                   & analysis_data["failure_condition"].isin(["random", "targeted"])],
++             "M_comm_bytes", True, True, None),
+         ]
+-        for name, frame, metric, failure_model, range_model in model_inputs:
++        sensitivity_conditions = {"nominal", "targeted"}
++        if (analysis_data["N"].nunique() == 1
++                and sensitivity_conditions.issubset(set(analysis_data["failure_condition"]))):
++            sensitivity_reference = reference[
++                reference["failure_condition"].isin(sensitivity_conditions)
++            ]
++            sensitivity_mission = mission[
++                mission["failure_condition"].isin(sensitivity_conditions)
++            ]
++            sensitivity_cost, _ = matched_complete(
++                sensitivity_reference, "C_fail"
++            )
++            sensitivity_range = analysis_data[
++                (analysis_data["strategy"] == "decentralized")
++                & analysis_data["R_c"].isin([4, 8, 16])
++                & analysis_data["failure_condition"].isin(sensitivity_conditions)
++            ]
++            sensitivity_range_mission, _ = matched_ranges(
++                sensitivity_range, "T_mission"
++            )
++            sensitivity_range_cost, _ = matched_ranges(
++                sensitivity_range, "C_fail"
++            )
++            condition_levels = ("nominal", "targeted")
++            model_inputs.extend([
++                ("sensitivity_mission", sensitivity_mission, "T_mission", True, False,
++                 condition_levels),
++                ("sensitivity_failure_cost", sensitivity_cost, "C_fail", True, False,
++                 condition_levels),
++                ("sensitivity_distance", sensitivity_reference, "D_total", True, False,
++                 condition_levels),
++                ("sensitivity_completion", sensitivity_reference, "R_comp", True, False,
++                 condition_levels),
++                ("sensitivity_range_mission", sensitivity_range_mission, "T_mission", True, True,
++                 condition_levels),
++                ("sensitivity_range_failure_cost", sensitivity_range_cost, "C_fail", True, True,
++                 condition_levels),
++                ("sensitivity_range_completion", sensitivity_range, "R_comp", True, True,
++                 condition_levels),
++                ("sensitivity_range_bytes", sensitivity_range, "M_comm_bytes", True, True,
++                 condition_levels),
++            ])
++        for name, frame, metric, failure_model, range_model, condition_levels in model_inputs:
+             try:
+-                model = factorial_model(frame, metric, failure=failure_model, range_model=range_model)
++                model = factorial_model(
++                    frame, metric, failure=failure_model, range_model=range_model,
++                    failure_conditions=condition_levels,
++                )
+             except InsufficientDesign as error:
+                 model_status[name] = {"status": "insufficient_design", "reason": str(error)}
+             else:
++                if model.diagnostics["rank_fallback_required"]:
++                    model = aligned_rank_model(
++                        frame, metric, failure=failure_model, range_model=range_model,
++                        failure_conditions=condition_levels,
++                    )
+                 models[name] = (model, failure_model)
+                 model_status[name] = {
+-                    "status": "rank_fallback_required" if model.diagnostics["rank_fallback_required"] else "ok",
++                    "status": ("aligned_rank_transform" if model.diagnostics.get("aligned_rank_fallback_used")
++                               else "ok"),
+                     **model.diagnostics,
+                 }
+     args.output.mkdir(parents=True, exist_ok=False)
+     data.to_csv(args.output / "paired_trials.csv", index=False)
++    injection_audit.to_csv(args.output / "failure_injection_audit.csv", index=False)
+     descriptive_table(reference, mission, failure_cost).to_csv(args.output / "descriptive.csv", index=False)
+     pd.concat([mission_audit, failure_audit, range_mission_audit, range_cost_audit]).to_csv(
+         args.output / "matched_seed_exclusions.csv", index=False
+     )
+-    write_figures(reference, mission, data, args.output / "figures")
++    write_figures(reference, mission, analysis_data, args.output / "figures")
+     if args.inferential:
+         from drone_swarm_sim.inference import coordinator_comparisons, paired_comparisons, residual_figure
+ 
+diff --git a/simulator/src/drone_swarm_sim/comms.py b/simulator/src/drone_swarm_sim/comms.py
+index af83172..53efac5 100644
+--- a/simulator/src/drone_swarm_sim/comms.py
++++ b/simulator/src/drone_swarm_sim/comms.py
+@@ -44,6 +44,22 @@ def breadth_first_tree(graph: nx.Graph, source: int) -> dict[int, int | None]:
+     return parents
+ 
+ 
++def breadth_first_forest(graph: nx.Graph, sources: list[int]) -> dict[int, int | None]:
++    """Return deterministic parents for a forest rooted at the given sources."""
++    roots = sorted(set(sources))
++    if not roots or any(source not in graph for source in roots):
++        raise ValueError("sources must be non-empty nodes in the communication graph")
++    parents: dict[int, int | None] = {source: None for source in roots}
++    queue = deque(roots)
++    while queue:
++        node = queue.popleft()
++        for neighbor in sorted(graph.neighbors(node)):
++            if neighbor not in parents:
++                parents[neighbor] = node
++                queue.append(neighbor)
++    return parents
++
++
+ def route(graph: nx.Graph, source: int, destination: int) -> list[int]:
+     parents = breadth_first_tree(graph, source)
+     if destination not in parents:
+diff --git a/simulator/src/drone_swarm_sim/inference.py b/simulator/src/drone_swarm_sim/inference.py
+index 7c281a6..87ddce1 100644
+--- a/simulator/src/drone_swarm_sim/inference.py
++++ b/simulator/src/drone_swarm_sim/inference.py
+@@ -1,6 +1,8 @@
+ """Factorial models and paired comparisons for validated reference trials."""
+ 
+ import math
++import subprocess
++import tempfile
+ from dataclasses import dataclass
+ from itertools import combinations
+ from pathlib import Path
+@@ -33,25 +35,34 @@ class FactorialResult:
+ 
+ 
+ def _fit(frame: pd.DataFrame, metric: str, failure: bool, log_transform: bool,
+-         range_model: bool) -> FactorialResult:
++         range_model: bool, failure_conditions: tuple[str, ...] | None) -> FactorialResult:
+     factor = "R_c" if range_model else "strategy"
+-    factors = [factor, "N"] + (["failure_condition"] if failure else [])
++    if "N" not in frame or frame["N"].nunique() == 0:
++        raise InsufficientDesign("at least one swarm size is required")
++    include_size = frame["N"].nunique() > 1
++    factors = [factor] + (["N"] if include_size else [])
++    if failure:
++        factors.append("failure_condition")
+     columns = factors + ["seed", metric]
+     data = frame[columns].dropna().copy()
+     expected = {4, 8, 16} if range_model else set(STRATEGIES)
+-    if set(data[factor]) != expected or data["N"].nunique() < 2 or data["seed"].nunique() < 2:
++    if set(data[factor]) != expected or data["seed"].nunique() < 2:
+         raise InsufficientDesign(
+-            "all three comparison levels, at least two swarm sizes and two seeds are required"
++            "all comparison levels and at least two seeds are required"
+         )
+-    if failure and set(data["failure_condition"]) != {"random", "targeted"}:
+-        raise InsufficientDesign("random and targeted failures are both required")
++    if failure:
++        expected_conditions = set(failure_conditions or ("random", "targeted"))
++        if set(data["failure_condition"]) != expected_conditions:
++            raise InsufficientDesign(f"failure conditions {sorted(expected_conditions)} are required")
+     values = data[metric].to_numpy(dtype=float)
+     if not np.isfinite(values).all():
+         raise ValueError(f"{metric} contains non-finite values")
+     if log_transform and (values <= 0).any():
+         raise ValueError(f"{metric} cannot be log-transformed because it contains non-positive values")
+     data["response"] = np.log(values) if log_transform else values
+-    terms = f"C({factor}) * C(N)"
++    terms = f"C({factor})"
++    if include_size:
++        terms += " * C(N)"
+     if failure:
+         terms += " * C(failure_condition)"
+     specification = ols(f"response ~ {terms} + C(seed)", data=data)
+@@ -81,6 +92,7 @@ def _fit(frame: pd.DataFrame, metric: str, failure: bool, log_transform: bool,
+     diagnostics = {
+         "metric": metric, "model": "failure" if failure else "nominal",
+         "comparison_factor": factor,
++        "size_factor_included": include_size,
+         "observations": len(data), "seeds": int(data["seed"].nunique()),
+         "transformation": "log" if log_transform else "none",
+         "shapiro_p": shapiro, "shapiro_sample_size": len(test_residuals),
+@@ -93,19 +105,111 @@ def _fit(frame: pd.DataFrame, metric: str, failure: bool, log_transform: bool,
+ 
+ 
+ def factorial_model(frame: pd.DataFrame, metric: str, *, failure: bool = False,
+-                    range_model: bool = False) -> FactorialResult:
++                    range_model: bool = False,
++                    failure_conditions: tuple[str, ...] | None = None) -> FactorialResult:
+     """Fit Type II ANOVA, retrying time/distance on a log scale when needed."""
+-    result = _fit(frame, metric, failure, False, range_model)
++    result = _fit(frame, metric, failure, False, range_model, failure_conditions)
+     if not result.diagnostics["assumptions_pass"] and metric in ("T_mission", "D_total"):
+         if (result.observations[metric] > 0).all():
+             raw_diagnostics = result.diagnostics
+-            result = _fit(frame, metric, failure, True, range_model)
++            result = _fit(frame, metric, failure, True, range_model, failure_conditions)
+             result.diagnostics["raw_shapiro_p"] = raw_diagnostics["shapiro_p"]
+             result.diagnostics["raw_levene_p"] = raw_diagnostics["levene_p"]
+     result.diagnostics["rank_fallback_required"] = not result.diagnostics["assumptions_pass"]
+     return result
+ 
+ 
++def aligned_rank_model(frame: pd.DataFrame, metric: str, *, failure: bool = False,
++                       range_model: bool = False,
++                       failure_conditions: tuple[str, ...] | None = None) -> FactorialResult:
++    """Fit the planned ARTool mixed-effects ANOVA when parametric assumptions fail."""
++    baseline = _fit(frame, metric, failure, False, range_model, failure_conditions)
++    factor = baseline.diagnostics["comparison_factor"]
++    include_size = baseline.diagnostics["size_factor_included"]
++    include_failure = failure
++    r_source = r"""
++args <- commandArgs(trailingOnly = TRUE)
++if (length(args) != 5) stop("expected input, output, factor, size flag, and failure flag")
++if (!requireNamespace("ARTool", quietly = TRUE)) stop("R package ARTool is required")
++data <- read.csv(args[[1]], stringsAsFactors = FALSE, check.names = FALSE)
++factor_name <- args[[3]]
++include_size <- identical(args[[4]], "true")
++include_failure <- identical(args[[5]], "true")
++data$seed <- factor(data$seed)
++data[[factor_name]] <- factor(data[[factor_name]])
++fixed_terms <- factor_name
++if (include_size) {
++  data$N <- factor(data$N)
++  fixed_terms <- paste(fixed_terms, "N", sep = " * ")
++}
++if (include_failure) {
++  data$failure_condition <- factor(data$failure_condition)
++  fixed_terms <- paste(fixed_terms, "failure_condition", sep = " * ")
++}
++model_formula <- as.formula(paste("response ~", fixed_terms, "+ (1 | seed)"))
++model <- ARTool::art(model_formula, data = data)
++result <- as.data.frame(stats::anova(model))
++result$term <- rownames(result)
++output <- data.frame(
++  term = result$term,
++  df = result[["Df"]],
++  df_residual = result[["Df.res"]],
++  F = result[["F value"]],
++  p_value = result[["Pr(>F)"]]
++)
++utils::write.csv(output, args[[2]], row.names = FALSE)
++"""
++    with tempfile.TemporaryDirectory(prefix="drone-swarm-art-") as directory:
++        root = Path(directory)
++        input_path = root / "observations.csv"
++        output_path = root / "anova.csv"
++        observations = baseline.observations.copy()
++        observations["response"] = observations["response"].astype(float)
++        columns = ["seed", factor] + (["N"] if include_size else [])
++        if include_failure:
++            columns.append("failure_condition")
++        columns.append("response")
++        observations[columns].to_csv(input_path, index=False)
++        script_path = root / "aligned_rank.R"
++        script_path.write_text(r_source, encoding="utf-8")
++        command = [
++            "Rscript", "--vanilla", str(script_path), str(input_path), str(output_path), factor,
++            str(include_size).lower(), str(include_failure).lower(),
++        ]
++        try:
++            subprocess.run(command, check=True, capture_output=True, text=True)
++        except FileNotFoundError as error:
++            raise RuntimeError("aligned-rank fallback requires Rscript and the R package ARTool") from error
++        except subprocess.CalledProcessError as error:
++            detail = error.stderr.strip() or error.stdout.strip() or str(error)
++            raise RuntimeError(f"ARTool aligned-rank fallback failed: {detail}") from error
++        if not output_path.is_file():
++            raise RuntimeError("ARTool completed without producing its ANOVA table")
++        table = pd.read_csv(output_path)
++    required = {"term", "df", "df_residual", "F", "p_value"}
++    if not required.issubset(table.columns) or table.empty:
++        raise RuntimeError("ARTool returned an invalid ANOVA table")
++    table = table.set_index("term")
++    if not np.isfinite(table[["df", "df_residual", "F", "p_value"]].to_numpy(dtype=float)).all():
++        raise RuntimeError("ARTool returned non-finite ANOVA results")
++    table["partial_eta_squared"] = (
++        table["F"] * table["df"] / (table["F"] * table["df"] + table["df_residual"])
++    )
++    interactions = [term for term in table.index if factor in term and ":" in term]
++    significant = any(float(table.loc[term, "p_value"]) < 0.05 for term in interactions)
++    diagnostics = {
++        **baseline.diagnostics,
++        "analysis_method": "ARTool",
++        "rank_fallback_required": False,
++        "aligned_rank_fallback_used": True,
++        "significant_comparison_interaction": significant,
++        "artool_random_effect": "seed",
++    }
++    return FactorialResult(
++        table, diagnostics, baseline.fitted, baseline.residuals, baseline.observations, significant,
++    )
++
++
+ def _rank_biserial(differences: np.ndarray) -> float:
+     values = differences[differences != 0]
+     if not len(values):
+@@ -186,7 +290,9 @@ def paired_comparisons(result: FactorialResult, *, failure: bool = False) -> pd.
+     """Compare strategies by cell only after a significant, diagnostically valid interaction."""
+     columns = ["N"] + (["failure_condition"] if failure else [])
+     records: list[dict[str, Any]] = []
+-    if not result.interactions_significant or not result.diagnostics["assumptions_pass"]:
++    if (not result.interactions_significant
++            or (not result.diagnostics["assumptions_pass"]
++                and result.diagnostics.get("analysis_method") != "ARTool")):
+         return pd.DataFrame()
+     data = result.observations
+     factor = result.diagnostics.get("comparison_factor", "strategy")
+diff --git a/simulator/src/drone_swarm_sim/strategies/decentralized.py b/simulator/src/drone_swarm_sim/strategies/decentralized.py
+index 6924c08..85ab77e 100644
+--- a/simulator/src/drone_swarm_sim/strategies/decentralized.py
++++ b/simulator/src/drone_swarm_sim/strategies/decentralized.py
+@@ -8,7 +8,12 @@ import networkx as nx
+ import numpy as np
+ from numpy.typing import NDArray
+ 
+-from drone_swarm_sim.comms import MessageCounter, communication_graph, route
++from drone_swarm_sim.comms import (
++    MessageCounter,
++    breadth_first_forest,
++    communication_graph,
++    route,
++)
+ from drone_swarm_sim.sensing import SensingConfig
+ from drone_swarm_sim.strategies.base import AllocationStrategy
+ from drone_swarm_sim.world import Scenario
+@@ -56,6 +61,14 @@ class Decentralized(AllocationStrategy):
+     lease_expirations: dict[int, list[int]] = field(default_factory=dict)
+     information: dict[int, FloatArray] = field(init=False)
+     information_vectors: dict[int, FloatArray] = field(init=False)
++    evidence_counts: dict[int, NDArray[np.int64]] = field(init=False)
++    evidence_vectors: dict[int, FloatArray] = field(init=False)
++    _source_ids: tuple[int, ...] = field(init=False)
++    _source_indices: dict[int, int] = field(init=False)
++    _sent_evidence_counts: dict[tuple[int, int], dict[tuple[int, int], int]] = field(default_factory=dict)
++    _dirty_evidence: dict[int, set[tuple[int, int]]] = field(init=False)
++    _information_neighbors: dict[int, set[int]] = field(init=False)
++    _evidence_predecessors: dict[int, dict[tuple[int, int], int]] = field(init=False)
+     _pending_completions: dict[tuple[int, int], tuple[Entry, FloatArray]] = field(default_factory=dict)
+     _last_heard: dict[tuple[int, int], int] = field(default_factory=dict)
+     _silent_neighbors: set[tuple[int, int]] = field(default_factory=set)
+@@ -78,12 +91,27 @@ class Decentralized(AllocationStrategy):
+             for drone_id in self.scenario.active_ids
+         }
+         self.routes = {drone_id: [] for drone_id in self.scenario.active_ids}
++        self._source_ids = tuple(sorted(self.scenario.active_ids))
++        self._source_indices = {drone_id: index for index, drone_id in enumerate(self._source_ids)}
++        self._dirty_evidence = {drone_id: set() for drone_id in self.scenario.active_ids}
++        self._information_neighbors = {drone_id: set() for drone_id in self.scenario.active_ids}
++        self._evidence_predecessors = {drone_id: {} for drone_id in self.scenario.active_ids}
++        targets = len(self.scenario.targets)
++        sources = len(self._source_ids)
+         self.information = {
+-            drone_id: np.zeros((len(self.scenario.targets), 2, 2))
++            drone_id: np.zeros((targets, 2, 2))
+             for drone_id in self.scenario.active_ids
+         }
+         self.information_vectors = {
+-            drone_id: np.zeros((len(self.scenario.targets), 2))
++            drone_id: np.zeros((targets, 2))
++            for drone_id in self.scenario.active_ids
++        }
++        self.evidence_counts = {
++            drone_id: np.zeros((targets, sources), dtype=np.int64)
++            for drone_id in self.scenario.active_ids
++        }
++        self.evidence_vectors = {
++            drone_id: np.zeros((targets, sources, 2))
+             for drone_id in self.scenario.active_ids
+         }
+ 
+@@ -119,17 +147,72 @@ class Decentralized(AllocationStrategy):
+ 
+     def information_round(self, scenario: Scenario, step: int) -> None:
+         graph = communication_graph(scenario, self.radius)
+-        matrices = {drone: self.information[drone].copy() for drone in graph}
+-        vectors = {drone: self.information_vectors[drone].copy() for drone in graph}
++        counts = {drone: self.evidence_counts[drone] for drone in graph}
++        vectors = {drone: self.evidence_vectors[drone] for drone in graph}
++        received: dict[int, list[tuple[int, int, int, int, float, float]]] = {
++            drone: [] for drone in graph
++        }
++        next_dirty = {drone: set() for drone in graph}
+         for drone in sorted(graph):
+-            for neighbor in sorted(graph.neighbors(drone)):
+-                self.messages.send("consensus", {
+-                    "sender": drone, "recipient": neighbor, "step": step, "kind": "information",
+-                    "information": matrices[drone].tolist(), "vector": vectors[drone].tolist(),
+-                })
+-                weight = 1.0 / (1 + max(graph.degree[drone], graph.degree[neighbor]))
+-                self.information[drone] += weight * (matrices[neighbor] - matrices[drone])
+-                self.information_vectors[drone] += weight * (vectors[neighbor] - vectors[drone])
++            neighbors = sorted(graph.neighbors(drone))
++            new_neighbors = set(neighbors) - self._information_neighbors[drone]
++            keys_to_send = set(self._dirty_evidence[drone])
++            if new_neighbors:
++                keys_to_send.update(
++                    (int(target), int(source))
++                    for target, source in np.argwhere(counts[drone] > 0)
++                )
++            for neighbor in neighbors:
++                sent = self._sent_evidence_counts.setdefault((drone, neighbor), {})
++                updates = []
++                for target, source_index in sorted(keys_to_send):
++                    count = int(counts[drone][target, source_index])
++                    source_id = self._source_ids[source_index]
++                    key = (target, source_id)
++                    if count <= sent.get(key, 0):
++                        continue
++                    if self._evidence_predecessors[drone].get((target, source_index)) == neighbor:
++                        continue
++                    updates.append([
++                        target, source_id, count,
++                        float(vectors[drone][target, source_index, 0]),
++                        float(vectors[drone][target, source_index, 1]),
++                    ])
++                    sent[key] = count
++                if updates:
++                    self.messages.send("consensus", {
++                        "sender": drone, "recipient": neighbor, "step": step,
++                        "kind": "information", "contributions": updates,
++                    })
++                    received[neighbor].extend((drone, *update) for update in updates)
++            for target, source_index in self._dirty_evidence[drone]:
++                count = int(counts[drone][target, source_index])
++                if not neighbors or any(
++                    self._sent_evidence_counts.get((drone, neighbor), {}).get(
++                        (target, self._source_ids[source_index]), 0
++                    ) < count
++                    for neighbor in neighbors
++                ):
++                    next_dirty[drone].add((target, source_index))
++            self._information_neighbors[drone] = set(neighbors)
++        for drone, updates in received.items():
++            changed = False
++            for sender, target, source_id, count, sum_x, sum_y in updates:
++                source_index = self._source_indices[int(source_id)]
++                target = int(target)
++                if count <= self.evidence_counts[drone][target, source_index]:
++                    continue
++                self.evidence_counts[drone][target, source_index] = int(count)
++                self.evidence_vectors[drone][target, source_index] = [sum_x, sum_y]
++                next_dirty[drone].add((target, source_index))
++                self._evidence_predecessors[drone][(target, source_index)] = sender
++                self._sent_evidence_counts.setdefault((drone, sender), {})[
++                    (target, int(source_id))
++                ] = int(count)
++                changed = True
++            if changed:
++                self._refresh_information(drone)
++            self._dirty_evidence[drone] = next_dirty[drone]
+         for drone in sorted(graph):
+             for target, entry in self.tables[drone].items():
+                 if entry.status == "assigned" and entry.owner == drone:
+@@ -171,20 +254,45 @@ class Decentralized(AllocationStrategy):
+             rounds += 1
+             previous = {drone_id: table.copy() for drone_id, table in self.tables.items()
+                         if drone_id in graph}
+-            changed = False
+-            for drone_id in sorted(graph.nodes):
+-                for neighbor in sorted(graph.neighbors(drone_id)):
+-                    self.messages.send("consensus", {
+-                        "sender": drone_id, "recipient": neighbor, "step": step, "round": rounds,
+-                        "table": {str(target): entry.payload() for target, entry in previous[drone_id].items()},
+-                    })
+-                for target, current in previous[drone_id].items():
++            updates_by_edge: dict[tuple[int, int], dict[int, Entry]] = {}
++            for component in nx.connected_components(graph):
++                nodes = sorted(component)
++                children_by_holders: dict[tuple[int, ...], dict[int, list[int]]] = {}
++                for target in range(len(self.scenario.targets)):
+                     winner = max(
+-                        (previous[neighbor][target] for neighbor in [drone_id, *sorted(graph.neighbors(drone_id))]),
++                        (previous[drone][target] for drone in nodes),
+                         key=Entry.priority,
+                     )
+-                    self.tables[drone_id][target] = winner
+-                    changed |= winner != current
++                    stale = [drone for drone in nodes if previous[drone][target] != winner]
++                    if not stale:
++                        continue
++                    holders = tuple(
++                        drone for drone in nodes if previous[drone][target] == winner
++                    )
++                    if holders not in children_by_holders:
++                        children = {drone: [] for drone in nodes}
++                        for child, parent in breadth_first_forest(graph, list(holders)).items():
++                            if parent is not None:
++                                children[parent].append(child)
++                        children_by_holders[holders] = children
++                    children = children_by_holders[holders]
++                    for sender in nodes:
++                        if previous[sender][target] != winner:
++                            continue
++                        for recipient in children[sender]:
++                            if previous[recipient][target] != winner:
++                                updates_by_edge.setdefault((sender, recipient), {})[target] = winner
++            for (sender, recipient), entries in sorted(updates_by_edge.items()):
++                self.messages.send("consensus", {
++                    "sender": sender, "recipient": recipient, "step": step, "round": rounds,
++                    "table": {str(target): entry.payload() for target, entry in entries.items()},
++                })
++            changed = False
++            for (_, recipient), entries in updates_by_edge.items():
++                for target, winner in entries.items():
++                    if winner.priority() > self.tables[recipient][target].priority():
++                        self.tables[recipient][target] = winner
++                        changed = True
+             if not changed:
+                 break
+         self.consensus_rounds.append(rounds)
+@@ -259,9 +367,20 @@ class Decentralized(AllocationStrategy):
+         entry = self.tables[drone_id][target_id]
+         if entry.status == "completed":
+             return
++        source_index = self._source_indices[drone_id]
++        self.evidence_counts[drone_id][target_id, source_index] += 1
++        self.evidence_vectors[drone_id][target_id, source_index] += observation
++        self._dirty_evidence[drone_id].add((target_id, source_index))
++        self._evidence_predecessors[drone_id].pop((target_id, source_index), None)
++        self._refresh_information(drone_id)
++
++    def _refresh_information(self, drone_id: int) -> None:
+         precision = 1 / self.sensing.sigma**2
+-        self.information[drone_id][target_id] += precision * np.eye(2)
+-        self.information_vectors[drone_id][target_id] += precision * observation
++        counts = self.evidence_counts[drone_id].sum(axis=1)
++        self.information[drone_id] = counts[:, None, None] * precision * np.eye(2)
++        self.information_vectors[drone_id] = (
++            self.evidence_vectors[drone_id].sum(axis=1) * precision
++        )
+ 
+     def complete(self, drone_id: int, target_id: int) -> None:
+         entry = self.tables[drone_id][target_id]

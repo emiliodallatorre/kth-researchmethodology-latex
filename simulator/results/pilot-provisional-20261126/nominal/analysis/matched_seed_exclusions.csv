@@ -1,0 +1,10 @@
+N,failure_condition,seeds_total,seeds_included,seeds_excluded,metric
+5,nominal,5,5,0,T_mission
+10,nominal,5,5,0,T_mission
+20,nominal,5,5,0,T_mission
+5,nominal,5,5,0,range_T_mission
+10,nominal,5,5,0,range_T_mission
+20,nominal,5,5,0,range_T_mission
+5,nominal,5,5,0,range_C_fail
+10,nominal,5,5,0,range_C_fail
+20,nominal,5,5,0,range_C_fail
