@@ -144,6 +144,13 @@ def test_nominal_pilot_example_covers_the_planned_grid():
     assert BatchConfig.from_dict(json.loads(json.dumps(asdict(config)))) == config
 
 
+def test_failure_pilot_example_covers_all_conditions_with_the_progress_trigger():
+    path = Path(__file__).resolve().parents[1] / "configs" / "pilot-failure.example.json"
+    config = BatchConfig.from_dict(json.loads(path.read_text(encoding="utf-8")))
+    assert len(list(trial_configs(config))) == 300
+    assert config.failure_trigger == "progress" and config.d_max is None
+
+
 def test_resume_preserves_completed_rows_and_rejects_mismatched_configuration(tmp_path, monkeypatch):
     config = BatchConfig.from_dict(small_config())
     version = CodeVersion("0123456789abcdef", False)

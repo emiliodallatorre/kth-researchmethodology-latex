@@ -40,6 +40,7 @@ All keys are in `research-plan/II2202-research-plan.bib`. Verify each source bef
 - `gerkey2002murdoch`: auctions with contract monitoring for online failure recovery
 - `dias2006`, `khamis2015`: market-based multi-robot coordination surveys
 - `tavares2022`: decentralized auctions combined with consensus in ad-hoc topologies
+- The consensus-based auction (CBAA) of Choi, Brunet, and How, "Consensus-based decentralized auctions for robust task allocation", IEEE Transactions on Robotics, 2009, is the closest model of the implemented protocol. It is not yet in the bibliography; verify the publisher's details before citing it
 - `gerkey2004`, `aziz2022`: MRTA taxonomy and centralized versus decentralized trade-offs
 - `reynolds1987`: flocking rules used by the upstream movement model
 
@@ -50,7 +51,8 @@ All keys are in `research-plan/II2202-research-plan.bib`. Verify each source bef
 - Swarm sizes `N ∈ {5, 10, 20}`
 - Initial positions from `World.random_swarm(config, N, seed)`, shifted 10 units left. Each drone has a stable integer ID `0..N-1`
 - Acceleration combines task seeking with separation, alignment, and cohesion, matching the research-plan model `a = w_t a_task + w_s a_sep + w_a a_align + w_c a_cohesion`. Keep the upstream safety layer
-- Tune `seek_weight`, `alignment_weight`, and `cohesion_weight` in the pilot so drones reliably reach targets; freeze them before the main experiment and report them in the appendix
+- The upstream seek term is an undamped spring, so drones orbit their targets and idle drones keep moving. The project adapter therefore applies linear velocity damping, `v ← v·exp(−damping_rate·dt)`, before each upstream step. `damping_rate` is a movement parameter (provisional 1.0) frozen with the others
+- Tune `seek_weight`, `alignment_weight`, `cohesion_weight`, and `damping_rate` in the pilot so drones reliably reach targets; freeze them before the main experiment and report them in the appendix
 - A drone with a task seeks its current target. An idle drone seeks the position where it became idle, so it hovers rather than drifts toward neighbors
 - Failed drones are removed from the active `SwarmState`. Maintain an explicit mapping from active-array index to stable drone ID
 - Collisions: two active drones closer than `2 * collision_radius` (0.5 units with upstream defaults). Count collision events and track the minimum pairwise distance
@@ -68,7 +70,7 @@ The research plan defines task completion as localizing a point of interest to a
 - A drone within sensing radius `R_s` of an incomplete target obtains one observation `z = x_k + ε`, `ε ~ N(0, σ² I)`, per simulation step
 - Any active drone may observe any incomplete target in range, not only the assigned owner. Whether those observations count depends on the strategy's fusion model
 - Noise realizations must be identical across strategies: derive each observation from `numpy.random.default_rng([seed, drone_id, target_id, step])`
-- For non-cooperative and central fusion, the fused estimate is the mean of the observations available at the fusion point. Its standard uncertainty is `σ / sqrt(n)`. The task completes when this uncertainty is at most the threshold `u*`, that is, when `n ≥ ceil((σ / u*)²)`. Decentralized information consensus uses the conservative rule below
+- For non-cooperative and central fusion, the fused estimate is the mean of the observations available at the fusion point. Its standard uncertainty is `σ / sqrt(n)`. The task completes when this uncertainty is at most the threshold `u*`, that is, when `n ≥ ceil((σ / u*)²)`. Decentralized fusion pools the observations the owner has received, with the same threshold
 - **Proposed default:** `R_s = 1.0`, `σ = 0.5`, `u* = 0.1` (25 observations, about 2 s of dwell)
 - Fusion point by strategy:
   - Non-cooperative: each drone fuses only its own observations of its own assigned targets
@@ -87,9 +89,9 @@ The research plan defines task completion as localizing a point of interest to a
 
 - Every active drone emits a heartbeat every `h` seconds. A drone or the station declares another drone failed after not hearing from it for `τ` seconds
 - **Proposed default:** `h = 0.4 s` (5 steps), `τ = 3h`
-- Count every message and its payload size as UTF-8 bytes of compact JSON with sorted keys. Message types: `heartbeat`, `state_report`, `assignment`, `completion`, `announce`, `bid`, `award`, `consensus`, `observation`
-- Multi-hop messages count one transmission per graph hop
-- Report `M_comm` as total messages and bytes, also normalized per task
+- Count every message and its payload size as UTF-8 bytes of compact JSON with sorted keys. Message types: `heartbeat`, `state_report`, `assignment`, `completion`, `consensus` (assignment table entries), and `evidence` (observation summaries)
+- Two conventions are recorded: point-to-point messages (one per sender and recipient) and radio transmissions (a local broadcast heard by all neighbors counts once, carrying the union of what the sender has for them; a point-to-point message is one transmission)
+- Report `M_comm` as total messages and bytes, also normalized per task, under both conventions
 
 ## Allocation strategies
 
@@ -101,80 +103,81 @@ The research plan defines task completion as localizing a point of interest to a
 
 ### Centralized baseline
 
-- A central station receives a `state_report` from every active drone at each heartbeat period, containing position, status, and new observations
-- At each planning event, the station globally matches idle drones to pending targets by Euclidean distance with `linear_sum_assignment`, then sends one `assignment` per matched drone
+- A central station receives a `state_report` from every active drone at each heartbeat period, containing position, cumulative flown distance, status, and new observations
+- At each planning event, the station globally matches idle drones to pending targets with `linear_sum_assignment`, using the shared battery-weighted cost (see below) with the reported flown distance, then sends one `assignment` per matched drone
 - Planning events: mission start, a task completion, and a drone declared failed after silence of `τ`
 - A failed drone's task returns to the pending set only after the station detects it
 - While the station is active it is the only fusion point and declares completions; after station loss drones use their own observations, including observations collected before the loss
 
+### Task cost
+
+- Both the centralized matching and the decentralized bids use `cost = distance / max(1 − d_flown / d_max, 0.05)`, where `d_flown` is the drone's cumulative flight distance and `d_max` a nominal flight range. Drones never stop because of the battery
+- `d_max` is calibrated as twice the longest per-drone flight distance in a nominal pilot run with the battery term disabled (`d_max = null`), then frozen
+
 ### Decentralized auction with consensus
 
-The protocol follows the research plan: task announcement, bid computation, winner selection with a lease, consensus verification, and heartbeat-based failure recovery.
+The protocol is a single-assignment consensus-based auction in the style of CBAA, following the research-plan phases of bidding, winner agreement, leases, and re-auction after failure. Every decision a drone makes depends only on its own state and on messages it has received.
 
-- Every drone knows all target positions at mission start and maintains a local assignment table: `task_id → (status, epoch, owner, bid, lease_renewed_at)`. `epoch` starts at 0 and increments each time the task is re-auctioned after being orphaned
-- **Announcement:** at mission start and at each heartbeat period, in each connected component, the active drone nearest to each locally unassigned or orphaned task announces it to its component by flooding
-- **Bid computation:** each active drone in the component bids the marginal flight distance of appending the task to its current route: the distance from the end of its route, or its current position when idle, to the task. This includes current workload through route length. Battery enters the bid as decided in Phase 2
-- **Winner selection and award:** the announcer selects the lowest bid, breaking ties by lowest drone ID, and floods an `award`. The award is a lease that the owner renews in each heartbeat
-- **Consensus verification (max-consensus):** following the winning-bid consensus in `tavares2022`, each table entry is reduced with a max operation over a fixed total order. Entry priority key, compared lexicographically: `(completed, epoch, -bid, -owner_id, lease_renewed_at)`, so completed status dominates, then the newest auction epoch, then the lowest bid, then the lowest drone ID, then the newest lease renewal for the same owner
-  - At each heartbeat period, run synchronous max-consensus rounds over deterministic breadth-first forests rooted at the drones that hold each maximum entry. A sender batches only changed entries for its tree children; each transmission advances one graph hop, and unchanged entries are not retransmitted
-  - The current implementation selects the maximum and forest roots using component-wide table knowledge without counting how that knowledge is obtained. It is an unresolved communication-accounting limitation, not yet a validated distributed protocol
-  - Repeat rounds until no entry changes in a round, which takes at most the diameter of the connected component. Record the number of rounds per heartbeat period
-  - Because max is idempotent, commutative, and associative, all drones in a connected component then hold the same winner for every task, which gives conflict-free assignment within the component
-  - A drone that is no longer the consensus winner of a task drops that task from its route
-- **Failure recovery:** if a task lease is not renewed within `τ`, any drone holding that table entry marks it orphaned, and the task is re-auctioned at the next announcement round with its epoch incremented, so the new award outranks the stale entry in max-consensus
-- Disconnected components may assign the same task independently. Consensus resolves these conflicts when components reconnect; count them as conflicts rather than suppressing them
-- Process announcements in task ID order within a round
-- Record auction rounds, re-auctions, conflicts detected, and conflicts resolved
+- Every drone knows all target positions at mission start and keeps a local table `task_id → (status, epoch, owner, bid, lease_step)`. `epoch` starts at 0 and increments each time a task is reopened after its lease expires
+- **Capacity:** each drone holds at most one task, matching the centralized strategy
+- **Bidding:** each step, a drone without a task computes the shared cost from its current position to every task in its own table that is pending, or held by another drone with a worse `(bid, owner)` in the same epoch, and claims the cheapest one (ties by task ID) by writing `(assigned, epoch, self, cost, step)` into its own table
+- **Consensus (max-consensus, `tavares2022`):** each step, a drone sends each current neighbor one `consensus` message with the entries that neighbor is not known to hold, based on what the two drones last exchanged; a new link starts with a full exchange. Receivers keep the entry with the higher priority `(completed, epoch, −bid, −owner, lease_step)`. Because max is idempotent, commutative and associative, all drones in a connected component converge to the same winner for every task
+- **Outbid:** a drone whose table no longer names it as the owner of its task drops the task and bids again in the next step
+- **Lease renewal:** at each heartbeat an owner updates `lease_step` and lowers its bid to its current cost when smaller (bids never increase, so the renewal keeps winning the max-consensus); the renewed entry spreads by gossip
+- **Failure recovery:** a drone that sees an assigned entry whose lease is at least `τ` old marks the task pending with `epoch + 1`, which outranks the stale entry wherever it spreads; any idle drone may then claim it
+- **Completion:** the owner completes a task when its pooled evidence reaches the threshold; the completed entry spreads like any other change
+- **Evidence:** drones exchange source-tagged cumulative observation summaries with neighbors each step (see open question 3)
+- Disconnected components may claim the same task independently; consensus resolves this when they reconnect. Lease expiries of drones that are still alive (disconnections) are counted as false re-auctions rather than suppressed
+- Record claims, outbids, re-auctions, false and failure-caused re-auctions, steps with duplicate claims, and recovery latency
 
 ## Failure conditions
 
 - **Nominal:** no failure
-- **Random:** one drone, selected with `numpy.random.default_rng([seed, 7])`, fails at `T_f`
-- **Targeted:** the highest-degree drone in the initial communication graph at `R_c = 8` fails at `T_f`, with ties broken by most remaining assigned targets in a nominal non-cooperative reference trial at `T_f`, then lowest drone ID. The common reference preserves paired failure selection across strategies and ranges
-- **Coordinator:** the centralized station fails at `T_f`. Afterwards there are no state reports, central fusion, or station assignments; drones fall back to local fusion of their own observations and can still complete targets (see open question 2). The non-cooperative and decentralized strategies have no coordinator, so this condition equals nominal operation for them. Report it separately from the random-versus-targeted model
-- The failed drone is the same for every strategy and range in a matched trial. A failed drone stops, leaves the communication graph, and cannot receive tasks
-- If the mission finishes before `T_f`, do not inject the failure; flag the trial as `failure_injected = false`
-- **Proposed default for `T_f`:** per swarm size, the median time, over pilot nominal runs of all strategies, at which one third of tasks are complete, rounded to a simulation step
+- **Random:** one drone, selected with `numpy.random.default_rng([seed, 7])`
+- **Targeted:** the highest-degree drone in the initial communication graph at `R_c = 8`, with ties broken by the smallest sum of distances to the other drones, then the lowest drone ID. The selection uses only the initial scenario, so every strategy and range loses the same drone in a matched trial
+- **Coordinator:** the centralized station fails. Afterwards there are no state reports, central fusion, or station assignments; drones fall back to local fusion of their own observations and can still complete targets. The non-cooperative and decentralized strategies have no coordinator, so this condition equals nominal operation for them. Report it separately from the random-versus-targeted model
+- A failed drone stops, leaves the communication graph, and cannot receive tasks
+- **Trigger:** each failure is injected at the start of the first step after the trial has recorded `ceil(K/3)` completed tasks, so all strategies are exposed at the same mission progress. A fixed-step trigger remains available for tests and demos
+- If a mission never reaches the threshold, the failure is not injected; flag the trial as `failure_injected = false`. The observed injection step and time are recorded
 - **Proposed default run limit:** per swarm size, three times the longest nominal completion time in the pilot
 
 ## Trial loop
 
 Run each step in this order:
 
-1. Inject scheduled failures at the current time
-2. At heartbeat periods: exchange heartbeats, state reports, and assignment consensus messages; run failure detection
-3. Run allocation events for the strategy
-4. Set `World.task_targets` from each active drone's current target or hover point
-5. Call `World.step()`
-6. Accumulate distance, check collisions, and record minimum separation
-7. Collect observations, run one decentralized information consensus round, and mark completions; advance each owner's route
-8. Stop when every target is complete or the run limit is reached
+1. Inject the failure if its trigger is due
+2. At heartbeat periods: exchange heartbeats, state reports, and lease renewals; run failure detection and lease expiry
+3. Set `World.task_targets` from each active drone's current target or hover point
+4. Apply velocity damping and call `World.step()`
+5. Accumulate distance, check collisions, and record minimum separation
+6. Collect observations; for the decentralized strategy, exchange evidence, complete owned tasks, bid, and run one consensus round
+7. Stop when every target is complete or the run limit is reached
 
 ## Experiment design
 
 - Factors: strategy (3), swarm size (3), failure condition (4), and communication range (3, decentralized only)
 - Simulation units: 5 per seed (`non_cooperative`, `centralized`, and `decentralized` at each of three ranges) × 3 sizes × 4 failure conditions
 - Main experiment: seeds 0–29, paired across all strategies
-- Pilot: seeds 100–104 on all conditions. Use it to tune and freeze movement weights, `T_f`, the run limit, sensing parameters, and heartbeat parameters
+- Pilot: seeds 100–104 on all conditions. Use it to tune and freeze movement weights, damping, the run limit, sensing parameters, heartbeat parameters, and `d_max`
 - Power check from the research plan: estimate the standard deviation of paired differences for `T_mission`, `C_fail`, and `R_comp`; recompute the seeds needed to detect `d = 0.5` with two-sided α = 0.05 and power 0.80. If more than 30 seeds are needed, increase the count within the compute budget and document the justification
 - Sensitivity sweeps: at `N = 10`, nominal and targeted failure, 10 seeds, vary one parameter at a time around the frozen values: `σ`, `R_s`, `τ`, and `seek_weight`. Report them in an appendix
 
 ## Recorded data
 
-One CSV row per trial, at `simulator/results/trials.csv`:
+One CSV row per trial:
 
-- Identifiers: seed, `N`, strategy, `R_c`, failure condition, failed drone ID, `failure_injected`, code version (Git commit), configuration hash
-- `completed`, `T_mission` (empty when incomplete), `R_comp = completed tasks / K`, `D_total` (sum of active-drone path lengths up to completion or failure)
+- Identifiers: seed, `N`, strategy, `R_c`, failure condition, trigger and threshold, observed failure step and time, failed drone ID, `failure_injected`, code version (Git commit), configuration hash
+- `completed`, `T_mission` (empty when incomplete), `R_comp = completed tasks / K`, `D_total` (sum of active-drone path lengths), and the distance and time at the last completion
 - Workload CV: sample standard deviation divided by mean of completed tasks per drone active at the end; empty with fewer than two active drones or zero mean
-- `M_comm` messages and bytes, total and per task, plus counts by message type
+- `M_comm` messages and bytes, total and per task, under both counting conventions, plus counts by message type
 - Localization RMSE and the number of tasks contributing to it
 - Duplicate local completions after station loss
 - Collision count, minimum pairwise distance, safety-layer overrides
-- Auction rounds, re-auctions, conflicts, and failure-detection latency
+- Claims, outbids, re-auctions, false and failure-caused re-auctions, duplicate-claim steps, failure-detection latency, and recovery latency
 
-Time-stamped event logs per trial, as JSON Lines: task assignments, observations summary, completions, messages, auction events, heartbeats, failures, and detections. Store trajectories every 5 steps as compressed NumPy files. Event logs and trajectories are regenerable and are not committed.
+Time-stamped event logs per trial, as JSON Lines: assignments, claims, outbids, orphaned tasks, observation summaries, completions, messages, heartbeats, failures, and detections. Store trajectories every 5 steps as compressed NumPy files. Event logs and trajectories are regenerable and are not committed.
 
-`C_fail = (T_failure - T_nominal) / T_nominal` is computed during analysis by pairing on strategy, `N`, seed, and `R_c`, only when both runs complete.
+`C_fail = (T_failure - T_nominal) / T_nominal` is computed during analysis by pairing on strategy, `N`, seed, and `R_c`, only when both runs complete. `D_total` is analyzed, like `T_mission`, only on matched seeds where all compared runs complete.
 
 ## Statistical analysis
 
@@ -251,67 +254,15 @@ simulator/
 
 Commit each self-contained step with a conventional commit message, as described in `AGENTS.md`.
 
-## Local session handoff
-
-The headless simulator, all three allocation strategies, failure conditions,
-recording, batch runner, and analysis scaffolding are implemented. The batch
-runner supports resuming clean-code batches and the analysis checks completeness
-for batches with a `batch.json` descriptor. CI is configured for pushes and pull
-requests. These features are an implementation foundation, not validation of
-the experiment.
-
-The offline browser replay is implemented; see `README.md` for export
-commands. It plays back recorded positions and events without changing the
-headless simulator. Use it to assess movement, target localization, allocation,
-and failure recovery with the user before tuning the pilot settings.
-
-The remaining experimental work is planned in [Remaining work](#remaining-work).
-
-`configs/pilot-nominal.example.json` is a provisional nominal-only candidate,
-not the complete pilot or a frozen configuration. In one exploratory scenario
-with seed 100, 20 drones, decentralized range 16, and seek/alignment/cohesion
-weights 1.0/0.1/0.05, 37 of 40 tasks completed within 3,000 steps at sensing
-radius 1.0, while all 40 completed in 1,904 steps at radius 1.2. This single
-comparison does not validate either setting. The cloud pilot was stopped early;
-its partial output is outside the repository, is not a completed dataset, and
-predates the metadata required for resume. Start a new local pilot.
-
-For long batches, use a committed simulator version and a clean source and
-dependency tree. Resume with the same configuration, commit, and recording mode;
-an interrupted trial is rerun and its orphaned recordings are retained. Run
-outputs are not a substitute for reviewed experimental settings. Information
-already shared through decentralized consensus remains with survivors after a
-failure or ownership change; information held only by a failed drone is lost.
-Network disconnection can still be mistaken for failure.
-
 ## Current status
 
-Updated 2026-11-26 after implementing source-tagged fusion and analysis safeguards:
+Updated 2026-11-26 after the simulator fixes:
 
-- Station-loss local fallback, source-tagged information fusion, battery-aware decentralized bids with provisional `d_max = 100`, and the targeted-failure workload tie-break are implemented
-- The source-tagged fusion implementation is covered by focused tests. It replaces the prior Metropolis averaging because averaging diluted precision as the connected component grew. Neighbors exchange changed cumulative evidence; receivers merge by source and observation count, and suppress immediate reverse echoes, preventing repeated consensus messages from double-counting observations
-- Assignment max-consensus sends changed entries over deterministic breadth-first forests, and the full simulator suite passes with 138 tests
-- The consensus forest currently relies on unaccounted component-wide winner knowledge. The auction also selects the nearest announcer using component-wide positions and uses graph-derived paths and flood trees without accounting for their discovery. Decentralized communication costs must not be used as validated protocol overhead until these assumptions are resolved
-- A bounded N=20 diagnostic completed 40/40 targets in 2,091 steps with no collisions; sparse updates reduced communication from 1.09 GB to 40.3 MB and runtime from 42.4 to 7.9 seconds. This diagnostic is not pilot evidence
-- The analysis now excludes scheduled random/targeted/coordinator failures that were not injected, preserves no-coordinator strategies as nominal controls for coordinator loss, audits skipped injections, and supports single-size factorial analyses for the planned sensitivity batches
-- The analysis invokes the planned R ARTool mixed-effects fallback when parametric assumptions fail. Running that fallback requires `Rscript` and the `ARTool` R package
-- The targeted-failure tie-break counts remaining targets from a nominal non-cooperative reference run up to `T_f`, so every strategy loses the same drone in a matched trial. Report this as a deviation from the plain "most assigned targets" wording
-- Unresolved decentralized limitations: information held only by a failed drone is lost, and a disconnection is indistinguishable from a failure
-- The committed nominal pilot predates source-tagged fusion. Its 75 trials are useful for diagnosing the prior implementation, not as pilot evidence for the current algorithm
-- A later provisional dirty-code nominal pilot completed 75/75 missions with zero recorded collisions. A matched 300-trial pilot also had zero recorded collisions; its decentralized targeted-failure condition had one incomplete mission in 45. These pilots do not validate the current communication accounting
-- Candidate failure steps for N=5/10/20 are 198/252/163, with run limits 2514/3633/8028. At those failure steps, centralized missions finished before injection in 4/5, 4/5, and 1/5 seeds respectively. No random or targeted mission-time seed remains fully matched across all strategies, owing to skipped injections and incomplete missions. Review any change to the timing rule before the main batch
-- The largest observed nominal per-drone flight distance was about 353, suggesting `d_max` about 706 under the planned twice-maximum rule versus the provisional 100. This change affects bids and requires renewed pilot validation
-- The paired power check suggests 34 pairs for a standardized effect of 0.5 in a simple paired test, compared with the planned 30 seeds. Nominal completion-rate cells have zero variance, so their required seed count cannot be estimated from these data
-- Prior quick check, nominal, seeds 100–101, 1500 steps, `R_s = 1.2`, completion rate under Metropolis averaging:
-
-| `N` | Centralized | Decentralized before Phase 2 | Decentralized after Phase 2 |
-|---|---|---|---|
-| 5 | 1.0 | 0.0 | 0.0 |
-| 10 | 0.85–0.95 | 0.0 | 0.0 |
-| 20 | 1.0 | 0.45–0.50 | 0.20–0.40 |
-
-- Remaining Phase 1 checks: investigate the incomplete decentralized failure case and establish an implementable, accounted-for decentralized communication protocol before a clean repeat pilot
-- Numba is implemented ahead of the pilot: compiled pairwise distances support collision and communication checks, and a compiled range kernel supports sensing. Tests compare against scalar references and recorded trials were compared with the pre-Numba implementation
+- The simulator, the three strategies, all failure conditions, recording, the batch runner, and the analysis are implemented; the full test suite passes
+- Decisions 10–13 below are implemented: progress-triggered failures, the consensus-based decentralized auction with capacity one, the shared battery-weighted cost, and velocity damping in the movement adapter
+- The provisional pilot in `results/pilot-provisional-20261126/` predates these fixes and is superseded; it documents why the fixes were needed
+- Pilot settings (movement weights, damping, sensing, heartbeat, timeout, `d_max`, run limits, and seed count) remain provisional until a clean pilot is reviewed and approved
+- `WORK-QUEUE.md` lists the remaining validation, pilot, and batch steps
 
 ### Numba profiling and timing
 
@@ -370,65 +321,22 @@ uv run python -m cProfile -s cumulative -m drone_swarm_sim --seed 100 --drones 2
 
 ## Remaining work
 
-This section covers the simulator, experiment, and statistical work still needed to answer RQ1 and RQ2. Report work, including figures and the interpretation of H1 and H2, is out of scope here. Each phase ends with a check; do not start the next phase until the check passes or the user accepts the deviation.
-
-### Phase 1: validate behavior with the replay
-
-- Record nominal trials with seeds 100–104 for `N ∈ {5, 10, 20}` and all three strategies, using the provisional settings in `configs/pilot-nominal.example.json`
-- Review representative replays with the user: movement toward targets, hovering when idle, sensing and localization, allocation changes, and recovery after random, targeted, and coordinator failure
-- Investigate and fix any behavior that looks wrong before tuning; add a focused test for each fixed bug
-- Check: nominal missions complete without collisions for all three swarm sizes, which is the research-plan milestone that remains open
-
-### Phase 2: resolve open decisions
-
-- The [open questions](#open-questions) that affect the code are answered; implement decisions 2 and 3: the station-loss local fallback in the centralized strategy and explicit consensus fusion in the decentralized strategy, each with focused tests
-- Close the two deviations the user chose to fix, with focused tests:
-  - Battery in bids (formula confirmed by the user): each drone tracks a battery fraction `b = 1 - d_flown / D_max`, where `d_flown` is its cumulative flight distance and `D_max` is a nominal flight range. Decentralized bids become marginal distance divided by `max(b, 0.05)`. Drones never stop because of battery. `D_max` is a configuration parameter with a provisional default of 100 distance units; the pilot sets it to twice the longest per-drone flight distance in nominal runs, and it is frozen with the other parameters
-  - Targeted failure: keep the highest-degree drone in the initial graph at `R_c = 8`, and break ties by most assigned targets at `T_f`, then lowest drone ID
-- Several random dropouts stay out of scope
-- Review the decentralized limitations listed in the handoff: fused observations not transferred after an ownership change, buffered observations lost on failure, and disconnection mistaken for failure
-- Check: every decision is recorded in this plan, and the code and tests match it
-
-### Phase 3: pilot
-
-- Tune movement weights, `R_s`, `σ`, `u*`, `h`, `τ`, and `D_max` so missions complete reliably without collisions; record each change and its reason
-- Run the nominal pilot from a clean, committed version, then derive candidate failure steps and run limits with `drone_swarm_sim.experiments.pilot`
-- Run the failure pilot with random, targeted, and coordinator conditions on seeds 100–104
-- Profile one `N = 20` trial with Numba enabled and estimate the main-batch wall-clock time against the agreed compute budget
-- Run the power check with `drone_swarm_sim.analysis.summary --power-check` on the pilot data for `T_mission`, `C_fail`, and `R_comp`
-- Check: the number of seeds is justified, the batch fits the compute budget, and the user approves the settings
-
-### Phase 4: freeze the configuration
-
-- Write `configs/main.json` with seeds 0 to at least 29, all strategies, swarm sizes, communication ranges, and failure conditions, and the tuned parameters
-- Write `configs/sensitivity-base.json` and `configs/sensitivity-values.json` around the frozen values
-- Commit the configurations and tag the simulator version used for the main batch
-- Check: a short dry run of the main configuration with one seed completes and passes the analysis completeness check
-
-### Phase 5: main experiment and sensitivity sweeps
-
-- Run the main batch from the tagged, clean version without `--record`; resume with `--resume` after interruptions
-- Record a small subset of trials separately for replay inspection of surprising results
-- Generate and run the sensitivity configurations with `drone_swarm_sim.experiments.sensitivity`, each in its own output directory
-- Check: every planned trial is present, all rows share one commit and configuration, and no run is dirty
-
-### Phase 6: statistical analysis
-
-- Run `drone_swarm_sim.analysis.summary` with `--inferential` on the main batch and on each sensitivity batch
-- If any model violates parametric assumptions, the analysis runs the chosen ARTool aligned-rank mixed-effects ANOVA; verify the fallback against an environment with R and ARTool installed
-- Check: the 95% confidence intervals are narrow enough to separate the strategies; if not, discuss adding seeds with the user
+See `WORK-QUEUE.md`.
 
 ## Known deviations from the research plan
 
 Each must be stated in the final report.
 
 - The simulator builds on an existing open-source package instead of being written from scratch
-- Messages have no loss or latency
-- Decentralized fusion now exchanges versioned, source-specific cumulative information summaries to reconstruct pooled observation evidence without double counting. Changed summaries propagate one neighbor hop per simulation step; direct reverse echoes and empty messages are suppressed. This replaces the earlier conservative Metropolis-average implementation and changes communication payloads and experimental outcomes
-- Assignment max-consensus sends changed table entries over deterministic breadth-first forests instead of retransmitting full tables over every edge. The winner and synchronous hop-by-hop convergence are preserved, but selecting the forest requires unaccounted component-wide knowledge, so communication measurements are not yet validated
+- Velocity damping is added to the upstream movement model so drones settle at targets instead of orbiting them
+- Messages have no loss or latency, and the centralized station reaches every drone regardless of distance
+- The decentralized strategy is a single-assignment consensus-based auction (CBAA style) instead of an announce, bid, and award protocol: bids are written locally and winners agreed by neighbor-to-neighbor max-consensus, so no drone uses information it has not received
+- Each decentralized drone holds one task at a time, as in the centralized strategy
+- Decentralized fusion exchanges versioned, source-specific cumulative observation summaries to reconstruct pooled evidence without double counting
+- Failures are triggered by mission progress (after one third of the tasks) rather than at a fixed time
 - Only one drone fails in the random condition, rather than several dropouts
-- Targeted failure picks the most central drone, using workload in a common nominal non-cooperative reference only to break ties, rather than allowing either criterion alone or using each strategy's own workload
-- Battery affects only bids; drones do not run out of energy
+- Targeted failure picks the most central drone in the initial graph, with ties broken by distance spread and ID, rather than by workload
+- Battery affects only costs, for both the centralized and decentralized strategies; drones do not run out of energy
 - Kernel compilation uses Numba for profiled hot spots; Taichi is not used
 - Continuous delivery from tagged versions is not implemented; results are traceable through the recorded commit and configuration hash
 
@@ -438,8 +346,8 @@ Ask the user before relying on these. The defaults let work continue until answe
 
 1. **Coordinator condition for non-centralized strategies:** decided: treat it as nominal, because these strategies have no coordinator
 2. **Behavior after station loss:** decided: drones fall back to local fusion of their own observations and can still complete targets. After finishing its assigned targets, a drone pursues the nearest target it does not know to be completed; duplicated work is allowed and counted
-3. **Distributed fusion:** decided and implemented as source-tagged cumulative evidence exchange. Each drone stores per-target cumulative information matrices and vectors indexed by observation-source drone, along with each source's observation count. Changed summaries propagate one neighbor hop per simulation step. Recipients replace a source summary only when its count is newer and do not echo it immediately to the sender, preventing repeated messages from double-counting observations. Messages are counted only when they carry changed entries. New links exchange previously learned summaries. A target completes when the owner's pooled information reaches `1 / u*²`; completion is flooded. Evidence held only by a failed drone is lost unless already shared
-4. **Sensing, heartbeat, and battery parameters:** confirm the proposed `R_s`, `σ`, `u*`, `h`, `τ`, and `D_max` after the pilot
+3. **Distributed fusion:** decided and implemented as source-tagged cumulative evidence exchange. Each drone stores per-target cumulative observation sums and counts indexed by observation-source drone. Changed summaries propagate one neighbor hop per simulation step. Recipients replace a source summary only when its count is newer and do not echo it immediately to the sender, preventing repeated messages from double-counting observations. Messages are counted only when they carry changed entries. New links exchange previously learned summaries. A target completes when the owner's pooled information reaches `1 / u*²`; completion spreads through the assignment consensus. Evidence held only by a failed drone is lost unless already shared
+4. **Sensing, heartbeat, and battery parameters:** confirm the proposed `R_s`, `σ`, `u*`, `h`, `τ`, `d_max`, and `damping_rate` after the pilot
 5. **Smallest effect of interest:** decided: `d = 0.5`, from the research plan
 6. **Compute budget:** decided: the main batch may run over full nights on the user's laptop. If that is not enough, fan out trials in parallel on Modal CPU containers. GPU use is considered only if the simulator is rewritten in vectorized form, which is not planned
 7. **Aligned rank transform ANOVA:** decided: use R's ARTool package (Wobbrock et al., 2011; Elkin et al., 2021), called from the analysis on exported data. R is needed only if a model reports `rank_fallback_required`
@@ -450,4 +358,4 @@ Ask the user before relying on these. The defaults let work continue until answe
 12. **Decentralized capacity:** decided (2026-11-26): one task per drone, matching the centralized strategy; the unlimited route queue is removed from the research configuration
 13. **Battery-weighted cost:** decided (2026-11-26): both centralized and decentralized use `distance / max(1 - d_flown / d_max, 0.05)`, with `d_max` calibrated from a pilot run with the battery term disabled
 
-The fixes that implement decisions 10–13 are planned step by step in `WORK-QUEUE.md`. Until they are implemented, the sections above describe the previous implementation.
+Decisions 10–13 are implemented and described in the sections above.

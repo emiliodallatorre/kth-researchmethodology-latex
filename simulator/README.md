@@ -1,11 +1,16 @@
 # Drone task-allocation simulator
 
-This is an early foundation for the simulation in `PLAN.md`. It uses
-the pinned upstream point-mass dynamics, deterministic scenarios and sensing,
-non-cooperative and centralized baselines, and a decentralized auction with
-component-local consensus. Its default movement, sensing, heartbeat and timeout
-parameters are provisional and have not been tuned or validated for the
-experiment. A short run may not complete its mission.
+A reproducible 2D simulation that compares non-cooperative, centralized, and
+decentralized consensus-based task allocation in a drone swarm that localizes
+stationary targets, under nominal operation and drone or coordinator failure.
+`PLAN.md` is the design brief and `WORK-QUEUE.md` tracks remaining work.
+
+Movement, sensing, heartbeat, timeout, damping and battery parameters are
+provisional until the pilot settings are approved. Defaults are engineering
+values: with default movement and no damping, a short run may not complete its
+mission. Use the pilot configurations in `configs/` for realistic settings.
+
+## Setup
 
 From `simulator/`, install dependencies and run the checks with:
 
@@ -14,295 +19,233 @@ uv sync --locked
 uv run pytest
 ```
 
-Numba compiles the simulator's distance and sensing kernels on first use and
-caches them for later runs. First-run startup therefore takes longer than a
-warm trial. NetworkX still handles communication-graph semantics.
+Numba compiles the distance and sensing kernels on first use and caches them,
+so the first run starts more slowly than later ones. NetworkX handles
+communication-graph semantics.
 
-Run one nominal trial and print a JSON summary:
+## Code layout
+
+| Package | Contents |
+|---|---|
+| `drone_swarm_sim.sim` | Scenario and upstream dynamics adapter (`world`), compiled kernels, sensing, communication graph and message accounting (`comms`), shared task cost (`costs`), failure selection and triggers (`failures`), metrics, recording, and the trial loop (`trial`) |
+| `drone_swarm_sim.strategies` | `non_cooperative`, `centralized`, and the `decentralized` package (`auction` and `evidence`) |
+| `drone_swarm_sim.experiments` | Batch runner (`batch`), pilot calibration (`pilot`), sensitivity configurations (`sensitivity`) |
+| `drone_swarm_sim.analysis` | Descriptive analysis and figures (`summary`), factorial models and paired tests (`inference`) |
+| `drone_swarm_sim.visualization` | Browser replay (`replay`) and failure-recovery video (`video`) |
+| `drone_swarm_sim.demos` | Illustrative arrival and strike demos; not research strategies |
+
+## Run one trial
+
+Print a JSON summary of one nominal trial:
 
 ```sh
 uv run python -m drone_swarm_sim --seed 0 --drones 5 --steps 100
 ```
 
-For a centralized trial with a targeted failure after 20 steps:
+A decentralized trial with communication radius 4, damping, and a targeted
+failure after one third of the tasks are complete:
 
 ```sh
-uv run python -m drone_swarm_sim --strategy centralized --seed 0 --drones 5 --steps 100 --failure targeted --failure-step 20
+uv run python -m drone_swarm_sim --strategy decentralized --communication-radius 4 --seed 100 --drones 5 --steps 3000 --damping-rate 1 --failure targeted
 ```
 
-For the decentralized strategy, select its communication radius in simulation
-units:
+`--failure-step` injects at a fixed step instead. `--d-max` enables the
+battery-weighted cost; it is disabled when omitted.
+
+## Simulation model
+
+### Movement
+
+Drones follow the pinned upstream point-mass dynamics (`dt = 0.08`, maximum
+speed 2.5) with separation, alignment, cohesion, a seek term toward the
+current target, and a collision-avoidance safety layer. The upstream seek term
+is an undamped spring, so a drone can orbit a target indefinitely. The
+`damping_rate` parameter adds linear drag, `v ← v·exp(−rate·dt)`, before each
+upstream step, so drones settle at their target or hover point. It is applied
+in this project's adapter; the upstream package is unmodified. An idle drone
+seeks the position where it became idle.
+
+### Sensing and completion
+
+A drone within the sensing radius of an incomplete target obtains one
+observation per step with Gaussian noise. Noise realizations depend only on
+seed, drone, target and step, so they are identical across strategies. A task
+is complete when the fused estimate reaches the uncertainty threshold, which
+for isotropic noise means `ceil((σ / u*)²)` observations.
+
+### Task cost
+
+Centralized matching and decentralized bids use the same cost:
+`distance / max(1 − d_flown / d_max, 0.05)`. `d_max` is a nominal flight range;
+`null` (the default) disables the battery term. Drones never stop because of
+the battery. The centralized station uses the flown distance from each drone's
+last state report.
+
+### Strategies
+
+- **Non-cooperative:** each target is assigned at start to the drone with the
+  fewest targets (ties by distance, then ID). Each drone visits its targets in
+  nearest-next order and fuses only its own observations. No messages, no
+  recovery
+- **Centralized:** every heartbeat, each drone sends a state report with its
+  position, flown distance and buffered observations to a station that reaches
+  every drone. The station fuses observations, declares completions, and
+  matches idle drones to pending targets with `linear_sum_assignment`, one task
+  per drone. A drone silent for the timeout is declared failed and its task
+  returns to the pending set. After station loss, each drone fuses its own
+  observations and pursues the nearest target it does not know is complete;
+  repeated local completions are recorded as `duplicate_completions`
+- **Decentralized consensus-based auction** (single assignment, CBAA style):
+  - every drone keeps a table `task → (status, epoch, owner, bid, lease_step)`
+  - a drone without a task claims the cheapest task in its own table that is
+    pending, or held by another drone with a worse bid in the same epoch
+  - each step, a drone sends each neighbor the table entries that neighbor is
+    not known to hold; receivers keep the entry with the highest priority
+    `(completed, epoch, −bid, −owner, lease_step)`
+  - a drone whose table no longer names it as owner of its task drops it
+    (an outbid) and bids again in the next step
+  - every heartbeat, an owner renews its lease and lowers its bid to its
+    current cost if that is smaller; the change spreads by the same gossip
+  - a drone that sees a lease older than the timeout marks the task pending in
+    the next epoch, which outranks the stale entry, and the task is reclaimed
+  - observations are shared as source-tagged cumulative summaries: each step a
+    drone sends neighbors the summaries that changed; receivers keep the
+    newest count per source, so nothing is double counted. The owner completes
+    the task when its pooled evidence reaches the threshold
+  - no drone uses information it has not received; a disconnection is
+    indistinguishable from a failure, and the resulting expiries of live
+    owners are counted as `false_reauctions`
+
+Messages are delivered instantly and without loss within the communication
+graph, whose edges join drones within the communication radius.
+
+### Failures
+
+Conditions are `nominal`, `random`, `targeted` and `coordinator`. By default a
+failure is triggered by mission progress: it is injected at the start of the
+first step after the trial has recorded `ceil(K/3)` completed tasks, so every
+strategy is exposed at the same mission progress. A fixed-step trigger is
+available for tests and demos. The failed drone is chosen from the initial
+scenario, identically for all strategies: random uses `default_rng([seed, 7])`;
+targeted takes the highest-degree drone in the initial graph at radius 8, with
+ties broken by the smallest sum of distances to the other drones, then by the
+lowest ID. Coordinator loss affects only the centralized strategy; for the
+others the condition is a nominal control. A mission that never reaches the
+threshold is not injected and is flagged `failure_injected = false`.
+
+## Recorded metrics
+
+Each trial row records, among others:
+
+- `T_mission` (empty when incomplete), `R_comp`, `D_total`, and the distance
+  and time at the last completion (`D_last_completion`, `T_last_completion`)
+- the trigger, threshold, observed `failure_step` and `failure_time`, and the
+  failed drone
+- workload per drone and its coefficient of variation, localization RMSE
+- `M_comm_messages` and `M_comm_bytes`, counting one message per sender and
+  recipient, and `M_comm_transmissions` and `M_comm_transmission_bytes`,
+  counting each local broadcast once; counts by message type
+- decentralized diagnostics: `claims`, `outbids`, `reauctions`,
+  `false_reauctions`, `failure_reauctions`, `duplicate_claim_steps` (summed
+  over steps, tasks claimed by more than one drone), `detection_latency` and
+  `recovery_latency` (from the failure until the failed drone's task is
+  reclaimed; empty if the failed drone held no task)
+- collisions (new pairwise encounters below the collision distance), minimum
+  separation, and safety-layer overrides
+
+## Run a batch
 
 ```sh
-uv run python -m drone_swarm_sim --strategy decentralized --communication-radius 4 --seed 0 --drones 5 --steps 100 --failure targeted --failure-step 20
+uv run python -m drone_swarm_sim.experiments.batch --config configs/reference.json --output results/reference
 ```
 
-Failure conditions are `nominal`, `random`, `targeted`, and `coordinator`.
-Non-nominal conditions require a zero-based `--failure-step`. Random and
-targeted selections use the same initial state and seed for all strategies.
-For targeted degree ties, the remaining assigned workload at the failure step
-comes from a nominal non-cooperative reference trial, keeping the failed drone
-paired across strategies and ranges; remaining ties use the lowest drone ID.
-The coordinator condition leaves the non-cooperative and decentralized
-strategies unchanged.
-Centralized observations are buffered until the next state report; unsent
-observations from a failed drone are lost. Silence is checked at heartbeat
-steps, so detection may occur later than the timeout. The default heartbeat
-and timeout are five and fifteen simulation steps, respectively.
-After station loss, each drone fuses its own observations, including those
-collected before the loss, and pursues the nearest target it does not know
-is complete when idle. Completions are not communicated; repeated local
-completions are recorded as `duplicate_completions`.
-
-Decentralized drones add observations to source-specific cumulative information
-matrices and vectors. Each step, a drone sends changed observation summaries to
-current neighbors; receivers keep the newest count from each source, so repeated
-messages and reconnecting components do not count the same observation twice.
-The owner's pooled estimate completes a target when the smallest information
-eigenvalue reaches `1 / uncertainty²`, then floods the completion. New links
-exchange previously learned summaries. Ownership changes retain each drone's
-local estimate. Information already shared survives a failure, while
-information held only by the failed drone is lost. Component disconnection can
-still be mistaken for failure because silence and failure are indistinguishable.
-The reported detection latency is the first observed heartbeat silence or lease
-expiry after an injected failure, and can be null when neither is observed.
-Decentralized bids divide marginal route distance by `max(1 - distance / d_max,
-0.05)`. `d_max` defaults to 100 simulation distance units and is configurable
-in batch JSON or with `--d-max`; drones continue flying after that distance.
-The `distance_by_drone` result records the cumulative distances used for
-pilot calibration.
-Conflict counts record tasks with different known owners when components
-reconnect. Consensus round counts include the final unchanged round needed to
-detect convergence; for disconnected graphs, the count is the maximum across
-components.
-
-`mission_time` is null when the step limit is reached before every task is
-localized. Collision counts represent new pairwise encounters below the
-collision threshold, not the number of steps spent in contact. The idle
-position is a seek target, not a guarantee of stationary flight.
-Localization RMSE uses the Euclidean position error over completed targets.
-Workload credits the task owner at completion and includes surviving drones
-only. Centralized completions without an assigned owner are counted separately
-as unattributed, rather than assigning credit to an arbitrary observer.
-
-The trial API optionally accepts a JSON Lines event sink and a trajectory
-recorder. Trajectories contain positions and velocities indexed by stable drone
-ID, sampled initially, every five steps, and at the final step; failed drones
-are represented by NaN after removal. Event records use simulation steps and
-times. Recording is disabled unless requested.
-
-Run the short, provisional batch configuration with:
-
-```sh
-uv run python -m drone_swarm_sim.experiments.batch --config configs/reference.json --output results
-```
+A batch configuration lists seeds, swarm sizes, strategies, failure
+conditions, communication radii and maximum steps per swarm size, and may set
+`failure_trigger` (`progress` or `step`, with `failure_steps` per size),
+`movement`, `damping_rate`, `sensing`, `heartbeat_steps`, `timeout_steps` and
+`d_max`. The batch writes `trials.csv`, `configurations.jsonl` with each trial's
+full parameters and SHA-256 configuration hash, and `batch.json`. Every row
+records the Git commit and whether simulator source or dependency files were
+dirty; dirty runs are not reproducible from the commit alone. Existing output
+is never overwritten.
 
 Add `--record` to write JSON Lines events and compressed trajectories under
-`results/events/` and `results/trajectories/`. The batch writes `trials.csv` and
-`configurations.jsonl`, which records each trial's full effective parameters and
-SHA-256 configuration hash, and `batch.json`, which records the batch settings.
-Each row also records the Git commit and whether simulator source or dependency
-files were dirty at batch start. Dirty runs are not reproducible from the commit
-alone. A new batch refuses to overwrite existing batch output.
+`events/` and `trajectories/`. Resume an interrupted clean-code batch with
+`--resume` (and `--record` if it was used); this requires the same
+configuration and commit, and malformed partial records make resumption fail.
 
-To resume an interrupted batch, use the same command with `--resume` (and
-`--record` if it was originally enabled). Resumption requires the original
-configuration and Git commit, with clean simulator source and dependency files.
-Completed trials are retained; interrupted trials are rerun, and any orphaned
-recording files are preserved under their original names. A batch lock prevents
-concurrent writers. Malformed or partially written records cause resumption to
-fail rather than being silently discarded. Older batches without `batch.json`
-cannot be resumed. Partial output must not be treated as a completed batch.
+## Pilot and calibration
 
-The reference configuration is a short engineering check, not a pilot or a
-frozen experiment configuration. For other batches, supply explicit seeds,
-swarm sizes, strategies, failure conditions, maximum steps and, for failure
-conditions, failure steps by swarm size. `movement`, `sensing`,
-`heartbeat_steps` and `timeout_steps` may be specified in the JSON file.
-Communication messages and bytes per task are divided by the total number of
-planned targets, including incomplete ones.
-
-## Replay a recorded trial
-
-Record a fresh reference batch in a separate directory, then export its
-centralized targeted-failure trial as an interactive HTML file:
-
-```sh
-uv run python -m drone_swarm_sim.experiments.batch --config configs/reference.json --output results/recorded-reference --record
-uv run python -m drone_swarm_sim.visualization.replay --batch results/recorded-reference --trial 4
-```
-
-Open `results/recorded-reference/replay-4.html` in a browser. The file works
-offline without a server. Select a different trial by its one-based data row
-in `trials.csv` (not counting the header). Use `--output` to choose a different
-HTML path; existing files are not overwritten. Batches run without `--record`
-contain no data for replay.
-
-Play, pause, adjust playback speed, or scrub through recorded samples. The
-map shows movement, assigned targets, observation activity by drone, completed
-targets and their fused estimates, and failure markers. The event list
-includes the recorded steps for assignment changes, localizations, failures,
-and detections. Positions are not interpolated between samples. The
-visualizer does not run or modify the simulation.
-
-## Export a failure and recovery video
-
-Run a recorded decentralized trial with a mid-flight drone failure, then render
-an MP4 showing the cartoon failure burst, actual re-auction awards, assignment
-links, and localization progress:
-
-```sh
-uv run python -m drone_swarm_sim.experiments.batch --config configs/failure-video.example.json --output results/failure-video-single-task --record
-uv run python -m drone_swarm_sim.visualization.video --batch results/failure-video-single-task --output results/failure-video-single-task/failure-video.mp4
-```
-
-FFmpeg must be installed. The example uses the provisional pilot movement and
-sensing parameters, five drones, ten targets, and a seeded random failure at
-step 60. The example opts into `max_tasks_per_drone: 1`, so each drone bids for
-one unfinished task at a time instead of allowing one drone to queue many
-targets. All five drones initially receive different targets. Seed 100 removes
-drone 2 mid-flight. Surviving drones detect silence or expired leases; when a
-survivor finishes its current task, the expired task takes priority over new
-work in the next auction.
-
-This capacity limit is a demonstration variant, not a change to the agreed
-research method. Omitting `max_tasks_per_drone` retains the existing unlimited
-route queues and original bidding formula. The effective capacity is recorded
-in the batch configuration and its hash; do not pool the variant with the
-existing pilot results. Surviving drones remain operational after completing
-tasks. The burst and short playback pauses are presentation effects only.
-
-The video command also accepts `--trial` for another one-based batch row.
-Older drone-failure recordings without the exact failure position must be
-rerun before video export. Completion is shown from recorded events, not
-assumed from reaching a target.
-
-## Render an arrival demo
-
-Generate a separate illustrative simulation and an MP4 with a small cartoon
-burst when each drone reaches its target:
-
-```sh
-uv run python -m drone_swarm_sim.demos.arrival --output results/arrival-demo/arrival-demo.mp4
-```
-
-FFmpeg must be installed. The default is 20 drones and 20 targets, with seed
-100. A one-to-one minimum-distance assignment is made initially. The demo
-uses the upstream dynamics with seek weight 1 and alignment/cohesion weights
-0, plus velocity damping at rate 1.5 per simulation time unit to allow arrival
-instead of sustained oscillation. Each drone is removed from the simulated swarm when it gets within 0.2
-simulation units of its target. The burst is only a visual effect and does
-not affect other drones. A JSON sidecar records all arrivals. Existing output
-is not overwritten, and an incomplete simulation raises an error.
-
-This is not one of the research strategies: arrival replaces localization,
-there is one target per drone, and no consensus or failure experiment runs.
-The research trial behavior and batch results are unchanged.
-
-## Render a strike demo with mid-air failures
-
-Generate an illustrative auction demo where each drone is consumed when it
-reaches its target and some drones fail before arriving:
-
-```sh
-uv run python -m drone_swarm_sim.demos.strike --output results/strike-demo/strike-demo.mp4
-```
-
-The default is 11 targets, 13 drones and 3 mid-air failures at steps 40, 80
-and 120, with seed 100. Each free drone may win at most one target, and
-greedy single-item auctions award the lowest-distance bid first. Initially the
-two spare drones hold position. A seeded random assigned drone fails at each
-failure step, and its target is re-auctioned to the free drones. Once the
-spares are used, a failed drone's target has no free bidder and stays unhit,
-because every other drone is committed to its own target. With the defaults,
-10 of 11 targets are hit. The movement settings match the arrival demo, and a
-JSON sidecar records every award, failure, strike and unassigned target.
-
-This is not one of the research strategies and does not use localization,
-consensus or heartbeat-based failure detection.
-
-## Analyze a batch
-
-Prepare paired failure costs, descriptive summaries, seed-exclusion counts and
-figures from a completed batch:
-
-```sh
-uv run python -m drone_swarm_sim.analysis.summary --input results/trials.csv --output results/analysis
-```
-
-Add `--inferential` to fit the planned Type II factorial ANOVAs, block on seed,
-save residual diagnostics, and run Holm-corrected paired comparisons when a
-strategy interaction is significant. The coordinator condition is compared
-against nominal separately. Communication-radius effects are modeled
-separately within the decentralized strategy, including transmitted bytes.
-Mission-time and failure-cost radius comparisons require matched seeds across
-all three planned radii. Effect-size intervals are deterministic percentile
-bootstrap intervals. Models with insufficient data are marked in
-`models/status.json`. Single-size sensitivity batches are analyzed without a
-swarm-size factor. If residual assumptions fail, analysis uses the planned
-ARTool aligned-rank mixed-effects ANOVA and records that method in the status
-file; this fallback requires `Rscript` and the R package `ARTool`.
-
-Add `--power-check` to estimate paired seed requirements and report pilot
-standard deviations. `--effect-size` sets the standardized effect; its default
-of 0.5 is provisional and must be confirmed before the main study. Cells with
-insufficient pairs or zero paired variance are explicitly marked.
-
-The analysis requires `configurations.jsonl` beside the trial CSV, checks batch
-completeness when `batch.json` is present, rejects mixed commits or incompatible
-settings, and refuses dirty-code runs unless
-`--allow-dirty` is explicitly supplied. Mission time and failure cost summaries
-use seeds where all three reference strategies completed; the exclusion file
-reports the number of unmatched seeds. Failure-condition summaries exclude
-trials where the scheduled failure was not injected; the analysis also writes
-`failure_injection_audit.csv`. Non-coordinator strategies remain nominal
-controls in the coordinator condition. Communication scaling uses nominal
-trials and includes each configured decentralized radius. For older batches
-without `batch.json`, completeness cannot be verified automatically.
-
-For the nominal pilot, use seeds 100-104, swarm sizes 5, 10 and 20, all three
-strategies and decentralized radii 4, 8 and 16 in a batch configuration. Set
-explicit provisional movement parameters and run limits; the reference
-configuration is not a suitable pilot. `configs/pilot-nominal.example.json`
-contains one provisional candidate based on limited exploratory runs; it is
-not validated or frozen, and the full batch may take substantial time. Run the
-nominal pilot and then derive provisional failure and run-limit steps with:
+`configs/pilot-nominal.example.json` and `configs/pilot-failure.example.json`
+are provisional candidates (seeds 100–104, all sizes, strategies and radii,
+damping 1.0, battery disabled). Run the nominal pilot from a clean commit, then
+derive run limits and a `d_max` candidate:
 
 ```sh
 uv run python -m drone_swarm_sim.experiments.batch --config configs/pilot-nominal.example.json --output results/pilot-nominal
 uv run python -m drone_swarm_sim.experiments.pilot --input results/pilot-nominal/trials.csv --output results/pilot-timing
 ```
 
-The candidate failure step is the median one-third-completion step across all
-nominal pilot trials, including each decentralized radius, rounded to the
-nearest step with halves rounded up. The candidate run limit is three times
-the longest completed nominal trial. Missing or incomplete pilot trials are
-flagged and do not produce a candidate run limit. These values are proposals,
-not frozen settings; review and confirm the open questions before using them in
-the main study.
+The run-limit candidate is three times the longest completed nominal trial per
+size. The `d_max` candidate is twice the longest per-drone nominal distance; it
+is meaningful only when the pilot ran with the battery disabled.
+`one_third_by_strategy.csv` reports when each strategy reaches the failure
+threshold, for information.
 
-After reviewing the frozen base configuration, prepare sensitivity batch
+## Analyze a batch
+
+```sh
+uv run python -m drone_swarm_sim.analysis.summary --input results/trials.csv --output results/analysis
+```
+
+The analysis checks the configuration manifest, batch completeness and shared
+settings, and refuses dirty-code runs unless `--allow-dirty` is given. It
+writes descriptive summaries, a failure-injection audit and matched-seed
+exclusion counts. Mission time, distance and failure cost use seeds where all
+compared strategies completed. `--inferential` fits the planned Type II
+factorial ANOVAs with seed as a block, residual diagnostics, and Holm-corrected
+paired comparisons when a strategy interaction is significant; if assumptions
+fail it calls the R `ARTool` aligned-rank ANOVA, which requires `Rscript` and
+the `ARTool` package. `--power-check` estimates paired seed requirements for
+the effect size given by `--effect-size` (default 0.5).
+
+After the settings are frozen, prepare one-factor-at-a-time sensitivity
 configurations with:
 
 ```sh
 uv run python -m drone_swarm_sim.experiments.sensitivity --base configs/sensitivity-base.json --values configs/sensitivity-values.json --output results/sensitivity-configs
 ```
 
-The base must specify 10 seeds, swarm size 10, all strategies, nominal and
-targeted failures, and decentralized radii 4, 8 and 16. The values file must
-explicitly provide non-empty lists for `sigma`, `sensing_radius`,
-`timeout_steps` and `seek_weight`. Each generated configuration changes one
-parameter from the baseline; no sweep values are chosen automatically.
-`index.json` records the generated configurations and their hashes. Run each
-configuration separately with the experiment runner and a new output
-directory.
+## Visualize a recorded trial
 
-The JSON summary includes message counts and compact-JSON payload byte totals.
-The full pilot has not been run. Do not use the reference output as experimental
-results. The main experiment and sensitivity sweep settings must be confirmed
-before use. Open questions in `PLAN.md` must be settled before the main study.
-In an exploratory run with seed 100, 20 drones, decentralized radius 16 and
-movement weights 1.0/0.1/0.05 (seek/alignment/cohesion), 37 of 40 tasks
-completed within 3,000 steps at sensing radius 1.0. With sensing radius 1.2,
-all 40 completed in 1,904 steps. This is one scenario, not a validation of
-these provisional settings.
+Export a recorded trial as an offline HTML replay (trial is the one-based data
+row in `trials.csv`):
+
+```sh
+uv run python -m drone_swarm_sim.experiments.batch --config configs/reference.json --output results/recorded-reference --record
+uv run python -m drone_swarm_sim.visualization.replay --batch results/recorded-reference --trial 4
+```
+
+The replay shows movement, assignments, claims, outbids, lease expiries,
+completions and failures from recorded samples; it does not run the simulation.
+
+Render an MP4 of a decentralized failure and recovery (requires FFmpeg):
+
+```sh
+uv run python -m drone_swarm_sim.experiments.batch --config configs/failure-video.example.json --output results/failure-video --record
+uv run python -m drone_swarm_sim.visualization.video --batch results/failure-video --output results/failure-video/failure-video.mp4
+```
+
+The burst and pauses are presentation effects only.
+
+## Illustrative demos
+
+`drone_swarm_sim.demos.arrival` and `drone_swarm_sim.demos.strike` render
+stand-alone videos with their own simplified assignment rules (arrival instead
+of localization, no consensus or heartbeat detection). They are not research
+strategies and do not affect batch results:
+
+```sh
+uv run python -m drone_swarm_sim.demos.arrival --output results/arrival-demo/arrival-demo.mp4
+uv run python -m drone_swarm_sim.demos.strike --output results/strike-demo/strike-demo.mp4
+```

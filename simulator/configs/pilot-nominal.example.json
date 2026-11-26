@@ -10,5 +10,7 @@
     "alignment_weight": 0.1,
     "cohesion_weight": 0.05
   },
+  "damping_rate": 1.0,
+  "d_max": null,
   "sensing": {"radius": 1.2}
 }
