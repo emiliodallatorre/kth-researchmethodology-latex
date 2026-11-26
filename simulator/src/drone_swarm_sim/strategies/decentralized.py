@@ -14,6 +14,7 @@ from drone_swarm_sim.sim.comms import (
     communication_graph,
     route,
 )
+from drone_swarm_sim.sim.costs import task_cost, validate_d_max
 from drone_swarm_sim.sim.sensing import SensingConfig
 from drone_swarm_sim.strategies.base import AllocationStrategy
 from drone_swarm_sim.sim.world import Scenario
@@ -46,7 +47,7 @@ class Decentralized(AllocationStrategy):
     radius: float = 8.0
     heartbeat_steps: int = 5
     timeout_steps: int = 15
-    d_max: float = 100.0
+    d_max: float | None = None
     messages: MessageCounter = field(default_factory=MessageCounter)
     estimates: dict[int, FloatArray] = field(default_factory=dict)
     completion_owners: dict[int, int | None] = field(default_factory=dict)
@@ -78,8 +79,7 @@ class Decentralized(AllocationStrategy):
     def __post_init__(self) -> None:
         if self.heartbeat_steps < 1 or self.timeout_steps < 1:
             raise ValueError("heartbeat and timeout must be positive step counts")
-        if not np.isfinite(self.d_max) or self.d_max <= 0:
-            raise ValueError("d_max must be finite and positive")
+        validate_d_max(self.d_max)
         if self.max_tasks_per_drone is not None and (
             type(self.max_tasks_per_drone) is not int or self.max_tasks_per_drone < 1
         ):
@@ -337,8 +337,8 @@ class Decentralized(AllocationStrategy):
             for drone_id in eligible:
                 endpoint = (scenario.targets[self.routes[drone_id][-1]] if self.routes[drone_id]
                             else scenario.world.swarm.positions[indices[drone_id]])
-                battery = 1 - scenario.distance_by_drone[drone_id] / self.d_max
-                bid = float(np.linalg.norm(endpoint - scenario.targets[target])) / max(battery, 0.05)
+                bid = task_cost(float(np.linalg.norm(endpoint - scenario.targets[target])),
+                                scenario.distance_by_drone[drone_id], self.d_max)
                 bids.append((bid, drone_id))
                 self.messages.forward(graph, route(graph, drone_id, announcer), "bid", {
                     "target": target, "epoch": epoch, "bidder": drone_id, "bid": bid, "step": step,

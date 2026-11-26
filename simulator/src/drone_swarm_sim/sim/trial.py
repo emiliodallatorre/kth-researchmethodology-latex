@@ -63,7 +63,7 @@ def run_trial(seed: int, drones: int, max_steps: int,
               failure: FailureConfig | None = None,
               heartbeat_steps: int = 5, timeout_steps: int = 15,
               communication_radius: float = 8.0,
-              d_max: float = 100.0,
+              d_max: float | None = None,
               max_tasks_per_drone: int | None = None,
               movement: SimulationConfig | None = None,
               event_sink: Callable[[dict[str, Any]], None] | None = None,
@@ -75,7 +75,7 @@ def run_trial(seed: int, drones: int, max_steps: int,
     scenario = Scenario.create(drones, seed, movement)
     failed_id = select_failed_drone(scenario, seed, failure.condition)
     if strategy == "centralized":
-        allocator = Centralized(scenario, sensing, heartbeat_steps, timeout_steps)
+        allocator = Centralized(scenario, sensing, heartbeat_steps, timeout_steps, d_max=d_max)
     elif strategy == "decentralized":
         allocator = Decentralized(scenario, sensing, communication_radius, heartbeat_steps, timeout_steps,
                                   d_max=d_max, max_tasks_per_drone=max_tasks_per_drone)

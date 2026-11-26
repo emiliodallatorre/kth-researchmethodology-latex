@@ -15,6 +15,7 @@ from typing import Any
 
 from swarm_sim.config import SimulationConfig
 
+from drone_swarm_sim.sim.costs import validate_d_max
 from drone_swarm_sim.sim.failures import FailureConfig, progress_threshold
 from drone_swarm_sim.sim.recording import JsonlEvents, Trajectory
 from drone_swarm_sim.sim.sensing import SensingConfig
@@ -67,7 +68,7 @@ class BatchConfig:
     movement: SimulationConfig
     heartbeat_steps: int
     timeout_steps: int
-    d_max: float
+    d_max: float | None
     max_tasks_per_drone: int | None = None
 
     @classmethod
@@ -128,14 +129,15 @@ class BatchConfig:
         timeout = data.get("timeout_steps", 15)
         if any(type(item) is not int or item < 1 for item in (heartbeat, timeout)):
             raise ValueError("heartbeat_steps and timeout_steps must be positive integers")
-        d_max = data.get("d_max", 100.0)
-        if type(d_max) not in (int, float) or not math.isfinite(d_max) or d_max <= 0:
-            raise ValueError("d_max must be finite and positive")
+        d_max = data.get("d_max")
+        if d_max is not None and type(d_max) not in (int, float):
+            raise ValueError("d_max must be a number or null")
+        validate_d_max(d_max)
         capacity = data.get("max_tasks_per_drone")
         if capacity is not None and (type(capacity) is not int or capacity < 1):
             raise ValueError("max_tasks_per_drone must be a positive integer or null")
         return cls(seeds, sizes, strategies, failures, tuple(float(r) for r in raw_radii),
-                   max_steps, trigger, failure_steps, sensing, movement, heartbeat, timeout, float(d_max),
+                   max_steps, trigger, failure_steps, sensing, movement, heartbeat, timeout, None if d_max is None else float(d_max),
                    capacity)
 
 

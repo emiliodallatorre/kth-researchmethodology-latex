@@ -7,6 +7,7 @@ from numpy.typing import NDArray
 from scipy.optimize import linear_sum_assignment
 
 from drone_swarm_sim.sim.comms import MessageCounter
+from drone_swarm_sim.sim.costs import task_cost, validate_d_max
 from drone_swarm_sim.sim.sensing import Fusion, SensingConfig
 from drone_swarm_sim.strategies.base import AllocationStrategy
 from drone_swarm_sim.sim.world import Scenario
@@ -20,6 +21,7 @@ class Centralized(AllocationStrategy):
     sensing: SensingConfig
     heartbeat_steps: int = 5
     timeout_steps: int = 15
+    d_max: float | None = None
     messages: MessageCounter = field(default_factory=MessageCounter)
     estimates: dict[int, FloatArray] = field(default_factory=dict)
     completion_owners: dict[int, int | None] = field(default_factory=dict)
@@ -27,6 +29,7 @@ class Centralized(AllocationStrategy):
     detections: dict[int, int] = field(default_factory=dict)
     station_alive: bool = True
     _reported_positions: dict[int, FloatArray] = field(default_factory=dict)
+    _reported_distances: dict[int, float] = field(default_factory=dict)
     _last_heard: dict[int, int] = field(default_factory=dict)
     _buffers: dict[int, list[tuple[int, FloatArray]]] = field(default_factory=dict)
     _fusions: dict[int, Fusion] = field(default_factory=dict)
@@ -38,6 +41,7 @@ class Centralized(AllocationStrategy):
     def __post_init__(self) -> None:
         if self.heartbeat_steps < 1 or self.timeout_steps < 1:
             raise ValueError("heartbeat and timeout must be positive step counts")
+        validate_d_max(self.d_max)
         self._last_heard = {drone_id: 0 for drone_id in self.scenario.active_ids}
         self._buffers = {drone_id: [] for drone_id in self.scenario.active_ids}
         self._known_completed = {drone_id: set() for drone_id in self.scenario.active_ids}
@@ -68,14 +72,17 @@ class Centralized(AllocationStrategy):
             return
         for index, drone_id in enumerate(scenario.active_ids):
             position = scenario.world.swarm.positions[index].copy()
+            distance_flown = scenario.distance_by_drone[drone_id]
             observations = self._buffers[drone_id]
             self.messages.send("heartbeat", {"sender": drone_id, "recipient": "station", "step": step})
             self.messages.send("state_report", {
                 "sender": drone_id, "recipient": "station", "step": step,
-                "position": position.tolist(), "task": self.assigned.get(drone_id),
+                "position": position.tolist(), "distance_flown": distance_flown,
+                "task": self.assigned.get(drone_id),
                 "observations": [{"target": target, "value": value.tolist()} for target, value in observations],
             })
             self._reported_positions[drone_id] = position
+            self._reported_distances[drone_id] = distance_flown
             self._last_heard[drone_id] = step
             for target, observation in observations:
                 if target not in self.estimates:
@@ -98,6 +105,7 @@ class Centralized(AllocationStrategy):
                 self.detections[drone_id] = step
                 self.assigned.pop(drone_id, None)
                 self._reported_positions.pop(drone_id, None)
+                self._reported_distances.pop(drone_id, None)
                 self._buffers[drone_id].clear()
                 self._planning_needed = True
         if self._planning_needed:
@@ -109,7 +117,12 @@ class Centralized(AllocationStrategy):
         if idle and pending:
             positions = np.array([self._reported_positions[drone_id] for drone_id in idle])
             targets = self.scenario.targets[pending]
-            costs = np.linalg.norm(positions[:, None, :] - targets[None, :, :], axis=2)
+            distances = np.linalg.norm(positions[:, None, :] - targets[None, :, :], axis=2)
+            costs = np.array([
+                [task_cost(float(distance), self._reported_distances[drone_id], self.d_max)
+                 for distance in row]
+                for drone_id, row in zip(idle, distances)
+            ])
             rows, columns = linear_sum_assignment(costs)
             for row, column in zip(rows, columns):
                 drone_id, target = idle[int(row)], pending[int(column)]

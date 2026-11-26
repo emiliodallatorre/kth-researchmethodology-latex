@@ -15,7 +15,8 @@ def main() -> None:
     parser.add_argument("--steps", type=int, default=100)
     parser.add_argument("--strategy", choices=["non_cooperative", "centralized", "decentralized"], default="non_cooperative")
     parser.add_argument("--communication-radius", type=float, default=8.0)
-    parser.add_argument("--d-max", type=float, default=100.0)
+    parser.add_argument("--d-max", type=float, default=None,
+                        help="nominal flight range for battery-weighted costs; omit to disable")
     parser.add_argument("--failure", choices=["nominal", "random", "targeted", "coordinator"], default="nominal")
     parser.add_argument("--failure-step", type=int,
                         help="inject at this step instead of after one third of the tasks are complete")

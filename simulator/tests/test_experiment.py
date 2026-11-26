@@ -60,6 +60,7 @@ def test_batch_writes_paired_rows_configs_and_recordings(tmp_path):
     {"heartbeat_steps": 0},
     {"d_max": 0},
     {"d_max": float("inf")},
+    {"d_max": "100"},
     {"max_tasks_per_drone": 0},
     {"max_tasks_per_drone": True},
     {"unknown": 1},
@@ -83,6 +84,13 @@ def test_progress_trigger_is_the_default_and_uses_one_third_of_the_targets():
     assert specs[(10, "random")]["failure_threshold"] == 7
     failure = experiment.failure_config(specs[(10, "random")])
     assert failure.after_completions == 7 and failure.step is None
+
+
+def test_d_max_defaults_to_disabled_and_is_part_of_the_trial_spec():
+    assert BatchConfig.from_dict(small_config()).d_max is None
+    config = BatchConfig.from_dict({**small_config(), "d_max": 700})
+    assert config.d_max == 700.0
+    assert {spec["d_max"] for spec in trial_configs(config)} == {700.0}
 
 
 def test_configuration_hash_includes_effective_parameters():
