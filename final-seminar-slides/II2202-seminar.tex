@@ -76,15 +76,15 @@
 
 \begin{frame}{A controlled, paired simulation experiment}
   \begin{columns}[c]
-    \begin{column}{0.42\textwidth}
+    \begin{column}{0.47\textwidth}
       \begin{itemize}
-        \item No drones available, and no benefit in destroying working drones to test an algorithm
-        \item 2D point-mass dynamics with flocking, on top of an open-source simulator
-        \item \(N\) drones localize \(K = 2N\) targets with noisy sensing; a task is complete after 25 observations
-        \item Same seed \(\Rightarrow\) same start, targets, noise seeds, and failed drone for every strategy
+        \item No drones, and no benefit in destroying working ones to test an algorithm
+        \item 2D point-mass dynamics with flocking, built on an open-source simulator
+        \item \(N\) drones localize \(K = 2N\) targets with noisy sensing
+        \item Same seed \(\Rightarrow\) same start, noise seeds, and failed drone for all strategies
       \end{itemize}
     \end{column}
-    \begin{column}{0.56\textwidth}
+    \begin{column}{0.51\textwidth}
       \centering
       \resizebox{\linewidth}{!}{\input{scenario.tex}}
 
@@ -108,12 +108,12 @@
 % ---------------------------------------------------------------------------
 \begin{frame}{Failures and recovery}
   \begin{itemize}
-    \item \textbf{Random} or \textbf{targeted} (most connected) drone fails once a third of the targets are localized: the same milestone for every strategy, forced so the failure always interrupts work in progress
+    \item \textbf{Random} or \textbf{targeted} (most connected) drone fails once a third of the targets are localized, the same milestone for every strategy, so it always interrupts work in progress
     \item \textbf{Coordinator} failure tests the centralized fallback; the other strategies are unchanged controls
   \end{itemize}
   \vspace{0.3em}
   \centering
-  \resizebox{0.85\linewidth}{!}{\input{recovery.tex}}
+  \resizebox{0.72\linewidth}{!}{\input{recovery.tex}}
 \end{frame}
 
 % ---------------------------------------------------------------------------
