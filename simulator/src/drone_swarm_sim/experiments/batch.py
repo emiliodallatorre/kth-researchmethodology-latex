@@ -6,8 +6,10 @@ import fcntl
 import hashlib
 import json
 import math
+import os
 import re
 import subprocess
+from concurrent.futures import ProcessPoolExecutor
 from dataclasses import asdict, dataclass, fields
 from itertools import product
 from pathlib import Path
@@ -334,7 +336,14 @@ def _record_paths(output: Path, digest: str) -> tuple[Path, Path]:
 
 
 def run_batch(config: BatchConfig, output: Path, version: CodeVersion, *,
-              record: bool = False, resume: bool = False) -> int:
+              record: bool = False, resume: bool = False, workers: int = 1) -> int:
+    """Run every trial of the batch, in ``workers`` processes when greater than one.
+
+    Trials are independent and deterministic, so results do not depend on the number of
+    workers. Rows are written in configuration order as soon as all earlier trials are done.
+    """
+    if type(workers) is not int or workers < 1:
+        raise ValueError("workers must be a positive integer")
     output.mkdir(parents=True, exist_ok=True)
     with (output / ".batch.lock").open("a", encoding="utf-8") as lock:
         try:
@@ -342,13 +351,48 @@ def run_batch(config: BatchConfig, output: Path, version: CodeVersion, *,
         except BlockingIOError as error:
             raise RuntimeError("another process is already running this batch") from error
         try:
-            return _run_batch_locked(config, output, version, record=record, resume=resume)
+            return _run_batch_locked(config, output, version, record=record, resume=resume,
+                                     workers=workers)
         finally:
             fcntl.flock(lock, fcntl.LOCK_UN)
 
 
+@dataclass(frozen=True)
+class _TrialTask:
+    digest: str
+    spec: dict[str, Any]
+    kwargs: dict[str, Any]
+    events_path: Path | None
+    trajectory_path: Path | None
+
+
+def _trial_kwargs(config: BatchConfig, spec: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "seed": spec["seed"], "drones": spec["N"], "max_steps": spec["max_steps"],
+        "strategy": spec["strategy"],
+        "failure": failure_config(spec),
+        "sensing": config.sensing, "movement": config.movement,
+        "damping_rate": config.damping_rate,
+        "heartbeat_steps": config.heartbeat_steps, "timeout_steps": config.timeout_steps,
+        "d_max": config.d_max,
+        "communication_radius": spec["R_c"] if spec["R_c"] is not None else 8.0,
+    }
+
+
+def _execute(task: _TrialTask) -> TrialResult:
+    """Run one trial; top-level so that worker processes can import it."""
+    if task.events_path is None or task.trajectory_path is None:
+        return run_trial(**task.kwargs)
+    trajectory = Trajectory(task.spec["N"])
+    with task.events_path.open("x", encoding="utf-8") as events:
+        result = run_trial(**task.kwargs, event_sink=JsonlEvents(events), trajectory=trajectory)
+    with task.trajectory_path.open("xb") as destination:
+        trajectory.save(destination)
+    return result
+
+
 def _run_batch_locked(config: BatchConfig, output: Path, version: CodeVersion, *,
-                      record: bool, resume: bool) -> int:
+                      record: bool, resume: bool, workers: int) -> int:
     descriptor = _batch_descriptor(config, version, record)
     specs = {configuration_hash(spec): spec for spec in trial_configs(config)}
     example = next(iter(specs.values()))
@@ -367,47 +411,44 @@ def _run_batch_locked(config: BatchConfig, output: Path, version: CodeVersion, *
     with ((output / "trials.csv").open(mode, encoding="utf-8", newline="") as stream,
           (output / "configurations.jsonl").open(mode, encoding="utf-8") as configurations):
         writer = csv.DictWriter(stream, fieldnames=fieldnames)
+
+        def write_manifest(digest: str, spec: dict[str, Any]) -> None:
+            configurations.write(json.dumps({"configuration_hash": digest, "configuration": spec},
+                                            sort_keys=True, separators=(",", ":"), allow_nan=False) + "\n")
+            configurations.flush()
+            recorded.add(digest)
+
+        tasks = []
         for digest, spec in specs.items():
             if digest in completed:
                 if digest not in recorded:
-                    configurations.write(json.dumps({"configuration_hash": digest, "configuration": spec},
-                                                    sort_keys=True, separators=(",", ":"), allow_nan=False) + "\n")
-                    configurations.flush()
+                    write_manifest(digest, spec)
                 continue
-            kwargs = {
-                "seed": spec["seed"], "drones": spec["N"], "max_steps": spec["max_steps"],
-                "strategy": spec["strategy"],
-                "failure": failure_config(spec),
-                "sensing": config.sensing, "movement": config.movement,
-                "damping_rate": config.damping_rate,
-                "heartbeat_steps": config.heartbeat_steps, "timeout_steps": config.timeout_steps,
-                "d_max": config.d_max,
-                "communication_radius": spec["R_c"] if spec["R_c"] is not None else 8.0,
-            }
-            event_file = trajectory_file = None
+            events_path = trajectory_path = None
             if record:
                 events_path, trajectory_path = _record_paths(output, digest)
-                trajectory = Trajectory(spec["N"])
-                with events_path.open("x", encoding="utf-8") as events:
-                    result = run_trial(**kwargs, event_sink=JsonlEvents(events), trajectory=trajectory)
-                with trajectory_path.open("xb") as destination:
-                    trajectory.save(destination)
-                event_file = str(events_path.relative_to(output))
-                trajectory_file = str(trajectory_path.relative_to(output))
-            else:
-                result = run_trial(**kwargs)
-            row = result_row(spec, result, version, event_file=event_file, trajectory_file=trajectory_file)
-            if digest not in recorded:
-                configurations.write(json.dumps({"configuration_hash": digest, "configuration": spec},
-                                                sort_keys=True, separators=(",", ":"), allow_nan=False) + "\n")
-                configurations.flush()
-                recorded.add(digest)
-            if not has_header:
-                writer.writeheader()
-                has_header = True
-            writer.writerow(row)
-            stream.flush()
-            count += 1
+            tasks.append(_TrialTask(digest, spec, _trial_kwargs(config, spec), events_path, trajectory_path))
+        executor = ProcessPoolExecutor(max_workers=workers) if workers > 1 and len(tasks) > 1 else None
+        try:
+            results = executor.map(_execute, tasks) if executor else map(_execute, tasks)
+            for task, result in zip(tasks, results):
+                event_file = trajectory_file = None
+                if task.events_path is not None and task.trajectory_path is not None:
+                    event_file = str(task.events_path.relative_to(output))
+                    trajectory_file = str(task.trajectory_path.relative_to(output))
+                row = result_row(task.spec, result, version, event_file=event_file,
+                                 trajectory_file=trajectory_file)
+                if task.digest not in recorded:
+                    write_manifest(task.digest, task.spec)
+                if not has_header:
+                    writer.writeheader()
+                    has_header = True
+                writer.writerow(row)
+                stream.flush()
+                count += 1
+        finally:
+            if executor:
+                executor.shutdown(cancel_futures=True)
     return count
 
 
@@ -417,10 +458,16 @@ def main() -> None:
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--record", action="store_true", help="write event logs and trajectories")
     parser.add_argument("--resume", action="store_true", help="continue an interrupted clean-code batch")
+    parser.add_argument("--workers", type=int, default=1,
+                        help="number of parallel worker processes (default 1; 0 uses all CPU cores)")
     args = parser.parse_args()
+    workers = args.workers or os.cpu_count() or 1
+    if workers < 1:
+        parser.error("--workers must be zero or a positive integer")
     config = BatchConfig.from_dict(json.loads(args.config.read_text(encoding="utf-8")))
     version = code_version()
-    count = run_batch(config, args.output, version, record=args.record, resume=args.resume)
+    count = run_batch(config, args.output, version, record=args.record, resume=args.resume,
+                      workers=workers)
     print(f"Wrote {count} trials to {args.output / 'trials.csv'}")
 
 

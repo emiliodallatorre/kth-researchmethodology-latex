@@ -288,3 +288,25 @@ def test_code_dirty_flag_ignores_results_but_detects_source_changes(tmp_path, mo
     assert not experiment.code_version().dirty
     source_file.write_text("changed = True\n", encoding="utf-8")
     assert experiment.code_version().dirty
+
+
+@pytest.mark.parametrize("record", [False, True])
+def test_parallel_workers_write_the_same_batch_as_a_serial_run(tmp_path, record):
+    config = BatchConfig.from_dict(small_config())
+    version = CodeVersion("0123456789abcdef", False)
+    assert run_batch(config, tmp_path / "serial", version, record=record) == 8
+    assert run_batch(config, tmp_path / "parallel", version, record=record, workers=3) == 8
+    for name in ("trials.csv", "configurations.jsonl", "batch.json"):
+        assert (tmp_path / "serial" / name).read_text() == (tmp_path / "parallel" / name).read_text()
+    if record:
+        for directory in ("events", "trajectories"):
+            serial = sorted(path.name for path in (tmp_path / "serial" / directory).iterdir())
+            assert serial == sorted(path.name for path in (tmp_path / "parallel" / directory).iterdir())
+        name = next((tmp_path / "serial" / "events").iterdir()).name
+        assert ((tmp_path / "serial" / "events" / name).read_text()
+                == (tmp_path / "parallel" / "events" / name).read_text())
+
+
+def test_invalid_worker_count_is_rejected(tmp_path):
+    with pytest.raises(ValueError, match="workers"):
+        run_batch(BatchConfig.from_dict(small_config()), tmp_path, CodeVersion("0", False), workers=0)
