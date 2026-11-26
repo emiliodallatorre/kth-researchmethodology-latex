@@ -1,0 +1,4 @@
+N,strategy,failure_condition,trials,injected,skipped_before_failure,not_applicable,median_failure_time
+10,centralized,targeted,10,10,0,0,8.68
+10,decentralized,targeted,30,30,0,0,9.28
+10,non_cooperative,targeted,10,10,0,0,13.48

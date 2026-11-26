@@ -1,0 +1,7 @@
+failure_condition,left,right,pairs,test,normality_p,p_value,effect_type,effect,ci_low,ci_high,status,p_holm
+nominal,2.0,4.0,10,identical,,1.0,rank_biserial,0.0,0.0,0.0,ok,1.0
+nominal,2.0,8.0,10,identical,,1.0,rank_biserial,0.0,0.0,0.0,ok,1.0
+nominal,4.0,8.0,10,identical,,1.0,rank_biserial,0.0,0.0,0.0,ok,1.0
+targeted,2.0,4.0,10,paired_t,0.28160505871922037,0.1546708125198619,cohen_d,0.4913290880850001,-0.11660485716481665,1.5373255967785113,ok,0.9280248751191713
+targeted,2.0,8.0,10,paired_t,0.43519833561097787,0.16316145019945505,cohen_d,0.4802457848066221,-0.11425702005974037,1.4063353950215156,ok,0.9280248751191713
+targeted,4.0,8.0,10,wilcoxon,0.0006370369953359727,0.875,rank_biserial,-0.2,-1.0,0.8666666666666667,ok,1.0
