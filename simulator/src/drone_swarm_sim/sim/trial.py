@@ -8,7 +8,6 @@ import numpy as np
 from numpy.typing import NDArray
 from swarm_sim.config import SimulationConfig
 
-from drone_swarm_sim.sim.comms import communication_graph
 from drone_swarm_sim.sim.failures import FailureConfig, select_failed_drone
 from drone_swarm_sim.sim.kernels import sensing_range
 from drone_swarm_sim.sim.metrics import localization_rmse, workload_statistics
@@ -42,6 +41,8 @@ class TrialResult:
     one_third_time: float | None = None
     completion_steps: dict[int, int] = field(default_factory=dict)
     failure_injected: bool = False
+    failure_step: int | None = None
+    failure_time: float | None = None
     failed_drone_id: int | None = None
     detection_latency: float | None = None
     messages: int = 0
@@ -72,8 +73,6 @@ def run_trial(seed: int, drones: int, max_steps: int,
     sensing = sensing or SensingConfig()
     failure = failure or FailureConfig()
     scenario = Scenario.create(drones, seed, movement)
-    initial_degrees = (dict(communication_graph(scenario, 8.0).degree)
-                       if failure.condition == "targeted" else None)
     failed_id = select_failed_drone(scenario, seed, failure.condition)
     if strategy == "centralized":
         allocator = Centralized(scenario, sensing, heartbeat_steps, timeout_steps)
@@ -113,24 +112,16 @@ def run_trial(seed: int, drones: int, max_steps: int,
         if isinstance(allocator, Decentralized):
             allocator.on_event = lambda kind, payload: emit(kind, **payload)
     emit("trial_start", seed=seed, drones=drones, strategy=strategy,
-         failure_condition=failure.condition, failure_step=failure.step)
+         failure_condition=failure.condition, failure_trigger=failure.trigger,
+         failure_threshold=failure.threshold)
     failure_injected = False
+    failure_attempted = False
+    failure_step: int | None = None
     steps = 0
     for step in range(max_steps):
         current_step = step
-        if failure.step == step:
-            if initial_degrees is not None:
-                highest = max(initial_degrees.values())
-                candidates = [drone for drone, degree in initial_degrees.items() if degree == highest]
-                if len(candidates) > 1:
-                    reference = NonCooperative(Scenario.create(drones, seed, movement))
-                    remaining = {drone: len(route) for drone, route in reference.routes.items()}
-                    if step:
-                        nominal = run_trial(seed, drones, step, sensing, movement=movement)
-                        for drone, completed in nominal.workloads.items():
-                            remaining[drone] -= completed
-                    failed_id = select_failed_drone(
-                        scenario, seed, "targeted", assigned_counts=remaining, initial_degrees=initial_degrees)
+        if not failure_attempted and failure.due(step, len(completion_steps)):
+            failure_attempted = True
             if failed_id is not None:
                 position = scenario.world.swarm.positions[
                     scenario.active_ids.index(failed_id)
@@ -143,6 +134,8 @@ def run_trial(seed: int, drones: int, max_steps: int,
                 allocator.lose_station()
                 failure_injected = True
                 emit("failure", drone_id=None, condition=failure.condition)
+            if failure_injected:
+                failure_step = step
         if isinstance(allocator, (Centralized, Decentralized)):
             before_central = set(allocator.detections) if isinstance(allocator, Centralized) else set()
             before_heartbeat = ({key: len(value) for key, value in allocator.heartbeat_detections.items()}
@@ -222,15 +215,15 @@ def run_trial(seed: int, drones: int, max_steps: int,
     minimum = scenario.world.min_pairwise_distance
     detection_latency = None
     if isinstance(allocator, Centralized) and failed_id in allocator.detections:
-        assert failure.step is not None
-        detection_latency = (allocator.detections[failed_id] - failure.step) * scenario.world.config.dt
-    if isinstance(allocator, Decentralized) and failed_id is not None and failure.step is not None:
+        assert failure_step is not None
+        detection_latency = (allocator.detections[failed_id] - failure_step) * scenario.world.config.dt
+    if isinstance(allocator, Decentralized) and failed_id is not None and failure_step is not None:
         expirations = [step for step in (
             allocator.lease_expirations.get(failed_id, [])
             + allocator.heartbeat_detections.get(failed_id, [])
-        ) if step >= failure.step]
+        ) if step >= failure_step]
         if expirations and failure_injected:
-            detection_latency = (min(expirations) - failure.step) * scenario.world.config.dt
+            detection_latency = (min(expirations) - failure_step) * scenario.world.config.dt
     messages = allocator.messages if isinstance(allocator, (Centralized, Decentralized)) else None
     decentralized = allocator if isinstance(allocator, Decentralized) else None
     workloads, workload_cv = workload_statistics(scenario.active_ids, completion_owners)
@@ -257,7 +250,9 @@ def run_trial(seed: int, drones: int, max_steps: int,
         duplicate_completions=allocator.duplicate_completions if isinstance(allocator, Centralized) else 0,
         distance_by_drone=scenario.distance_by_drone.copy(),
         one_third_time=one_third_time, completion_steps=completion_steps,
-        failure_injected=failure_injected, failed_drone_id=failed_id if failure_injected else None,
+        failure_injected=failure_injected, failure_step=failure_step,
+        failure_time=None if failure_step is None else failure_step * scenario.world.config.dt,
+        failed_drone_id=failed_id if failure_injected else None,
         detection_latency=detection_latency, messages=messages.messages if messages else 0,
         message_bytes=messages.bytes if messages else 0,
         messages_by_type=messages.by_type.copy() if messages else {},

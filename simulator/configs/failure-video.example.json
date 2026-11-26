@@ -5,6 +5,7 @@
   "failure_conditions": ["random"],
   "communication_radii": [16],
   "max_steps": {"5": 3000},
+  "failure_trigger": "step",
   "failure_steps": {"5": 60},
   "max_tasks_per_drone": 1,
   "movement": {

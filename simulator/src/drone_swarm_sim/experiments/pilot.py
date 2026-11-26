@@ -1,4 +1,8 @@
-"""Derive provisional timing candidates from nominal pilot trials."""
+"""Derive provisional run limits and calibration values from nominal pilot trials.
+
+Failures are triggered by mission progress, so the pilot no longer proposes a failure step.
+One-third-completion times are summarized per strategy for information only.
+"""
 
 import argparse
 import json
@@ -66,20 +70,36 @@ def propose_timings(data: pd.DataFrame, dt: float, *,
                     raise ValueError("mission time disagrees with completed step count")
                 completed_steps.append(row.steps)
         missing = len(expected - set(actual))
+        distances = [value for row in actual.values() if hasattr(row, "distance_by_drone")
+                     for value in json.loads(row.distance_by_drone).values()]
+        max_distance = max(distances) if distances else None
         reached = len(completion_times)
         complete = len(completed_steps)
-        failure_step = (math.floor(float(np.median(completion_times)) + 0.5)
-                        if not missing and reached == len(expected) else None)
+        median_third = (math.floor(float(np.median(completion_times)) + 0.5)
+                        if completion_times else None)
         max_steps = 3 * max(completed_steps) if not missing and complete == len(expected) else None
-        status = "ready_for_review" if failure_step is not None and max_steps is not None else "incomplete_pilot"
+        status = "ready_for_review" if max_steps is not None else "incomplete_pilot"
         rows.append({"N": size, "expected_trials": len(expected), "observed_trials": len(actual),
                      "missing_trials": missing, "reached_one_third": reached, "completed_trials": complete,
-                     "candidate_failure_step": failure_step, "candidate_max_steps": max_steps, "status": status})
+                     "median_one_third_step": median_third, "candidate_max_steps": max_steps,
+                     "max_drone_distance": max_distance, "status": status})
     return pd.DataFrame(rows)
 
 
+def one_third_by_strategy(data: pd.DataFrame) -> pd.DataFrame:
+    """Median and range of one-third-completion times per swarm size and strategy variant."""
+    nominal = data[data["failure_condition"] == "nominal"].copy()
+    nominal["variant"] = nominal["strategy"].where(
+        nominal["R_c"].isna(), nominal["strategy"] + "_" + nominal["R_c"].astype(str))
+    return nominal.groupby(["N", "variant"], as_index=False).agg(
+        trials=("seed", "size"), reached=("T_one_third", "count"),
+        median_T_one_third=("T_one_third", "median"), min_T_one_third=("T_one_third", "min"),
+        max_T_one_third=("T_one_third", "max"),
+    )
+
+
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Calculate provisional timing candidates from a nominal pilot")
+    parser = argparse.ArgumentParser(description="Calculate provisional run limits and d_max from a nominal pilot")
     parser.add_argument("--input", type=Path, required=True, help="path to pilot trials.csv")
     parser.add_argument("--output", type=Path, required=True, help="new output directory")
     parser.add_argument("--allow-dirty", action="store_true")
@@ -95,13 +115,17 @@ def main() -> None:
         "code_version": str(data["code_version"].iloc[0]),
         "code_dirty": bool(data["code_dirty"].any()),
         "dt": dt,
-        "failure_steps": {str(row.N): None if pd.isna(row.candidate_failure_step) else int(row.candidate_failure_step)
-                          for row in summary.itertuples(index=False)},
         "max_steps": {str(row.N): None if pd.isna(row.candidate_max_steps) else int(row.candidate_max_steps)
                       for row in summary.itertuples(index=False)},
+        # Twice the longest per-drone nominal flight distance; only meaningful when the pilot
+        # ran with the battery term disabled, so the distances were not shaped by d_max.
+        "d_max": (None if summary["max_drone_distance"].isna().all()
+                  else 2 * float(summary["max_drone_distance"].max())),
+        "pilot_d_max": first["configuration"].get("d_max"),
     }
     args.output.mkdir(parents=True, exist_ok=False)
     summary.to_csv(args.output / "pilot_summary.csv", index=False)
+    one_third_by_strategy(data).to_csv(args.output / "one_third_by_strategy.csv", index=False)
     (args.output / "candidate_settings.json").write_text(
         json.dumps(candidates, sort_keys=True, indent=2, allow_nan=False) + "\n", encoding="utf-8"
     )

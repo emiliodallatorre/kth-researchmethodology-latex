@@ -20,7 +20,8 @@ def nominal_pilot():
                          "failure_condition": "nominal", "completed": True,
                          "T_mission": 4.0, "steps": 50, "completed_targets": 4,
                          "T_one_third": completion_steps["1"] * 0.08,
-                         "completion_steps": json.dumps(completion_steps)})
+                         "completion_steps": json.dumps(completion_steps),
+                         "distance_by_drone": json.dumps({"0": 30.0 + seed - 100, "1": 12.5})})
     return pd.DataFrame(rows)
 
 
@@ -28,8 +29,9 @@ def test_pilot_timing_uses_all_nominal_trials_and_rounds_to_step():
     summary = propose_timings(nominal_pilot(), 0.08, sizes=(2,), seeds=(100, 101), radii=(8,))
     row = summary.iloc[0]
     assert row["expected_trials"] == row["observed_trials"] == 6
-    assert row["candidate_failure_step"] == 21
+    assert row["median_one_third_step"] == 21
     assert row["candidate_max_steps"] == 150
+    assert row["max_drone_distance"] == 31.0
     assert row["status"] == "ready_for_review"
 
 
@@ -41,7 +43,7 @@ def test_pilot_does_not_propose_run_limit_when_trials_are_incomplete_or_missing(
     assert row["missing_trials"] == 1
     assert row["status"] == "incomplete_pilot"
     assert row["candidate_max_steps"] is None
-    assert row["candidate_failure_step"] is None
+    assert row["median_one_third_step"] == 20
 
 
 def test_pilot_rejects_mismatched_timing():
@@ -63,5 +65,6 @@ def test_pilot_cli_marks_missing_design_as_incomplete(tmp_path):
                     "--output", str(output)], check=True, capture_output=True)
     candidates = json.loads((output / "candidate_settings.json").read_text())
     assert candidates["status"] == "incomplete_pilot"
-    assert candidates["failure_steps"] == {"5": None, "10": None, "20": None}
+    assert "failure_steps" not in candidates
     assert candidates["max_steps"] == {"5": None, "10": None, "20": None}
+    assert (output / "one_third_by_strategy.csv").is_file()

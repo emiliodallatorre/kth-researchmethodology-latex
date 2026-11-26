@@ -75,11 +75,11 @@ def test_failure_cost_and_analysis_exclude_trials_without_failure_injection():
 def test_failure_injection_audit_distinguishes_skipped_and_control_trials():
     data = pd.DataFrame([
         {"N": 5, "seed": 0, "strategy": "centralized", "failure_condition": "targeted",
-         "failure_injected": False},
+         "failure_injected": False, "failure_time": None},
         {"N": 5, "seed": 1, "strategy": "centralized", "failure_condition": "targeted",
-         "failure_injected": True},
+         "failure_injected": True, "failure_time": 2.4},
         {"N": 5, "seed": 0, "strategy": "non_cooperative", "failure_condition": "coordinator",
-         "failure_injected": False},
+         "failure_injected": False, "failure_time": None},
     ])
     audit = failure_injection_summary(data)
     central = audit[audit["strategy"] == "centralized"].iloc[0]
@@ -87,6 +87,7 @@ def test_failure_injection_audit_distinguishes_skipped_and_control_trials():
     assert central["injected"] == 1
     assert central["skipped_before_failure"] == 1
     assert central["not_applicable"] == 0
+    assert central["median_failure_time"] == 2.4
     assert control["not_applicable"] == 1
 
 
@@ -139,7 +140,7 @@ def build_batch(tmp_path, *, dirty=False):
         "seeds": [0], "swarm_sizes": [1],
         "strategies": ["non_cooperative", "centralized", "decentralized"],
         "failure_conditions": ["nominal", "targeted"], "communication_radii": [8, 16],
-        "max_steps": {"1": 6}, "failure_steps": {"1": 2},
+        "max_steps": {"1": 6}, "failure_trigger": "step", "failure_steps": {"1": 2},
     })
     run_batch(config, tmp_path, CodeVersion("0123456789abcdef", dirty))
     return tmp_path / "trials.csv"

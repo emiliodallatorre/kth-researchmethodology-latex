@@ -18,7 +18,7 @@ def small_config():
         "seeds": [2], "swarm_sizes": [1],
         "strategies": ["non_cooperative", "centralized", "decentralized"],
         "failure_conditions": ["nominal", "targeted"], "communication_radii": [4, 8],
-        "max_steps": {"1": 6}, "failure_steps": {"1": 2},
+        "max_steps": {"1": 6}, "failure_trigger": "step", "failure_steps": {"1": 2},
     }
 
 
@@ -53,6 +53,8 @@ def test_batch_writes_paired_rows_configs_and_recordings(tmp_path):
     {"communication_radii": [0]},
     {"max_steps": {"1": 0}},
     {"failure_steps": {}},
+    {"failure_trigger": "time"},
+    {"failure_trigger": "progress"},
     {"movement": {"dt": -1}},
     {"sensing": {"sigma": 0}},
     {"heartbeat_steps": 0},
@@ -65,6 +67,22 @@ def test_batch_writes_paired_rows_configs_and_recordings(tmp_path):
 def test_config_rejects_invalid_values(changes):
     with pytest.raises(ValueError):
         BatchConfig.from_dict({**small_config(), **changes})
+
+
+def test_progress_trigger_is_the_default_and_uses_one_third_of_the_targets():
+    config = BatchConfig.from_dict({
+        "seeds": [1], "swarm_sizes": [5, 10], "strategies": ["centralized"],
+        "failure_conditions": ["nominal", "random"], "max_steps": {"5": 10, "10": 10},
+    })
+    assert config.failure_trigger == "progress"
+    specs = {(spec["N"], spec["failure_condition"]): spec for spec in trial_configs(config)}
+    assert specs[(5, "nominal")]["failure_trigger"] is None
+    assert specs[(5, "nominal")]["failure_threshold"] is None
+    assert specs[(5, "random")]["failure_trigger"] == "progress"
+    assert specs[(5, "random")]["failure_threshold"] == 4
+    assert specs[(10, "random")]["failure_threshold"] == 7
+    failure = experiment.failure_config(specs[(10, "random")])
+    assert failure.after_completions == 7 and failure.step is None
 
 
 def test_configuration_hash_includes_effective_parameters():

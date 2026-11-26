@@ -15,13 +15,14 @@ from typing import Any
 
 from swarm_sim.config import SimulationConfig
 
-from drone_swarm_sim.sim.failures import FailureConfig
+from drone_swarm_sim.sim.failures import FailureConfig, progress_threshold
 from drone_swarm_sim.sim.recording import JsonlEvents, Trajectory
 from drone_swarm_sim.sim.sensing import SensingConfig
 from drone_swarm_sim.sim.trial import TrialResult, run_trial
 
 STRATEGIES = ("non_cooperative", "centralized", "decentralized")
 FAILURES = ("nominal", "random", "targeted", "coordinator")
+TRIGGERS = ("progress", "step")
 MESSAGE_TYPES = ("heartbeat", "state_report", "assignment", "completion", "announce",
                  "bid", "award", "consensus", "observation")
 
@@ -60,6 +61,7 @@ class BatchConfig:
     failure_conditions: tuple[str, ...]
     communication_radii: tuple[float, ...]
     max_steps: dict[int, int]
+    failure_trigger: str
     failure_steps: dict[int, int]
     sensing: SensingConfig
     movement: SimulationConfig
@@ -73,7 +75,7 @@ class BatchConfig:
         if not isinstance(data, dict):
             raise ValueError("configuration must be a JSON object")
         allowed = {"seeds", "swarm_sizes", "strategies", "failure_conditions", "communication_radii",
-                   "max_steps", "failure_steps", "sensing", "movement", "heartbeat_steps", "timeout_steps",
+                   "max_steps", "failure_trigger", "failure_steps", "sensing", "movement", "heartbeat_steps", "timeout_steps",
                    "d_max", "max_tasks_per_drone"}
         unknown = set(data) - allowed
         if unknown:
@@ -89,11 +91,18 @@ class BatchConfig:
                 or len(set(raw_radii)) != len(raw_radii)):
             raise ValueError("communication_radii must contain distinct positive finite numbers")
         max_steps = _steps(data.get("max_steps"), "max_steps", sizes, 1)
-        if any(condition != "nominal" for condition in failures):
+        trigger = data.get("failure_trigger", "progress")
+        if trigger not in TRIGGERS:
+            raise ValueError("failure_trigger must be 'progress' or 'step'")
+        if trigger == "step" and any(condition != "nominal" for condition in failures):
             failure_steps = _steps(data.get("failure_steps"), "failure_steps", sizes, 0)
-        else:
+        elif trigger == "step":
             failure_steps = (_steps(data["failure_steps"], "failure_steps", sizes, 0)
                              if "failure_steps" in data and data["failure_steps"] != {} else {})
+        else:
+            if data.get("failure_steps", {}) != {}:
+                raise ValueError("failure_steps require failure_trigger 'step'")
+            failure_steps = {}
         sensing_data = data.get("sensing", {})
         movement_data = data.get("movement", {})
         if not isinstance(sensing_data, dict) or not isinstance(movement_data, dict):
@@ -126,7 +135,7 @@ class BatchConfig:
         if capacity is not None and (type(capacity) is not int or capacity < 1):
             raise ValueError("max_tasks_per_drone must be a positive integer or null")
         return cls(seeds, sizes, strategies, failures, tuple(float(r) for r in raw_radii),
-                   max_steps, failure_steps, sensing, movement, heartbeat, timeout, float(d_max),
+                   max_steps, trigger, failure_steps, sensing, movement, heartbeat, timeout, float(d_max),
                    capacity)
 
 
@@ -155,7 +164,8 @@ def trial_configs(config: BatchConfig):
             spec = {
                 "seed": seed, "N": size, "strategy": strategy, "R_c": radius,
                 "failure_condition": condition,
-                "failure_step": None if condition == "nominal" else config.failure_steps[size],
+                "failure_trigger": None if condition == "nominal" else config.failure_trigger,
+                "failure_threshold": _failure_threshold(config, condition, size),
                 "max_steps": config.max_steps[size], "sensing": asdict(config.sensing),
                 "movement": asdict(config.movement), "heartbeat_steps": config.heartbeat_steps,
                 "timeout_steps": config.timeout_steps,
@@ -164,6 +174,23 @@ def trial_configs(config: BatchConfig):
             if strategy == "decentralized" and config.max_tasks_per_drone is not None:
                 spec["max_tasks_per_drone"] = config.max_tasks_per_drone
             yield spec
+
+
+def _failure_threshold(config: BatchConfig, condition: str, size: int) -> int | None:
+    if condition == "nominal":
+        return None
+    if config.failure_trigger == "step":
+        return config.failure_steps[size]
+    return progress_threshold(2 * size)
+
+
+def failure_config(spec: dict[str, Any]) -> FailureConfig:
+    """Build the trial failure configuration from a batch trial specification."""
+    if spec["failure_trigger"] is None:
+        return FailureConfig(spec["failure_condition"])
+    if spec["failure_trigger"] == "step":
+        return FailureConfig(spec["failure_condition"], step=spec["failure_threshold"])
+    return FailureConfig(spec["failure_condition"], after_completions=spec["failure_threshold"])
 
 
 def configuration_hash(config: dict[str, Any]) -> str:
@@ -175,7 +202,9 @@ def result_row(spec: dict[str, Any], result: TrialResult, version: CodeVersion, 
                event_file: str | None = None, trajectory_file: str | None = None) -> dict[str, Any]:
     row: dict[str, Any] = {
         "seed": spec["seed"], "N": spec["N"], "strategy": spec["strategy"], "R_c": spec["R_c"],
-        "failure_condition": spec["failure_condition"], "failure_step": spec["failure_step"],
+        "failure_condition": spec["failure_condition"], "failure_trigger": spec["failure_trigger"],
+        "failure_threshold": spec["failure_threshold"], "failure_step": result.failure_step,
+        "failure_time": result.failure_time,
         "failed_drone_id": result.failed_drone_id, "failure_injected": result.failure_injected,
         "code_version": version.commit, "code_dirty": version.dirty,
         "configuration_hash": configuration_hash(spec), "completed": result.completed,
@@ -205,7 +234,7 @@ def result_row(spec: dict[str, Any], result: TrialResult, version: CodeVersion, 
 
 
 def _batch_descriptor(config: BatchConfig, version: CodeVersion, record: bool) -> dict[str, Any]:
-    return json.loads(json.dumps({"schema": 1, "configuration": asdict(config), "code_version": version.commit,
+    return json.loads(json.dumps({"schema": 2, "configuration": asdict(config), "code_version": version.commit,
                                   "code_dirty": version.dirty, "record": record}, sort_keys=True))
 
 
@@ -259,7 +288,8 @@ def _resume_state(output: Path, descriptor: dict[str, Any],
                 spec = specs[digest]
                 if (row["code_version"] != descriptor["code_version"] or row["code_dirty"] != "False"
                         or any(row[key] != _csv_value(spec[key]) for key in
-                               ("seed", "N", "strategy", "R_c", "failure_condition", "failure_step"))):
+                               ("seed", "N", "strategy", "R_c", "failure_condition", "failure_trigger",
+                                     "failure_threshold"))):
                     raise ValueError("existing trial row does not match the batch")
                 if descriptor["record"]:
                     artifact_stems = []
@@ -338,7 +368,7 @@ def _run_batch_locked(config: BatchConfig, output: Path, version: CodeVersion, *
             kwargs = {
                 "seed": spec["seed"], "drones": spec["N"], "max_steps": spec["max_steps"],
                 "strategy": spec["strategy"],
-                "failure": FailureConfig(spec["failure_condition"], spec["failure_step"]),
+                "failure": failure_config(spec),
                 "sensing": config.sensing, "movement": config.movement,
                 "heartbeat_steps": config.heartbeat_steps, "timeout_steps": config.timeout_steps,
                 "d_max": config.d_max,

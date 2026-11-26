@@ -10,7 +10,7 @@ def test_replay_exports_sampled_positions_and_events(tmp_path):
     config = BatchConfig.from_dict({
         "seeds": [3], "swarm_sizes": [2], "strategies": ["centralized"],
         "failure_conditions": ["nominal", "targeted"], "max_steps": {"2": 23},
-        "failure_steps": {"2": 6}, "sensing": {"radius": 100},
+        "failure_trigger": "step", "failure_steps": {"2": 6}, "sensing": {"radius": 100},
     })
     run_batch(config, tmp_path, CodeVersion("0123456789abcdef", False), record=True)
 

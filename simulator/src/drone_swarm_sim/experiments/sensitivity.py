@@ -25,9 +25,11 @@ def _normalized(base: BatchConfig) -> dict[str, Any]:
         "strategies": list(base.strategies), "failure_conditions": list(base.failure_conditions),
         "communication_radii": list(base.communication_radii),
         "max_steps": {str(key): value for key, value in base.max_steps.items()},
+        "failure_trigger": base.failure_trigger,
         "failure_steps": {str(key): value for key, value in base.failure_steps.items()},
         "sensing": asdict(base.sensing), "movement": asdict(base.movement),
         "heartbeat_steps": base.heartbeat_steps, "timeout_steps": base.timeout_steps,
+        "d_max": base.d_max,
         "max_tasks_per_drone": base.max_tasks_per_drone,
     }
 

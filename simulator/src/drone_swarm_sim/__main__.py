@@ -4,7 +4,7 @@ import argparse
 import json
 from dataclasses import asdict
 
-from drone_swarm_sim.sim.failures import FailureConfig
+from drone_swarm_sim.sim.failures import FailureConfig, progress_threshold
 from drone_swarm_sim.sim.trial import run_trial
 
 
@@ -17,10 +17,17 @@ def main() -> None:
     parser.add_argument("--communication-radius", type=float, default=8.0)
     parser.add_argument("--d-max", type=float, default=100.0)
     parser.add_argument("--failure", choices=["nominal", "random", "targeted", "coordinator"], default="nominal")
-    parser.add_argument("--failure-step", type=int)
+    parser.add_argument("--failure-step", type=int,
+                        help="inject at this step instead of after one third of the tasks are complete")
     args = parser.parse_args()
+    if args.failure == "nominal":
+        failure = FailureConfig()
+    elif args.failure_step is not None:
+        failure = FailureConfig(args.failure, step=args.failure_step)
+    else:
+        failure = FailureConfig(args.failure, after_completions=progress_threshold(2 * args.drones))
     result = asdict(run_trial(args.seed, args.drones, args.steps, strategy=args.strategy,
-                              failure=FailureConfig(args.failure, args.failure_step),
+                              failure=failure,
                               communication_radius=args.communication_radius, d_max=args.d_max))
     result["estimates"] = {key: value.tolist() for key, value in result["estimates"].items()}
     print(json.dumps(result, sort_keys=True))

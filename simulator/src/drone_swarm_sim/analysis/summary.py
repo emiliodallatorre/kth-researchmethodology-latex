@@ -21,7 +21,8 @@ KEYS = ["strategy", "N", "seed", "R_c"]
 REQUIRED = {
     *KEYS, "failure_condition", "completed", "T_mission", "R_comp", "D_total",
     "M_comm_bytes", "workloads", "configuration_hash", "code_version", "code_dirty",
-    "failure_step", "failure_injected", "completed_targets", "total_targets",
+    "failure_trigger", "failure_threshold", "failure_step", "failure_time", "failure_injected",
+    "completed_targets", "total_targets",
 }
 
 
@@ -79,7 +80,7 @@ def load_trials(path: Path, *, allow_dirty: bool = False) -> pd.DataFrame:
     manifest = {}
     shared = set()
     limits: dict[int, set[int]] = {}
-    failure_steps: dict[int, set[int]] = {}
+    failure_triggers: dict[int, set[tuple[str, int]]] = {}
     for record in records:
         spec = record["configuration"]
         digest = record["configuration_hash"]
@@ -89,14 +90,15 @@ def load_trials(path: Path, *, allow_dirty: bool = False) -> pd.DataFrame:
         shared.add(json.dumps({key: spec[key] for key in ("movement", "sensing", "heartbeat_steps",
                                                            "timeout_steps")}, sort_keys=True))
         limits.setdefault(spec["N"], set()).add(spec["max_steps"])
-        if spec["failure_step"] is not None:
-            failure_steps.setdefault(spec["N"], set()).add(spec["failure_step"])
+        if spec["failure_trigger"] is not None:
+            failure_triggers.setdefault(spec["N"], set()).add(
+                (spec["failure_trigger"], spec["failure_threshold"]))
     if set(data["configuration_hash"]) != set(manifest):
         raise ValueError("trial rows and configuration manifest do not match")
     batch_path = path.with_name("batch.json")
     if batch_path.exists():
         batch = json.loads(batch_path.read_text(encoding="utf-8"))
-        if (not isinstance(batch, dict) or batch.get("schema") != 1
+        if (not isinstance(batch, dict) or batch.get("schema") != 2
                 or not isinstance(batch.get("configuration"), dict)
                 or type(batch.get("code_dirty")) is not bool
                 or type(batch.get("record")) is not bool
@@ -107,13 +109,18 @@ def load_trials(path: Path, *, allow_dirty: bool = False) -> pd.DataFrame:
         if set(manifest) != expected:
             raise ValueError("batch is incomplete or does not match its configuration")
     if (len(shared) != 1 or any(len(values) != 1 for values in limits.values())
-            or any(len(values) != 1 for values in failure_steps.values())):
+            or any(len(values) != 1 for values in failure_triggers.values())):
         raise ValueError("batch mixes movement, sensing, heartbeat, run-limit or failure-time settings")
     for row in data.itertuples(index=False):
         spec = manifest[row.configuration_hash]
         radius_matches = (pd.isna(row.R_c) and spec["R_c"] is None) or row.R_c == spec["R_c"]
-        failure_step_matches = ((pd.isna(row.failure_step) and spec["failure_step"] is None)
-                                or row.failure_step == spec["failure_step"])
+        failure_step_matches = (
+            ((pd.isna(row.failure_trigger) and spec["failure_trigger"] is None)
+             or row.failure_trigger == spec["failure_trigger"])
+            and ((pd.isna(row.failure_threshold) and spec["failure_threshold"] is None)
+                 or row.failure_threshold == spec["failure_threshold"])
+            and (pd.isna(row.failure_step) != bool(row.failure_injected))
+        )
         if (row.seed != spec["seed"] or row.N != spec["N"] or row.strategy != spec["strategy"]
                 or row.failure_condition != spec["failure_condition"] or not radius_matches
                 or not failure_step_matches):
@@ -176,7 +183,7 @@ def failure_injection_summary(data: pd.DataFrame) -> pd.DataFrame:
     if scheduled.empty:
         return pd.DataFrame(columns=[
             "N", "strategy", "failure_condition", "trials", "injected",
-            "skipped_before_failure", "not_applicable",
+            "skipped_before_failure", "not_applicable", "median_failure_time",
         ])
     scheduled["not_applicable"] = (
         (scheduled["failure_condition"] == "coordinator")
@@ -192,6 +199,7 @@ def failure_injection_summary(data: pd.DataFrame) -> pd.DataFrame:
         injected=("failure_injected", "sum"),
         skipped_before_failure=("skipped_before_failure", "sum"),
         not_applicable=("not_applicable", "sum"),
+        median_failure_time=("failure_time", "median"),
     )
 
 
