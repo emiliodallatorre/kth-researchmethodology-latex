@@ -87,7 +87,7 @@ Swarm autonomy draws on several research areas. Flocking models let neighboring 
 
 The problem we examine is multi-robot task allocation (MRTA) under vehicle failure. Gerkey and Matari{\'c} proposed a formal taxonomy of MRTA problems based on single versus multi-robot tasks, single versus multi-task robots, and instantaneous versus time-extended assignments \cite{gerkey2004}. In a recent survey, Aziz et al.\ contrasted centralized MRTA methods, which optimize a global objective but have a single point of failure and high communication demands, with decentralized heuristics designed for distributed systems \cite{aziz2022}.
 
-Early work on fault tolerance in multi-robot systems used behavior-based architectures. Parker's ALLIANCE relies on the motivations of impatience and acquiescence to redistribute tasks when an assigned robot fails or stalls, without a central coordinator \cite{parker1998}. Market-based methods instead treat task distribution as an auction. The Contract Net Protocol by Smith defines the negotiation sequence of announcement, bidding, award, and execution \cite{smith1980}. Gerkey and Matari{\'c} implemented it in MURDOCH, which uses first-price auctions and periodic contract monitoring to recover from failures online \cite{gerkey2002murdoch}. Surveys find that market-based approaches are a good compromise between computational cost and communication cost \cite{dias2006}. Choi, Brunet, and How combined auctions with consensus on the winning bids, so that the robots agree on a conflict-free assignment without a central auctioneer, even when the network is not fully connected \cite{choi2009}, and later work applied decentralized market-based allocation to fleets of mobile robots \cite{tavares2022}.
+Early work on fault tolerance in multi-robot systems used behavior-based architectures. Parker's ALLIANCE relies on the motivations of impatience and acquiescence to redistribute tasks when an assigned robot fails or stalls, without a central coordinator \cite{parker1998}. Market-based methods instead treat task distribution as an auction. The Contract Net Protocol by Smith defines the negotiation sequence of announcement, bidding, award, and execution \cite{smith1980}. Gerkey and Matari{\'c} implemented it in MURDOCH, which uses first-price auctions and periodic contract monitoring to recover from failures online \cite{gerkey2002murdoch}. Surveys find that market-based approaches are a good compromise between computational cost and communication cost \cite{dias2006}. Choi, Brunet, and How combined auctions with consensus on the winning bids, so that the robots agree on a conflict-free assignment without a central auctioneer, even when the network is not fully connected \cite{choi2009}, and later work applied decentralized market-based allocation to fleets of industrial mobile robots \cite{tavares2023}.
 
 These studies mostly evaluate one family of methods, or compare methods under nominal conditions. We found little evidence on how a consensus-based auction compares with a centralized assignment and with no coordination at all under the same scenario, sensing, and failure schedule, and on whether the answer changes when the lost drone is an ordinary drone, a well-connected drone, or the coordinator itself.
 
@@ -395,10 +395,10 @@ Available:
 \url{https://doi.org/10.1177/0278364904045564}
 
 \bibitem{aziz2022}
-S. Aziz, M. U. Khan, M. F. A. Latif, and S. Ghafoor,
-``Task allocation using a team of robots: A survey,''
+H. Aziz, A. Pal, A. Pourmiri, F. Ramezani, and B. Sims,
+``Task allocation using a team of robots,''
 \textit{Current Robotics Reports},
-vol. 3, no. 3, pp. 165--179, 2022.
+vol. 3, no. 4, pp. 227--238, 2022.
 Available:
 \url{https://doi.org/10.1007/s43154-022-00087-4}
 
@@ -434,8 +434,6 @@ vol. 94, no. 7, pp. 1257--1270, 2006.
 Available:
 \url{https://doi.org/10.1109/JPROC.2006.876939}
 
-% TODO: verify the details of the following entries against the publisher
-% before the final version; they were added for this draft.
 \bibitem{choi2009}
 H.-L. Choi, L. Brunet, and J. P. How,
 ``Consensus-based decentralized auctions for robust task allocation,''
@@ -444,16 +442,18 @@ vol. 25, no. 4, pp. 912--926, 2009.
 Available:
 \url{https://doi.org/10.1109/TRO.2009.2022423}
 
-\bibitem{tavares2022}
-J. Tavares, J. F. Ferreira, and P. Lima,
-``Decentralized market-based task allocation for a fleet of mobile robots,''
-in \textit{Proceedings of the 21st International Conference on Autonomous Agents and Multiagent Systems (AAMAS)},
-2022, pp. 1827--1829.
+\bibitem{tavares2023}
+J. Tavares, A. Vale, and R. Ventura,
+``Decentralized market-based task allocation algorithm for a fleet of industrial mobile robots,''
+in \textit{2023 European Conference on Mobile Robots (ECMR)},
+2023, pp. 1--6.
+Available:
+\url{https://doi.org/10.1109/ECMR59166.2023.10256388}
 
 \bibitem{calikswarm}
 E. {\c{C}}al{\i}k,
-``swarm-drone-sim,''
-GitHub repository, commit f15e73d.
+``swarm-drone-sim: Deterministic 2D drone swarm simulator,''
+GitHub repository, MIT license, commit f15e73d, accessed November 2026.
 Available:
 \url{https://github.com/EmirhanCalik/swarm-drone-sim}
 
@@ -465,6 +465,7 @@ in \textit{Proceedings of the SIGCHI Conference on Human Factors in Computing Sy
 Available:
 \url{https://doi.org/10.1145/1978942.1978963}
 
+% TODO: Holm (1979) has no DOI in Crossref; check the details on JSTOR
 \bibitem{holm1979}
 S. Holm,
 ``A simple sequentially rejective multiple test procedure,''
