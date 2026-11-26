@@ -18,6 +18,8 @@
 \usepackage{caption}
 \usepackage{longtable}
 \usepackage{tikz}
+\usepackage{xcolor}
+\usepackage{mdframed}
 \usetikzlibrary{arrows.meta}
 \usepackage[hidelinks]{hyperref}
 
@@ -46,6 +48,13 @@
   {\fontsize{16}{19}\selectfont\bfseries #1\par}\vspace{12pt}%
 }
 
+% Yellow note for planned extensions
+\newenvironment{postit}
+  {\begin{mdframed}[backgroundcolor=yellow!30,linecolor=yellow!60!black,linewidth=0.5pt,
+    innerleftmargin=6pt,innerrightmargin=6pt,innertopmargin=4pt,innerbottommargin=4pt,
+    skipabove=4pt,skipbelow=4pt]\small}
+  {\end{mdframed}}
+
 % Notation used throughout the report
 \newcommand{\Tm}{T_{\mathrm{mission}}}
 \newcommand{\Dt}{D_{\mathrm{total}}}
@@ -71,7 +80,7 @@ Emilio Dalla Torre <emiliodt@kth.se>\par
 
 \unnumberedheading{Abstract}
 
-Small FPV drone swarms must keep completing their missions when drones fail. We used a test-driven Python simulation to compare non-cooperative, centralized, and decentralized auction-based task allocation in terms of mission efficiency (RQ1) and resilience to random, targeted, and coordinator failures (RQ2). In each mission, 5, 10, or 20 drones localize twice as many stationary targets with noisy sensing. We varied the strategy, the swarm size, the communication range, and the failure condition over 40 seeds, giving 2,400 paired trials, and analyzed the results with a factorial aligned rank transform ANOVA followed by Holm-corrected paired tests. Under nominal conditions, both cooperative strategies completed their missions in 13 to 16 s, against 18 to 38 s for the non-cooperative baseline, and centralized allocation was the fastest only with 10 drones. When one drone failed after a third of the tasks, both cooperative strategies still completed every mission, with a failure cost of at most about 7\%, and the centralized strategy recovered slightly better (1.5\% against 3.7\% on average). When the coordinator failed, centralized missions took 7 to 33\% longer, while the decentralized auction, which has no coordinator, was unaffected. In exchange, the decentralized auction transmitted 10 to 130 times more data. Our results show that, for single failures in small and well-connected swarms, the main benefit of decentralized allocation is its independence from a coordinator rather than a faster recovery from drone loss. The failures in this draft are mild, and we will test harsher failure scenarios for the final report.
+Small FPV drone swarms must keep completing their missions when drones fail. We used a test-driven Python simulation to compare non-cooperative, centralized, and decentralized auction-based task allocation in terms of mission efficiency (RQ1) and resilience to random, targeted, and coordinator failures (RQ2). In each mission, 5, 10, or 20 drones localize twice as many stationary targets with noisy sensing. We varied the strategy, the swarm size, the communication range, and the failure condition over 40 seeds, giving 2,400 paired trials, and analyzed the results with a factorial aligned rank transform ANOVA followed by Holm-corrected paired tests. Under nominal conditions, both cooperative strategies completed their missions in 13 to 16 s, against 18 to 38 s for the non-cooperative baseline, and centralized allocation was the fastest only with 10 drones. When one drone failed after a third of the tasks, both cooperative strategies still completed every mission, with the largest mean failure cost being 7.3\%, and the centralized strategy recovered slightly better (1.5\% against 3.7\% on average). When the coordinator failed, centralized missions took 7 to 33\% longer, while the decentralized auction, which has no coordinator, was unaffected. In exchange, the decentralized auction transmitted 10 to 130 times more data. Our results show that, for single failures in small and well-connected swarms, the main benefit of decentralized allocation is its independence from a coordinator rather than a faster recovery from drone loss. The failures in this draft are mild, and we will test harsher failure scenarios for the final report.
 
 \newpage
 
@@ -85,7 +94,7 @@ Small FPV swarms are limited in payload and computing power, and their communica
 
 \subsection{Theory and related work}
 
-Swarm autonomy draws on several research areas. Flocking models let neighboring aircraft keep their distance and match each other's velocity. Reynolds introduced decentralized behavioral rules showing how complex group motion emerges from purely local interactions \cite{reynolds1987}, Olfati-Saber formalized these dynamics for networked multi-agent systems \cite{olfatisaber2006}, and V{\'a}s{\'a}rhelyi et al.\ demonstrated stable flocking in outdoor drone swarms without central control \cite{vasarhelyi2018}. Cooperative localization lets robots estimate the state of a target by fusing noisy observations from different vantage points \cite{roumeliotis2002}. In our work, flocking and cooperative localization only provide the scenario and the sensing setup in which the coordination takes place; they are not our object of study.
+Flocking models let neighboring aircraft keep their distance and match each other's velocity. Reynolds introduced decentralized behavioral rules showing how complex group motion emerges from purely local interactions \cite{reynolds1987}, Olfati-Saber formalized these dynamics for networked multi-agent systems \cite{olfatisaber2006}, and V{\'a}s{\'a}rhelyi et al.\ demonstrated stable flocking in outdoor drone swarms without central control \cite{vasarhelyi2018}. Cooperative localization lets robots estimate the state of a target by fusing noisy observations from different vantage points \cite{roumeliotis2002}. In our work, flocking and cooperative localization only provide the scenario and the sensing setup in which the coordination takes place; they are not our object of study.
 
 The problem we examine is multi-robot task allocation (MRTA) under vehicle failure. Gerkey and Matari{\'c} proposed a formal taxonomy of MRTA problems based on single versus multi-robot tasks, single versus multi-task robots, and instantaneous versus time-extended assignments \cite{gerkey2004}. In a recent survey, Aziz et al.\ contrasted centralized MRTA methods, which optimize a global objective but have a single point of failure and high communication demands, with decentralized heuristics designed for distributed systems \cite{aziz2022}.
 
@@ -109,15 +118,13 @@ We investigate two research questions:
 
 \textbf{H2:} Under random and targeted failures, in particular when the coordinator or a high-centrality drone fails, decentralized auction-based allocation exhibits a lower failure cost (smaller relative increase in completion time) and a higher task-completion rate than the centralized and non-cooperative baselines.
 
-We test no hypothesis on the supporting measures.
-
-\textbf{Scope and limitations:} We evaluate coordination mechanisms in a simulated two-dimensional environment using point-mass vehicle dynamics. We do not model aerodynamics, flight-stack firmware, or video pipelines, and we do not address electronic warfare or weaponization. The coordination models are relevant to civilian missions such as environmental monitoring or industrial inspection.
+We test no hypothesis on the supporting measures. \textbf{Scope and limitations:} We evaluate coordination mechanisms in a simulated two-dimensional environment using point-mass vehicle dynamics. We do not model aerodynamics, flight-stack firmware, or video pipelines, and we do not address electronic warfare or weaponization. The coordination models are relevant to civilian missions such as environmental monitoring or industrial inspection.
 
 \section{Research method}
 
 \subsection{Research design and methodological rationale}
 
-We used a quantitative, simulation-based experimental design. We chose simulation over physical flight tests because testing hardware failures, different communication topologies, and many random seeds with 5 to 20 drones would have been too expensive and unsafe, and could not be done within an eight-week project. Simulation also gave us precise control over initial positions, observation noise, and failure injection, so we can attribute differences in performance to the coordination algorithm. An analytical model was not an alternative, because the outcome depends on how motion, sensing, communication, and allocation interact over time.
+We used a quantitative, simulation-based experimental design. We chose simulation because we had no drones available, and because physical tests would have brought no benefit for our question: testing a distributed allocation algorithm under failures would have meant losing many working drones, while the algorithm itself does not depend on the hardware. Simulation also gave us precise control over initial positions, observation noise, and failure injection, so we can attribute differences in performance to the coordination algorithm. An analytical model was not an alternative, because the outcome depends on how motion, sensing, communication, and allocation interact over time.
 
 We evaluated three coordination strategies in a paired experimental setup:
 \begin{enumerate}
@@ -126,7 +133,7 @@ We evaluated three coordination strategies in a paired experimental setup:
     \item \textbf{Decentralized consensus-based auction:} drones bid for tasks and agree on the winners through consensus over ad-hoc communication links, and take over the tasks of failed drones without a coordinator
 \end{enumerate}
 
-In every seed we evaluated all strategies under identical initial positions, target layouts, sensor noise realizations, and failure schedules, which supports internal validity. The final design differs from our research plan in several points, which we list in Appendix~\ref{app:deviations}. The most important are that we built on an existing open-source simulator, that the decentralized strategy is a consensus-based auction rather than an announce, bid, and award protocol, that failures are triggered by mission progress rather than at a fixed time, and that we analyze the coordinator failure as its own condition.
+In every seed we evaluated all strategies with identical initial positions, target layouts, and noise seeds, and with the same drone failing at the same mission milestone, which supports internal validity. The final design differs from our research plan in several points, which we list in Appendix~\ref{app:deviations}. The most important are that we built on an existing open-source simulator, that the decentralized strategy is a consensus-based auction rather than an announce, bid, and award protocol, that failures are triggered by mission progress rather than at a fixed time,\footnote{We force the failure at a chosen mission milestone, after a third of the targets are localized, instead of at a random moment. At that point most of the mission is still ahead and the drones are busy, so the failure always interrupts work in progress and its effect is as visible as possible. A random failure time could fall near the end of a mission, when losing a drone has almost no effect, and would hit the strategies at different stages of their missions.} and that we analyze the coordinator failure as its own condition.
 
 \subsection{Simulation model and experimental variables}
 
@@ -144,7 +151,7 @@ Each mission has \(N\) drones (\(N \in \{5, 10, 20\}\)), placed on a jittered la
 \[
 z_{ik} = x_k + \varepsilon_{ik}, \quad \varepsilon_{ik} \sim \mathcal{N}(0, \sigma^2 I), \quad \sigma = 0.5.
 \]
-The noise is drawn from a generator seeded by the seed, the drone, the target, and the step, so it is identical for every strategy. The observations are fused into an estimate with uncertainty \(\sigma / \sqrt{n}\) after \(n\) observations, and a task is complete when the uncertainty reaches 0.1, which takes 25 observations.
+The noise is drawn from a generator seeded by the seed, the drone, the target, and the step, so every strategy uses the same noise seeds: a drone observing the same target at the same step gets the same error. The observations themselves still differ between strategies, because each strategy sends its drones to different targets at different times. The observations are fused into an estimate with uncertainty \(\sigma / \sqrt{n}\) after \(n\) observations, and a task is complete when the uncertainty reaches 0.1, which takes 25 observations.
 
 Drones within the communication radius \(R_c\) of each other are linked, and messages are delivered instantly and without loss. We measured message sizes as compact JSON and counted the traffic in two ways: as point-to-point messages, one per sender and receiver, and as broadcast transmissions, one per sender and round.
 
@@ -226,7 +233,7 @@ where \(d_i\) is the distance flown by drone \(i\) and \(d_{\max} = 106.7\) unit
     \item \textbf{Decentralized consensus-based auction:} each drone keeps a table with the status, owner, winning bid, epoch, and lease of every task. An idle drone bids on its cheapest task that is pending or held with a worse bid. In each step, drones send their neighbors the table entries that the neighbors are not known to hold, and the receivers keep the entry with the higher priority, so that all connected drones agree on one winner per task, in the spirit of Choi et al.\ \cite{choi2009}. A drone that is outbid drops its task. Owners renew their leases every 5 steps, and a lease that is 15 steps old reopens the task. Observations are shared as source-tagged summaries, so that no observation is counted twice. A drone only uses information it has received, so a disconnected drone looks like a failed one, and its task may be re-auctioned
 \end{itemize}
 
-In the random condition, one drone chosen from the seed fails. In the targeted condition, the drone with the highest degree in the initial communication graph at radius 8 fails, with ties broken by the smallest sum of distances to the other drones and then by identifier. In the coordinator condition, the centralized station fails; the other strategies have no station, so for them this condition is a nominal control. Every failure happens at the step after \(\lceil K/3 \rceil\) targets have been localized, so that all strategies are hit at the same mission progress, and the failed drone stops moving, sensing, and communicating at once. Figure~\ref{fig:recovery} shows how each cooperative strategy recovers its task.
+In the random condition, one drone chosen from the seed fails. In the targeted condition, the drone with the highest degree in the initial communication graph at radius 8 fails, with ties broken by the smallest sum of distances to the other drones and then by identifier. Every drone failure happens at the step after \(\lceil K/3 \rceil\) targets have been localized, so that all strategies are hit at the same mission milestone, although not necessarily at the same time, and the failed drone stops moving, sensing, and communicating at once. In the coordinator condition, the centralized station fails at the same milestone. This condition does not compare the strategies: it tests the fallback of the centralized strategy, while the other strategies, which have no station, run unchanged as controls. Figure~\ref{fig:recovery} shows how each cooperative strategy recovers its task.
 
 \begin{figure}[htbp]
 \centering
@@ -255,7 +262,11 @@ In the random condition, one drone chosen from the seed fails. In the targeted c
 \label{fig:recovery}
 \end{figure}
 
-We developed the simulator test-first in Python 3.11 with NumPy, SciPy, NetworkX, and Numba. A continuous integration pipeline runs 169 automated tests on every commit, covering, for example, reproducibility for a given seed, conflict-free assignments, and failure injection.
+We developed the simulator test-first in Python 3.11 with NumPy, SciPy, and NetworkX. A continuous integration pipeline runs 169 automated tests on every commit, covering, for example, reproducibility for a given seed, conflict-free assignments, and failure injection. We compile the two kernels that run at every step with Numba: the pairwise distances between drones, which build the communication graph and check separation, and the check of which drones are within sensing range of which targets. Their cost grows with the square of \(N\). Compiled, they run 25 to 430 times faster than the same loops interpreted by Python for 5 to 20 drones, and 560 to 640 times faster for 200 drones (Table~\ref{tab:numba} in Appendix~\ref{app:supplementary}).
+
+\begin{postit}
+\textbf{Planned for the final presentation:} we will add large-scale simulations with 200 drones and 200 targets, probably using GPU computing.
+\end{postit}
 
 Before the main experiment, we ran two pilots with seeds 100 to 104 and all strategies, sizes, and failure conditions, to fix the run limits, the battery parameter \(d_{\max}\), the movement weights, the heartbeat and timeout, and the number of seeds. The first pilot also showed that \(R_c = 8\) and \(R_c = 16\) give identical results, because the swarm is already fully connected at 8, so we tested the radii 2, 4, and 8 instead.
 
@@ -279,17 +290,17 @@ We used the metrics of our research plan, adding recovery latency and measuring 
     \item \textbf{Recovery latency:} time from a drone failure until another drone is assigned its task or the task is completed
 \end{itemize}
 
-For RQ1 we used the nominal data with a two-way factorial ANOVA, with strategy and \(N\) as factors and the seed as a blocking factor. For RQ2 we used the random and targeted failure data with a three-way factorial ANOVA, with strategy, \(N\), and failure type as factors and the seed as a blocking factor. In both models, we fixed the communication range of the decentralized strategy at the reference level \(R_c = 8\), and we analyzed the effect of \(R_c\) separately within the decentralized strategy. A non-cooperative swarm cannot finish its mission after losing a drone, because no other drone takes over the lost targets, so its mission time and failure cost are undefined. The failure cost model therefore compares the centralized and decentralized strategies, and the non-cooperative strategy enters RQ2 through \(\Rcomp\). We compared the coordinator condition with the paired nominal runs for each strategy and swarm size.
+For RQ1 we used the nominal data with a two-way factorial ANOVA, with strategy and \(N\) as factors and the seed as a blocking factor. For RQ2 we used the random and targeted failure data with a three-way factorial ANOVA, with strategy, \(N\), and failure type as factors and the seed as a blocking factor. In both models, we fixed the communication range of the decentralized strategy at the reference level \(R_c = 8\), and we analyzed the effect of \(R_c\) separately within the decentralized strategy. A non-cooperative swarm cannot finish its mission after losing a drone, because no other drone takes over the lost targets, so its mission time and failure cost are undefined. The failure cost model therefore compares the centralized and decentralized strategies, and the non-cooperative strategy enters RQ2 through \(\Rcomp\). We compared the coordinator condition with the paired nominal runs of the centralized strategy for each swarm size.
 
 We checked residual normality and homoscedasticity with Shapiro-Wilk and Levene tests and residual plots. Most models failed these checks even after a log transformation, so we used the aligned rank transform ANOVA \cite{wobbrock2011}, through the R package ARTool, with the seed as a random effect. We examined significant interactions through pairwise comparisons of the strategies within each swarm size and failure type, using paired Student's \(t\)-tests when the differences were normally distributed and Wilcoxon signed-rank tests otherwise, with Holm correction \cite{holm1979}. We report partial \(\eta^2\) for the ANOVA terms, and Cohen's \(d\) or the rank-biserial correlation \(r\), with 95\% confidence intervals, for the pairwise comparisons. Descriptive results are means with 95\% confidence half-widths over the seeds.
 
 In our plan, 30 seeds was the initial choice, to be checked against pilot data. A power analysis on the pilot showed that 34 seed pairs are needed to detect an effect of Cohen's \(d = 0.5\) in a paired comparison with a two-sided significance level of 0.05 and a power of 0.80. We therefore used 40 seeds.
 
-We reduced threats to validity by fixing the random seeds, using identical initial conditions and noise for all strategies, and running the sensitivity study over the parameters chosen in the pilots. Before the analysis, our scripts check that every cell of the design is present, that all rows come from the same clean code version and settings, and that every planned failure was injected. We also inspected recorded replays of representative trials. We will publish the code, the configurations, the raw trial data, and the analysis outputs in a public repository [URL to be added], so that every result can be regenerated.
+We reduced threats to validity by fixing the random seeds, using identical initial conditions and noise seeds for all strategies, and running the sensitivity study over the parameters chosen in the pilots. Before the analysis, our scripts check that every cell of the design is present, that all rows come from the same clean code version and settings, and that every planned failure was injected. We also inspected recorded replays of representative trials. We will publish the code, the configurations, the raw trial data, and the analysis outputs in a public repository [URL to be added], so that every result can be regenerated.
 
 \subsection{Use of AI tools}
 
-We used AI tools in two ways, summarized in Table~\ref{tab:ai}. The upper row lists what we used the tools for, and the lower row states how we retained responsibility for the content in each case. The design, the analysis, and the interpretation of the results remain our own work.
+We used AI tools in two ways, summarized in Table~\ref{tab:ai}. The design, the analysis, and the interpretation of the results remain our own work.
 
 \renewcommand{\arraystretch}{1.3}
 {\small
@@ -312,7 +323,7 @@ Human check of the text after proofreading \\
 }
 \renewcommand{\arraystretch}{1}
 
-Claude was used mainly through the Claude Code agent, and always on the basis of the scenario, strategies, and experimental design that we specified. Proofreading covers language uniformity and coherence checks.
+We used Claude mainly through the Claude Code agent, on the basis of the design that we specified.
 
 \section{Results}
 
@@ -320,7 +331,7 @@ All results come from the 2,400 trials of the main experiment. Every planned fai
 
 \subsection{Efficiency under nominal conditions (RQ1)}
 
-Table~\ref{tab:rq1} and Figure~\ref{fig:rq1} show the nominal mission times and distances. The strategy, the swarm size, and their interaction all had a significant effect on mission time (strategy \(\times\) \(N\): \(F(4, 312) = 343\), \(p < 10^{-100}\), partial \(\eta^2 = 0.81\)). The non-cooperative strategy was the slowest at every swarm size (all Holm-corrected \(p < 10^{-6}\), with \(d \geq 2.4\) or \(r = 1\)), and its disadvantage grew with \(N\): with 20 drones it needed 38 s, against 15 to 16 s for the cooperative strategies.
+Table~\ref{tab:rq1} shows the nominal mission times, and Figure~\ref{fig:rq1} in Appendix~\ref{app:supplementary} also shows the distances. The strategy, the swarm size, and their interaction all had a significant effect on mission time (strategy \(\times\) \(N\): \(F(4, 312) = 343\), \(p < 10^{-100}\), partial \(\eta^2 = 0.81\)). The non-cooperative strategy was the slowest at every swarm size (all Holm-corrected \(p < 10^{-6}\), with \(d \geq 2.4\) or \(r = 1\)), and its disadvantage grew with \(N\): with 20 drones it needed 38 s, against 15 to 16 s for the cooperative strategies.
 
 \begin{table}[htbp]
 \centering
@@ -340,22 +351,15 @@ Table~\ref{tab:rq1} and Figure~\ref{fig:rq1} show the nominal mission times and 
 \end{tabular}
 \end{table}
 
-\begin{figure}[htbp]
-\centering
-\includegraphics[width=0.82\linewidth]{figures/rq1_efficiency.pdf}
-\caption{Nominal mission time and total distance against swarm size. Error bars are 95\% confidence intervals over 40 seeds}
-\label{fig:rq1}
-\end{figure}
-
 The comparison between the two cooperative strategies depended on the swarm size. The decentralized auction (\(R_c = 8\)) was faster with 5 drones (\(d = 0.79\), 95\% CI [0.51, 1.17], \(p_{\mathrm{Holm}} < 0.001\)) and with 20 drones (\(r = 0.47\), [0.17, 0.75], \(p_{\mathrm{Holm}} = 0.009\)), while the centralized strategy was faster with 10 drones (\(d = -0.55\), [\(-1.01\), \(-0.23\)], \(p_{\mathrm{Holm}} = 0.002\)). In absolute terms, these differences were at most about 1.2 s. The total distance followed the same pattern: with 20 drones, the decentralized swarm flew 512 units, the centralized swarm 539 units, and the non-cooperative swarm 833 units.
 
-The workload was much less evenly shared under the decentralized auction. The coefficient of variation of the tasks per drone was 0.82 to 1.18 for the decentralized auction, 0.06 to 0.13 for the centralized strategy, and 0 for the non-cooperative strategy, which splits the targets evenly by construction.
+The workload was much less evenly shared under the decentralized auction: the coefficient of variation of the tasks per drone was 0.82 to 1.18, against 0.06 to 0.13 for the centralized strategy and 0 for the even non-cooperative split.
 
-\subsection{Resilience to drone and coordinator failure (RQ2)}
+\subsection{Resilience to drone failure (RQ2)}
 
 Under random and targeted failures, both cooperative strategies localized every target in every trial. The non-cooperative strategy localized 85.5\% to 87.3\% of the targets with 5 drones, 93.0\% to 93.5\% with 10 drones, and 96.2\% to 96.9\% with 20 drones, because the remaining targets of the failed drone were never reassigned.
 
-Table~\ref{tab:rq2} shows the failure costs of the cooperative strategies. Losing one drone after a third of the tasks increased the mission time by at most about 7\%, and the cost decreased as the swarm grew (\(N\): \(F(2, 429) = 25.1\), \(p < 10^{-10}\), partial \(\eta^2 = 0.10\)). The strategy had a small but significant effect (\(F(1, 429) = 10.9\), \(p = 0.001\), partial \(\eta^2 = 0.025\)): the mean failure cost was 1.5\% for the centralized strategy and 3.7\% for the decentralized auction. Random and targeted failures did not differ (\(F(1, 429) = 0.11\), \(p = 0.75\)), and no interaction involving the strategy was significant (all \(p \geq 0.51\)). Several centralized cells have intervals that include zero, so losing a drone did not always slow the mission down. Figure~\ref{fig:costapp} in Appendix~\ref{app:supplementary} shows the same data graphically.
+Table~\ref{tab:rq2} shows the failure costs of the cooperative strategies. Losing one drone after a third of the tasks increased the mission time by a few percent, with the largest mean increase being 7.3\%, and the cost decreased as the swarm grew (\(N\): \(F(2, 429) = 25.1\), \(p < 10^{-10}\), partial \(\eta^2 = 0.10\)). The strategy had a small but significant effect (\(F(1, 429) = 10.9\), \(p = 0.001\), partial \(\eta^2 = 0.025\)): the mean failure cost was 1.5\% for the centralized strategy and 3.7\% for the decentralized auction. Random and targeted failures did not differ (\(F(1, 429) = 0.11\), \(p = 0.75\)), and no interaction involving the strategy was significant (all \(p \geq 0.51\)). Figure~\ref{fig:costapp} in Appendix~\ref{app:supplementary} shows these data graphically.
 
 \begin{table}[htbp]
 \centering
@@ -380,7 +384,9 @@ Targeted & 5 & 4.2 \(\pm\) 2.7 & 5.6 \(\pm\) 1.8 & 4.9 \(\pm\) 1.4 & 5.0 \(\pm\)
 
 Figure~\ref{fig:recovery} summarizes the recovery. The centralized station detected a failure after 1.12 s on average and recovered the task after 1.06 to 1.46 s. In the decentralized auction (\(R_c = 8\)), survivors often outbid the failed drone before its lease expired, and recovery took 0.66 to 1.48 s, fastest in the largest swarm.
 
-Losing the coordinator slowed the centralized missions by 7\%, 30\%, and 33\% with 5, 10, and 20 drones (Figure~\ref{fig:coordinator}): they took 14.81, 17.52, and 21.10 s, against 13.79, 13.45, and 15.81 s in the nominal runs (Holm-corrected \(p \leq 0.008\); \(r = 0.61\), \(r = 0.99\), and \(d = 1.11\)). All centralized missions still completed, because the drones continued with their own observations. The decentralized and non-cooperative strategies have no coordinator, so their results were identical to the nominal runs.
+\subsection{Coordinator failure (RQ2)}
+
+This condition tests the fallback of the centralized strategy. Losing the coordinator slowed the centralized missions by 7\%, 30\%, and 33\% with 5, 10, and 20 drones (Figure~\ref{fig:coordinator}): they took 14.81, 17.52, and 21.10 s, against 13.79, 13.45, and 15.81 s in the nominal runs (Holm-corrected \(p \leq 0.008\); \(r = 0.61\), \(r = 0.99\), and \(d = 1.11\)). All centralized missions still completed, because the drones continued with their own observations. The decentralized and non-cooperative strategies have no coordinator; as expected, these control runs were identical to their nominal runs.
 
 \begin{figure}[htbp]
 \centering
@@ -391,45 +397,47 @@ Losing the coordinator slowed the centralized missions by 7\%, 30\%, and 33\% wi
 
 \subsection{Communication overhead and communication range}
 
-The centralized strategy transmitted 0.06, 0.12, and 0.27 MB per nominal mission with 5, 10, and 20 drones. The decentralized auction at \(R_c = 8\) transmitted 0.68, 5.45, and 35.2 MB counted as point-to-point messages, and 0.18, 0.66, and 2.68 MB counted as broadcasts (Figure~\ref{fig:comm} in Appendix~\ref{app:supplementary}). Its point-to-point traffic grew roughly with the square of \(N\), because every drone forwards table updates and lease renewals to every neighbor; counted as broadcasts, it grew roughly linearly.
-
-A shorter communication range reduced the traffic but split the swarm. At \(R_c = 2\), disconnected drones looked failed to each other, which caused 15 to 80 false re-auctions of the tasks of live drones per mission, duplicate claims, and missions about 1 s longer than at \(R_c = 4\) or 8 (Figure~\ref{fig:range}). The radii 4 and 8 gave nearly identical mission times and failure costs.
+The centralized strategy transmitted 0.06, 0.12, and 0.27 MB per nominal mission with 5, 10, and 20 drones. The decentralized auction at \(R_c = 8\) transmitted 0.68, 5.45, and 35.2 MB counted as point-to-point messages, and 0.18, 0.66, and 2.68 MB counted as broadcasts (Figure~\ref{fig:comm} in Appendix~\ref{app:supplementary}). Its point-to-point traffic grew roughly with the square of \(N\), because every drone forwards table updates and lease renewals to every neighbor; counted as broadcasts, it grew roughly linearly. A shorter communication range reduced the traffic but split the swarm. At \(R_c = 2\), disconnected drones looked failed to each other, which caused 15 to 80 false re-auctions of the tasks of live drones per mission, duplicate claims, and missions about 1 s longer than at \(R_c = 4\) or 8 (Figure~\ref{fig:range}). The radii 4 and 8 gave nearly identical mission times and failure costs.
 
 \subsection{Sensitivity analysis}
 
-The sensitivity study (Appendix~\ref{app:sensitivity}) did not change any conclusion: in every variant, the cooperative strategies were within about 2 s of each other, the non-cooperative strategy was much slower, and the failure costs stayed small.
+The sensitivity study (Appendix~\ref{app:sensitivity}) mostly confirmed the main results: in every variant, the non-cooperative strategy was much slower and the failure costs stayed small. The gap between the cooperative strategies was 1 s or less in most variants, but grew to 2.26 s with the smaller sensing radius of 1.0, where the decentralized auction was slower (17.30 against 15.04 s). With only 10 seeds per variant, these results are indicative rather than conclusive.
 
 \section{Discussion}
 
 \subsection{Interpretation and answers to the research questions}
 
-\textbf{RQ1:} Our results show that whether the drones cooperate matters much more than how the cooperation is organized. Both cooperative strategies were 1.3 to 2.6 times faster than the non-cooperative baseline, and the gap grew with the swarm size, because a fixed split cannot use the drones that finish early. Between the two cooperative strategies, the differences were statistically clear but small, about 1 s, and their direction depended on the swarm size. H1 is therefore supported only with 10 drones. A likely reason for the decentralized advantage with 5 and 20 drones is timing: the centralized station plans only every 0.4 s, so an idle drone may wait up to one heartbeat for its next task, while a decentralized drone bids immediately. This is a property of our implementation, not of centralized allocation in general. The uneven workload of the decentralized auction did not cost mission time here, but could matter for battery-limited drones.
+\begin{postit}
+\textbf{Note for this draft:} these answers may change once we run the large-scale simulations and the harsher failure scenarios planned for the final version.
+\end{postit}
 
-\textbf{RQ2:} For the loss of an ordinary or a well-connected drone, H2 is not supported against the centralized baseline. Both cooperative strategies completed every mission and lost only a few percent of mission time, and the centralized strategy lost slightly less. The centralized station sees the whole swarm and reassigns all idle drones jointly after it detects the failure, while the decentralized survivors reassign quickly but greedily. The completion part of H2 is supported only against the non-cooperative baseline, which cannot recover the targets of a lost drone. Targeted failures were not worse than random ones, probably because the most connected drone is not structurally important in a swarm that is fully connected at \(R_c = 8\). The coordinator failure is where the decentralized strategy paid off: the centralized missions became up to a third longer when the station failed, while the decentralized auction has no such single point of failure. In our scenario, the benefit of decentralization therefore lies in its independence from a coordinator, not in a faster recovery from drone loss.
+\textbf{RQ1:} Our results show that whether the drones cooperate matters much more than how the cooperation is organized. Both cooperative strategies were 1.3 to 2.6 times faster than the non-cooperative baseline, and the gap grew with the swarm size, because a fixed split cannot use the drones that finish early. Between the two cooperative strategies, the differences were statistically clear but small, about 1 s, and their direction depended on the swarm size. H1 is therefore supported only with 10 drones. A likely reason for the decentralized advantage with 5 and 20 drones: the centralized station plans only every 0.4 s, so an idle drone may wait up to one heartbeat for its next task, while a decentralized drone bids immediately. This is a property of our implementation.
 
-This resilience comes at a communication cost. The decentralized auction transmitted 10 to 130 times more point-to-point data than the centralized strategy, and its traffic grew faster with the swarm size. This contradicts our expectation, stated in the research plan, that the decentralized overhead would be bounded by the neighbor degree: that only holds when the range is short, and a short range breaks the consensus, as the \(R_c = 2\) results show. Overall, our results agree with the literature, which describes centralized methods as giving good assignments at the price of a single point of failure, and market-based methods as trading solution quality and communication for robustness \cite{dias2006,aziz2022}.
+\textbf{RQ2:} For the loss of an ordinary or a well-connected drone, H2 is not supported against the centralized baseline. Both cooperative strategies completed every mission and lost only a few percent of mission time, and the centralized strategy lost slightly less. The centralized station sees the whole swarm and reassigns all idle drones jointly after it detects the failure, while the decentralized survivors reassign quickly but greedily. The completion part of H2 is supported only against the non-cooperative baseline, which cannot recover the targets of a lost drone. Targeted failures were not worse than random ones, probably because the most connected drone is not structurally important in a swarm that is fully connected at \(R_c = 8\).
+
+The coordinator failure answers a different question, since it only affects the centralized strategy. Its fallback kept every mission complete, but the missions became up to a third longer, while the decentralized auction has no such single point of failure. In our scenario, the benefit of decentralization therefore lies in its independence from a coordinator, not in a faster recovery from drone loss.
+
+This resilience comes at a communication cost. The decentralized auction transmitted 10 to 130 times more point-to-point data than the centralized strategy, and its traffic grew faster with the swarm size. Contrary to our expectation in the research plan, the overhead was not bounded by the neighbor degree, except at a short range, which breaks the consensus. Overall, this agrees with the literature on the trade-off between centralized and market-based allocation \cite{dias2006,aziz2022}.
 
 \subsection{Validity, limitations, and generalizability}
 
-The paired design, the shared noise, and the identical failure victim and timing make the comparison between the strategies fair within the simulation, which supports internal validity. The results still depend on our implementation choices, such as the heartbeat period, the lease length, and the fallback behavior of the centralized drones, and another implementation of the same strategy families could perform differently.
+The paired design, the shared noise seeds, and the same failed drone at the same mission milestone make the comparison between the strategies fair within the simulation, but the results still depend on our implementation choices, such as the heartbeat period, the lease length, and the centralized fallback. Regarding construct validity, distance is only a proxy for energy use, and message volume is measured as JSON size rather than radio air time. Regarding statistical conclusion validity, we used rank-based ANOVA and Holm correction because most residuals were not normal. The effect of the strategy on the failure cost was significant but small (partial \(\eta^2 = 0.025\)), and the centralized failure cost was noisy and sometimes negative, so this effect should not be over-interpreted.
 
-Regarding construct validity, distance is only a proxy for energy use, and message volume is measured as JSON size rather than radio air time. Regarding statistical conclusion validity, we used rank-based ANOVA and Holm correction because most residuals were not normal. The effect of the strategy on the failure cost was significant but small (partial \(\eta^2 = 0.025\)), and the centralized failure cost was noisy and sometimes negative, so this effect should not be over-interpreted.
-
-The main limitation concerns external validity. Our model is simplified: two-dimensional point masses, a small arena, instant and lossless messages, a station that reaches every drone, one task per drone, and a single failure after a third of the mission. These failures are mild, which explains why the failure costs were only a few percent. With lossy links, a station of limited range, several failures, or a larger and sparser arena, the differences could be larger and could favor the decentralized strategy. Our results therefore describe the relative behavior of the strategies in small, well-connected swarms, not real FPV hardware.
+The main limitation concerns external validity. Our model is simplified: two-dimensional point masses, a small arena, instant and lossless messages, a station that reaches every drone, one task per drone, and a single failure after a third of the mission. These failures are mild, which explains why the failure costs were only a few percent. With lossy links, a station of limited range, several failures, or a larger and sparser arena, the differences could be larger and could favor the decentralized strategy.
 
 \subsection{Ethics, societal aspects, and sustainability}
 
-FPV drone swarms are a dual-use technology. They serve civilian missions such as inspection, environmental monitoring, and search and rescue, but FPV drones are also used in armed conflict, where resilience to drone loss is directly valuable. We limited the study to abstract coordination in a point-mass simulation with civilian inspection-style tasks, and we did not model weapons, the targeting of people, or countermeasures; the targeted failure condition models the loss of an important drone, not an attack. Results on resilient coordination can still be transferred to military uses, and publishing the code makes this easier. We judge the added risk to be low, because the strategies we studied are well known in the literature and the simulator lacks the realism needed for operational use.
+FPV drone swarms are a dual-use technology. They serve civilian missions such as inspection, environmental monitoring, and search and rescue, but FPV drones are also used in armed conflict, where resilience to drone loss is directly valuable. We limited the study to abstract coordination in a point-mass simulation with civilian inspection-style tasks, and we did not model weapons, the targeting of people, or countermeasures; the targeted failure condition models the loss of an important drone, not an attack. Our results could still transfer to military uses, but we judge the added risk to be low, because the strategies are well known and the simulator lacks the realism needed for operational use.
 
-The study involved no human participants or personal data. Its environmental footprint was small: the main experiment took 27 minutes on one CPU core, and simulation replaced physical flights that would have consumed energy and risked crashes. Since simulation results may lead to over-confidence if applied to real systems, we state the limitations of our model explicitly.
+The study involved no human participants or personal data. Its environmental footprint was small: the main experiment took 27 minutes on one CPU core, and simulation replaced physical flights that would have consumed energy and risked crashes.
 
 \subsection{Implications and future work}
 
-For designers of small swarms, our results suggest that the main reason to choose decentralized allocation is the risk of losing the coordinator or its links, not the loss of individual drones. When a reliable coordinator is available, centralized allocation recovers from single drone failures at least as well and with much less communication. Without one, a consensus-based auction keeps the mission running at a similar efficiency. For the final version of this report, we will make the failure scenarios harsher, for example with several drones failing, earlier or repeated failures, or a larger and sparser arena, and rerun the main experiment. If we continued this study in a Master's degree project, we would add lossy and delayed communication, a coordinator with limited range, and the allocation of several tasks per drone, and we would validate the strategies in a higher-fidelity simulator or on hardware.
+For designers of small swarms, our results suggest that the main reason to choose decentralized allocation is the risk of losing the coordinator or its links, not the loss of individual drones. When a reliable coordinator is available, centralized allocation recovers from single drone failures at least as well and with much less communication. Without one, a consensus-based auction keeps the mission running at a similar efficiency. For the final version of this report, we will make the failure scenarios harsher, for example with several drones failing, earlier or repeated failures, or a larger and sparser arena, and rerun the main experiment. In a longer project, we would add lossy and delayed communication, a coordinator with limited range, and several tasks per drone, and validate the strategies on hardware.
 
 \section{Conclusion}
 
-We compared non-cooperative, centralized, and decentralized consensus-based auction allocation in 2,400 paired simulated missions with 5 to 20 drones. Cooperation shortened the missions substantially, and the two cooperative strategies were close in efficiency, with the centralized strategy the fastest only with 10 drones. Both cooperative strategies completed every mission after losing one drone, at a cost of a few percent in mission time, and the centralized strategy recovered slightly better. The advantage of the decentralized auction was its independence from a coordinator, whose loss slowed the centralized missions by up to a third, and it paid for this with much more communication. These conclusions hold for mild failures in small, well-connected swarms.
+In 2,400 paired simulated missions with 5 to 20 drones, cooperation shortened the missions substantially, and the centralized and decentralized strategies were close in efficiency. Both completed every mission after losing one drone, at a cost of a few percent in mission time, and the centralized strategy recovered slightly better. The advantage of the decentralized auction was its independence from a coordinator, whose loss slowed the centralized missions by up to a third, and it paid for this with much more communication. These conclusions hold for mild failures in small, well-connected swarms.
 
 \newpage
 
@@ -612,6 +620,32 @@ Software & Python 3.11, NumPy, SciPy, NetworkX, Numba; R 4.3.3 with ARTool 0.11.
 
 \section{Supplementary results}
 \label{app:supplementary}
+
+\begin{table}[h!]
+\centering
+\small
+\caption{Time per call of the Numba kernels and of the same loops interpreted by Python (\(\mu\)s, best of five runs), and the resulting speedup. Measured with Python 3.11, Numba 0.61, and NumPy 2.2 on one x86-64 core}
+\label{tab:numba}
+\begin{tabular}{rrrrrrrr}
+\toprule
+& & \multicolumn{3}{c}{Pairwise distances} & \multicolumn{3}{c}{Sensing range} \\
+\cmidrule(lr){3-5}\cmidrule(lr){6-8}
+Drones & Targets & Numba & Python & Speedup & Numba & Python & Speedup \\
+\midrule
+5 & 10 & 0.6 & 15.6 & 25 & 0.9 & 70.7 & 81 \\
+10 & 20 & 0.7 & 61.2 & 92 & 1.2 & 275.7 & 229 \\
+20 & 40 & 1.1 & 253.1 & 240 & 2.5 & 1,093 & 434 \\
+200 & 400 & 47.2 & 26,229 & 556 & 168.4 & 108,401 & 644 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[h!]
+\centering
+\includegraphics[width=\linewidth]{figures/rq1_efficiency.pdf}
+\caption{Nominal mission time and total distance against swarm size. Error bars are 95\% confidence intervals over 40 seeds}
+\label{fig:rq1}
+\end{figure}
 
 \begin{figure}[h!]
 \centering
