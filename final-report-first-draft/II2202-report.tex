@@ -204,33 +204,30 @@ We reduced threats to validity by fixing the random seeds, using identical initi
 
 \subsection{Use of AI tools}
 
-We used AI tools in three ways, summarized in Table~\ref{tab:ai}. The upper row lists what we used the tools for, and the lower row states how we retained responsibility for the content in each case. The design, the analysis, and the interpretation of the results remain our own work.
+We used AI tools in two ways, summarized in Table~\ref{tab:ai}. The upper row lists what we used the tools for, and the lower row states how we retained responsibility for the content in each case. The design, the analysis, and the interpretation of the results remain our own work.
 
 \renewcommand{\arraystretch}{1.3}
 {\small
-\begin{longtable}{|*{3}{>{\raggedright\arraybackslash}p{0.29\textwidth}|}}
+\begin{longtable}{|*{2}{>{\raggedright\arraybackslash}p{0.44\textwidth}|}}
 \caption{Use of AI tools and retention of responsibility}\label{tab:ai}\\
 \hline
 \textbf{Code writing (Claude and GitHub Copilot)} &
-\textbf{Drafting of the report (Claude)} &
 \textbf{Proofreading of the report (Claude)} \\
 \hline
 \endfirsthead
 \hline
 \textbf{Code writing (Claude and GitHub Copilot)} &
-\textbf{Drafting of the report (Claude)} &
 \textbf{Proofreading of the report (Claude)} \\
 \hline
 \endhead
-Automated tests and continuous integration, pilot runs, replays of individual trials, consistency checks in the analysis, and human re-reading of the code &
-Every number checked against the result files, and the text revised by us &
+A continuous integration pipeline of automated tests, which we built first to keep the AI-generated code from going off track, together with pilot runs, replays of individual trials, consistency checks in the analysis, and human re-reading of the code &
 Human check of the text after proofreading \\
 \hline
 \end{longtable}
 }
 \renewcommand{\arraystretch}{1}
 
-Claude was used mainly through the Claude Code agent, and always on the basis of the scenario, strategies, and experimental design that we specified.
+Claude was used mainly through the Claude Code agent, and always on the basis of the scenario, strategies, and experimental design that we specified. Proofreading covers language uniformity and coherence checks.
 
 \section{Results}
 
