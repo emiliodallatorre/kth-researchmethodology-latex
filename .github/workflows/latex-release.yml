@@ -1,0 +1,66 @@
+name: LaTeX release
+
+# Builds every LaTeX document in the repository with LuaLaTeX and publishes
+# the PDFs as assets of a new GitHub release on each push to main.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "**.tex"
+      - "**.bib"
+      - "**.bst"
+      - "final-report-first-draft/figures/**"
+      - "final-seminar-slides/figures/**"
+      - "quantitative-analysis/figures/**"
+      - ".github/workflows/latex-release.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: latex-release
+  cancel-in-progress: false
+
+jobs:
+  build-and-release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+
+      - name: Compile the LaTeX documents
+        uses: xu-cheng/latex-action@v3
+        with:
+          root_file: |
+            research-proposal/II2202-proposal.tex
+            research-plan/II2202-research-plan.tex
+            quantitative-analysis/quantitative-analysis-report.tex
+            final-report-first-draft/II2202-report.tex
+            final-seminar-slides/II2202-seminar.tex
+          work_in_root_file_dir: true
+          latexmk_use_lualatex: true
+
+      - name: Collect the PDFs
+        run: |
+          mkdir -p dist
+          cp research-proposal/II2202-proposal.pdf dist/
+          cp research-plan/II2202-research-plan.pdf dist/
+          cp quantitative-analysis/quantitative-analysis-report.pdf dist/
+          cp final-report-first-draft/II2202-report.pdf dist/
+          cp final-seminar-slides/II2202-seminar.pdf dist/
+          ls -l dist
+
+      - name: Choose the release tag
+        id: tag
+        run: echo "name=docs-$(date -u +%Y%m%d)-${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+
+      - name: Publish the release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.tag.outputs.name }}
+          name: Documents ${{ steps.tag.outputs.name }}
+          body: |
+            PDFs built from ${{ github.sha }}.
+          files: dist/*.pdf
+          make_latest: true
