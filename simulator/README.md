@@ -71,6 +71,14 @@ given, and uses R's ARTool when parametric assumptions fail. Sensitivity configu
 generated with `drone_swarm_sim.experiments.sensitivity --base configs/sensitivity-base.json
 --values configs/sensitivity-values.json --output <directory>`, and each is then run as a batch.
 
+## Kernel benchmark
+
+```sh
+uv run python -m drone_swarm_sim.experiments.kernel_benchmark --output results/kernel-benchmark
+```
+
+Times the Numba kernels against the same loops interpreted by Python, for 5 to 200 drones.
+
 ## Visualize a recorded trial
 
 Run a batch with `--record` (for example `configs/showcase.json`). Then export trial 1, the first
