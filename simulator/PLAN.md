@@ -81,7 +81,7 @@ The research plan defines task completion as localizing a point of interest to a
 ### Communication graph
 
 - Undirected graph over active drones; an edge exists when distance is at most `R_c`
-- `R_c ∈ {4, 8, 16}` for the decentralized strategy; `R_c = 8` is the reference level
+- `R_c ∈ {2, 4, 8}` for the decentralized strategy; `R_c = 8` is the reference level. The originally planned 16 was dropped because the swarm is already fully connected at 8
 - The centralized station reaches every active drone regardless of distance. Range affects only decentralized communication
 - Build graphs with NetworkX or an equivalent tested implementation; use breadth-first trees with neighbors visited in ID order for deterministic flooding
 
@@ -157,7 +157,7 @@ Run each step in this order:
 
 - Factors: strategy (3), swarm size (3), failure condition (4), and communication range (3, decentralized only)
 - Simulation units: 5 per seed (`non_cooperative`, `centralized`, and `decentralized` at each of three ranges) × 3 sizes × 4 failure conditions
-- Main experiment: seeds 0–29, paired across all strategies
+- Main experiment: seeds 0–39, paired across all strategies (`configs/main.json`, 2,400 trials)
 - Pilot: seeds 100–104 on all conditions. Use it to tune and freeze movement weights, damping, the run limit, sensing parameters, heartbeat parameters, and `d_max`
 - Power check from the research plan: estimate the standard deviation of paired differences for `T_mission`, `C_fail`, and `R_comp`; recompute the seeds needed to detect `d = 0.5` with two-sided α = 0.05 and power 0.80. If more than 30 seeds are needed, increase the count within the compute budget and document the justification
 - Sensitivity sweeps: at `N = 10`, nominal and targeted failure, 10 seeds, vary one parameter at a time around the frozen values: `σ`, `R_s`, `τ`, and `seek_weight`. Report them in an appendix
@@ -192,6 +192,7 @@ Follows the research-plan analysis section and the mentor's request to test inte
 - Report partial η² for ANOVA terms, and Cohen's d or rank-biserial correlation with 95% confidence intervals for pairwise comparisons. Interpret main effects only when related interactions are not significant
 - After the main batch, check whether 95% confidence intervals are narrow enough to separate strategies
 - Incomplete missions: analyze `R_comp` over all trials. Analyze `T_mission` and `C_fail` only on matched seeds where all compared runs complete, and report how many were excluded per cell
+- Non-cooperative missions cannot complete after a drone failure, so under random and targeted failure `T_mission`, `D_total`, and `C_fail` compare centralized and decentralized only; non-cooperative resilience is assessed through `R_comp`
 
 ### Figures
 
@@ -335,6 +336,9 @@ Each must be stated in the final report.
 - Decentralized fusion exchanges versioned, source-specific cumulative observation summaries to reconstruct pooled evidence without double counting
 - Failures are triggered by mission progress (after one third of the tasks) rather than at a fixed time
 - Only one drone fails in the random condition, rather than several dropouts
+- Communication radii are 2, 4, and 8 instead of a range up to 16, because the swarm is fully connected at 8 in this arena
+- The main experiment uses 40 seeds instead of 30, following the pilot power check (34 pairs for d = 0.5)
+- Under drone failure, mission time and failure cost compare only centralized and decentralized, because non-cooperative missions cannot complete
 - Targeted failure picks the most central drone in the initial graph, with ties broken by distance spread and ID, rather than by workload
 - Battery affects only costs, for both the centralized and decentralized strategies; drones do not run out of energy
 - Kernel compilation uses Numba for profiled hot spots; Taichi is not used

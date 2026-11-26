@@ -54,23 +54,22 @@ Findings from bounded diagnostic runs (seeds 100–101, all sizes, not pilot evi
 - [ ] Review recorded replays together (claims, outbids, lease renewal, recovery, component splits); record a few trials with `--record` for this
 - [x] Verify the aligned-rank fallback with `Rscript` and `ARTool`: R 4.3.3 and ARTool 0.11.2 ran on the pilot; fixed the ANOVA column name (`F`), separated missing R from failed fits, and marked constant metrics `no_variance`. A test runs the real package when it is installed
 
-### Step 7: decisions before freezing (user)
+### Step 7: decisions before freezing (done, 2026-11-26)
 
-- [ ] **Matched completion under failure:** non-cooperative never completes under random or targeted failure, so requiring all three strategies to complete leaves no seeds for `C_fail`. Proposed: compare `T_mission` and `C_fail` between centralized and decentralized only, and assess non-cooperative through `R_comp`
-- [ ] **Communication radii:** `R_c = 8` and `16` are indistinguishable because the swarm is fully connected at 8. Choose radii that span connectivity (for example 2, 4, 8) or keep the planned levels and report the saturation
-- [ ] **Seeds:** the standardized power check always gives 34 pairs for d = 0.5; an absolute smallest effect of interest (for example 0.5 s of mission time) would make the number data-driven. The pilot ran at about one second per trial, so 30–40 seeds (1,800–2,400 trials) take about 30–40 minutes
-- [ ] **Damping and battery:** approve `damping_rate = 1.0` and `d_max = 106.7` (the battery term then changes results very little)
-- [ ] **Failure severity:** one failure at one-third progress costs at most about 1.5 s; decide whether this is the intended stress level for RQ2
-- [ ] Run limits from the pilot: 690, 1089 and 1686 steps for N = 5, 10 and 20
+The user accepted the proposed defaults:
 
-### Step 8: freeze and run (next sessions)
+- [x] Under random and targeted failure, `T_mission` and `C_fail` compare centralized and decentralized only; non-cooperative is assessed through `R_comp`
+- [x] Communication radii 2, 4 and 8 (`R_c = 8` is the reference level). The rerun pilot (`results/pilot-20261126-radii/`) confirmed that `R_c = 2` splits the swarm
+- [x] 40 seeds (0–39), above the 34 pairs from the power check for d = 0.5
+- [x] Damping 1.0, `d_max = 106.7`, run limits 690, 1089 and 1686 steps
+- [x] One failure at one-third progress; its small cost is reported as a finding and a limitation
 
-- [ ] Write `configs/main.json` (seeds 0 to at least 29 or the power-check result, all strategies, sizes, ranges and failure conditions), `configs/sensitivity-base.json` and `configs/sensitivity-values.json`; commit and tag the simulator version
-- [ ] Dry-run one seed and check that the analysis accepts it
-- [ ] Run the main batch without `--record`, resuming with `--resume` after interruptions; record a small subset separately for replay
-- [ ] Run the sensitivity batches, each in its own output directory
-- [ ] Check: every planned trial is present, rows share one commit and configuration, and no run is dirty
-- [ ] Run the inferential analysis; verify the ARTool fallback in an environment with `Rscript` and `ARTool`, if any model requires it
+### Step 8: freeze and run
+
+- [x] `configs/main.json` (2,400 trials), `configs/sensitivity-base.json` and `configs/sensitivity-values.json` committed at `e79c73e`, tagged locally as `sim-main-v1` (the git proxy does not accept tag pushes; every row records the commit)
+- [x] Dry run with two seeds accepted by the analysis; `rq2_failure_cost` now fits
+- [ ] Main batch in `results/main/` and the nine sensitivity batches in `results/sensitivity/`
+- [ ] Check completeness, single commit, and clean code; run the inferential analysis and the power check; write a results summary
 
 ### Analysis checks that remain open
 
