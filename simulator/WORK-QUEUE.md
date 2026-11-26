@@ -68,8 +68,15 @@ The user accepted the proposed defaults:
 
 - [x] `configs/main.json` (2,400 trials), `configs/sensitivity-base.json` and `configs/sensitivity-values.json` committed at `e79c73e`, tagged locally as `sim-main-v1` (the git proxy does not accept tag pushes; every row records the commit)
 - [x] Dry run with two seeds accepted by the analysis; `rq2_failure_cost` now fits
-- [ ] Main batch in `results/main/` and the nine sensitivity batches in `results/sensitivity/`
-- [ ] Check completeness, single commit, and clean code; run the inferential analysis and the power check; write a results summary
+- [x] Main batch in `results/main/` (2,400 trials, 26 min 49 s) and the nine sensitivity batches in `results/sensitivity/` (900 trials)
+- [x] Checked completeness, single commit and clean code; ran the inferential analysis and power check; results summary in `results/main/RESULTS.md`
+- [x] Parallel batch workers (`--workers`) and a one-command local check (`uv run check`) added for future runs
+
+### Remaining for the report
+
+- [ ] Summarize the sensitivity batches
+- [ ] Produce report figures with confidence intervals
+- [ ] Review recorded replays together, if wanted
 
 ### Analysis checks that remain open
 
