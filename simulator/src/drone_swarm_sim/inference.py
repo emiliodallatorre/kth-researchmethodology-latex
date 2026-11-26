@@ -1,6 +1,8 @@
 """Factorial models and paired comparisons for validated reference trials."""
 
 import math
+import subprocess
+import tempfile
 from dataclasses import dataclass
 from itertools import combinations
 from pathlib import Path
@@ -33,25 +35,34 @@ class FactorialResult:
 
 
 def _fit(frame: pd.DataFrame, metric: str, failure: bool, log_transform: bool,
-         range_model: bool) -> FactorialResult:
+         range_model: bool, failure_conditions: tuple[str, ...] | None) -> FactorialResult:
     factor = "R_c" if range_model else "strategy"
-    factors = [factor, "N"] + (["failure_condition"] if failure else [])
+    if "N" not in frame or frame["N"].nunique() == 0:
+        raise InsufficientDesign("at least one swarm size is required")
+    include_size = frame["N"].nunique() > 1
+    factors = [factor] + (["N"] if include_size else [])
+    if failure:
+        factors.append("failure_condition")
     columns = factors + ["seed", metric]
     data = frame[columns].dropna().copy()
     expected = {4, 8, 16} if range_model else set(STRATEGIES)
-    if set(data[factor]) != expected or data["N"].nunique() < 2 or data["seed"].nunique() < 2:
+    if set(data[factor]) != expected or data["seed"].nunique() < 2:
         raise InsufficientDesign(
-            "all three comparison levels, at least two swarm sizes and two seeds are required"
+            "all comparison levels and at least two seeds are required"
         )
-    if failure and set(data["failure_condition"]) != {"random", "targeted"}:
-        raise InsufficientDesign("random and targeted failures are both required")
+    if failure:
+        expected_conditions = set(failure_conditions or ("random", "targeted"))
+        if set(data["failure_condition"]) != expected_conditions:
+            raise InsufficientDesign(f"failure conditions {sorted(expected_conditions)} are required")
     values = data[metric].to_numpy(dtype=float)
     if not np.isfinite(values).all():
         raise ValueError(f"{metric} contains non-finite values")
     if log_transform and (values <= 0).any():
         raise ValueError(f"{metric} cannot be log-transformed because it contains non-positive values")
     data["response"] = np.log(values) if log_transform else values
-    terms = f"C({factor}) * C(N)"
+    terms = f"C({factor})"
+    if include_size:
+        terms += " * C(N)"
     if failure:
         terms += " * C(failure_condition)"
     specification = ols(f"response ~ {terms} + C(seed)", data=data)
@@ -81,6 +92,7 @@ def _fit(frame: pd.DataFrame, metric: str, failure: bool, log_transform: bool,
     diagnostics = {
         "metric": metric, "model": "failure" if failure else "nominal",
         "comparison_factor": factor,
+        "size_factor_included": include_size,
         "observations": len(data), "seeds": int(data["seed"].nunique()),
         "transformation": "log" if log_transform else "none",
         "shapiro_p": shapiro, "shapiro_sample_size": len(test_residuals),
@@ -93,17 +105,109 @@ def _fit(frame: pd.DataFrame, metric: str, failure: bool, log_transform: bool,
 
 
 def factorial_model(frame: pd.DataFrame, metric: str, *, failure: bool = False,
-                    range_model: bool = False) -> FactorialResult:
+                    range_model: bool = False,
+                    failure_conditions: tuple[str, ...] | None = None) -> FactorialResult:
     """Fit Type II ANOVA, retrying time/distance on a log scale when needed."""
-    result = _fit(frame, metric, failure, False, range_model)
+    result = _fit(frame, metric, failure, False, range_model, failure_conditions)
     if not result.diagnostics["assumptions_pass"] and metric in ("T_mission", "D_total"):
         if (result.observations[metric] > 0).all():
             raw_diagnostics = result.diagnostics
-            result = _fit(frame, metric, failure, True, range_model)
+            result = _fit(frame, metric, failure, True, range_model, failure_conditions)
             result.diagnostics["raw_shapiro_p"] = raw_diagnostics["shapiro_p"]
             result.diagnostics["raw_levene_p"] = raw_diagnostics["levene_p"]
     result.diagnostics["rank_fallback_required"] = not result.diagnostics["assumptions_pass"]
     return result
+
+
+def aligned_rank_model(frame: pd.DataFrame, metric: str, *, failure: bool = False,
+                       range_model: bool = False,
+                       failure_conditions: tuple[str, ...] | None = None) -> FactorialResult:
+    """Fit the planned ARTool mixed-effects ANOVA when parametric assumptions fail."""
+    baseline = _fit(frame, metric, failure, False, range_model, failure_conditions)
+    factor = baseline.diagnostics["comparison_factor"]
+    include_size = baseline.diagnostics["size_factor_included"]
+    include_failure = failure
+    r_source = r"""
+args <- commandArgs(trailingOnly = TRUE)
+if (length(args) != 5) stop("expected input, output, factor, size flag, and failure flag")
+if (!requireNamespace("ARTool", quietly = TRUE)) stop("R package ARTool is required")
+data <- read.csv(args[[1]], stringsAsFactors = FALSE, check.names = FALSE)
+factor_name <- args[[3]]
+include_size <- identical(args[[4]], "true")
+include_failure <- identical(args[[5]], "true")
+data$seed <- factor(data$seed)
+data[[factor_name]] <- factor(data[[factor_name]])
+fixed_terms <- factor_name
+if (include_size) {
+  data$N <- factor(data$N)
+  fixed_terms <- paste(fixed_terms, "N", sep = " * ")
+}
+if (include_failure) {
+  data$failure_condition <- factor(data$failure_condition)
+  fixed_terms <- paste(fixed_terms, "failure_condition", sep = " * ")
+}
+model_formula <- as.formula(paste("response ~", fixed_terms, "+ (1 | seed)"))
+model <- ARTool::art(model_formula, data = data)
+result <- as.data.frame(stats::anova(model))
+result$term <- rownames(result)
+output <- data.frame(
+  term = result$term,
+  df = result[["Df"]],
+  df_residual = result[["Df.res"]],
+  F = result[["F value"]],
+  p_value = result[["Pr(>F)"]]
+)
+utils::write.csv(output, args[[2]], row.names = FALSE)
+"""
+    with tempfile.TemporaryDirectory(prefix="drone-swarm-art-") as directory:
+        root = Path(directory)
+        input_path = root / "observations.csv"
+        output_path = root / "anova.csv"
+        observations = baseline.observations.copy()
+        observations["response"] = observations["response"].astype(float)
+        columns = ["seed", factor] + (["N"] if include_size else [])
+        if include_failure:
+            columns.append("failure_condition")
+        columns.append("response")
+        observations[columns].to_csv(input_path, index=False)
+        script_path = root / "aligned_rank.R"
+        script_path.write_text(r_source, encoding="utf-8")
+        command = [
+            "Rscript", "--vanilla", str(script_path), str(input_path), str(output_path), factor,
+            str(include_size).lower(), str(include_failure).lower(),
+        ]
+        try:
+            subprocess.run(command, check=True, capture_output=True, text=True)
+        except FileNotFoundError as error:
+            raise RuntimeError("aligned-rank fallback requires Rscript and the R package ARTool") from error
+        except subprocess.CalledProcessError as error:
+            detail = error.stderr.strip() or error.stdout.strip() or str(error)
+            raise RuntimeError(f"ARTool aligned-rank fallback failed: {detail}") from error
+        if not output_path.is_file():
+            raise RuntimeError("ARTool completed without producing its ANOVA table")
+        table = pd.read_csv(output_path)
+    required = {"term", "df", "df_residual", "F", "p_value"}
+    if not required.issubset(table.columns) or table.empty:
+        raise RuntimeError("ARTool returned an invalid ANOVA table")
+    table = table.set_index("term")
+    if not np.isfinite(table[["df", "df_residual", "F", "p_value"]].to_numpy(dtype=float)).all():
+        raise RuntimeError("ARTool returned non-finite ANOVA results")
+    table["partial_eta_squared"] = (
+        table["F"] * table["df"] / (table["F"] * table["df"] + table["df_residual"])
+    )
+    interactions = [term for term in table.index if factor in term and ":" in term]
+    significant = any(float(table.loc[term, "p_value"]) < 0.05 for term in interactions)
+    diagnostics = {
+        **baseline.diagnostics,
+        "analysis_method": "ARTool",
+        "rank_fallback_required": False,
+        "aligned_rank_fallback_used": True,
+        "significant_comparison_interaction": significant,
+        "artool_random_effect": "seed",
+    }
+    return FactorialResult(
+        table, diagnostics, baseline.fitted, baseline.residuals, baseline.observations, significant,
+    )
 
 
 def _rank_biserial(differences: np.ndarray) -> float:
@@ -186,7 +290,9 @@ def paired_comparisons(result: FactorialResult, *, failure: bool = False) -> pd.
     """Compare strategies by cell only after a significant, diagnostically valid interaction."""
     columns = ["N"] + (["failure_condition"] if failure else [])
     records: list[dict[str, Any]] = []
-    if not result.interactions_significant or not result.diagnostics["assumptions_pass"]:
+    if (not result.interactions_significant
+            or (not result.diagnostics["assumptions_pass"]
+                and result.diagnostics.get("analysis_method") != "ARTool")):
         return pd.DataFrame()
     data = result.observations
     factor = result.diagnostics.get("comparison_factor", "strategy")

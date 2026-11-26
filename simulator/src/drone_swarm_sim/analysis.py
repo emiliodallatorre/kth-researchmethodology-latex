@@ -21,7 +21,7 @@ KEYS = ["strategy", "N", "seed", "R_c"]
 REQUIRED = {
     *KEYS, "failure_condition", "completed", "T_mission", "R_comp", "D_total",
     "M_comm_bytes", "workloads", "configuration_hash", "code_version", "code_dirty",
-    "failure_step", "completed_targets", "total_targets",
+    "failure_step", "failure_injected", "completed_targets", "total_targets",
 }
 
 
@@ -31,8 +31,10 @@ def load_trials(path: Path, *, allow_dirty: bool = False) -> pd.DataFrame:
         raise ValueError(f"missing trial columns: {sorted(REQUIRED - set(data.columns))}")
     if data.empty:
         raise ValueError("the trial file is empty")
-    if not data["completed"].isin([True, False]).all() or not data["code_dirty"].isin([True, False]).all():
-        raise ValueError("completed and code_dirty must be boolean")
+    if (not data["completed"].isin([True, False]).all()
+            or not data["code_dirty"].isin([True, False]).all()
+            or not data["failure_injected"].isin([True, False]).all()):
+        raise ValueError("completed, code_dirty and failure_injected must be boolean")
     if data["code_dirty"].any() and not allow_dirty:
         raise ValueError("dirty-code trials require --allow-dirty and are not reproducible from the commit")
     if data["code_version"].isna().any() or data["code_version"].nunique() != 1:
@@ -128,14 +130,69 @@ def add_failure_cost(data: pd.DataFrame) -> pd.DataFrame:
         columns={"T_mission": "T_nominal"}
     )
     result = data.merge(nominal, on=KEYS, how="left", validate="many_to_one")
-    valid = (result["failure_condition"] != "nominal") & result["T_mission"].notna() & result["T_nominal"].notna()
+    coordinator_control = (
+        (result["failure_condition"] == "coordinator")
+        & (result["strategy"] != "centralized")
+        & ~result["failure_injected"]
+    )
+    valid = (
+        (result["failure_condition"] != "nominal")
+        & (result["failure_injected"] | coordinator_control)
+        & result["T_mission"].notna()
+        & result["T_nominal"].notna()
+    )
     if (result.loc[valid, "T_nominal"] <= 0).any():
         raise ValueError("nominal completion time must be positive")
     result["C_fail"] = np.nan
+    nominal_complete = (
+        (result["failure_condition"] == "nominal")
+        & result["T_mission"].notna()
+    )
+    result.loc[nominal_complete, "C_fail"] = 0.0
     result.loc[valid, "C_fail"] = (
         result.loc[valid, "T_mission"] - result.loc[valid, "T_nominal"]
     ) / result.loc[valid, "T_nominal"]
+    result.loc[coordinator_control & valid, "C_fail"] = 0.0
     return result
+
+
+def observed_trials(data: pd.DataFrame) -> pd.DataFrame:
+    """Keep actual failure exposures and the nominal coordinator control trials."""
+    coordinator_control = (
+        (data["failure_condition"] == "coordinator")
+        & (data["strategy"] != "centralized")
+        & ~data["failure_injected"]
+    )
+    return data[
+        (data["failure_condition"] == "nominal")
+        | data["failure_injected"]
+        | coordinator_control
+    ].copy()
+
+
+def failure_injection_summary(data: pd.DataFrame) -> pd.DataFrame:
+    """Audit scheduled failures that were injected, skipped, or not applicable."""
+    scheduled = data[data["failure_condition"] != "nominal"].copy()
+    if scheduled.empty:
+        return pd.DataFrame(columns=[
+            "N", "strategy", "failure_condition", "trials", "injected",
+            "skipped_before_failure", "not_applicable",
+        ])
+    scheduled["not_applicable"] = (
+        (scheduled["failure_condition"] == "coordinator")
+        & (scheduled["strategy"] != "centralized")
+    )
+    scheduled["skipped_before_failure"] = (
+        ~scheduled["failure_injected"] & ~scheduled["not_applicable"]
+    )
+    return scheduled.groupby(
+        ["N", "strategy", "failure_condition"], as_index=False, observed=True
+    ).agg(
+        trials=("seed", "size"),
+        injected=("failure_injected", "sum"),
+        skipped_before_failure=("skipped_before_failure", "sum"),
+        not_applicable=("not_applicable", "sum"),
+    )
 
 
 def matched_complete(data: pd.DataFrame, metric: str) -> tuple[pd.DataFrame, pd.DataFrame]:
@@ -253,7 +310,8 @@ def write_figures(data: pd.DataFrame, mission: pd.DataFrame, scaling_data: pd.Da
                 values = table[strategy].to_numpy() if strategy in table else np.full(len(conditions), np.nan)
                 axis.bar(np.arange(len(conditions)) + (index - 1) * 0.24, values, width=0.24, label=strategy)
             axis.set_xticks(np.arange(len(conditions)), conditions, rotation=20)
-            axis.set_ylabel(label)
+            unit = "simulation time units" if metric == "T_mission" else "simulation distance units"
+            axis.set_ylabel(f"{label} ({unit})")
             axis.set_title(f"{label}, N={size}")
         axes[0].legend()
         figure.savefig(output / f"efficiency_n{size}.png", dpi=150)
@@ -271,15 +329,16 @@ def write_figures(data: pd.DataFrame, mission: pd.DataFrame, scaling_data: pd.Da
         figure.savefig(output / f"completion_n{size}.png", dpi=150)
         plt.close(figure)
     figure, axis = plt.subplots(figsize=(7, 4), constrained_layout=True)
-    for (strategy, radius), group in scaling_data.groupby(["strategy", "R_c"], dropna=False):
+    nominal_scaling = scaling_data[scaling_data["failure_condition"] == "nominal"]
+    for (strategy, radius), group in nominal_scaling.groupby(["strategy", "R_c"], dropna=False):
         if strategy == "non_cooperative":
             continue
         points = group.groupby("N")["M_comm_bytes"].mean().sort_index()
         label = strategy if pd.isna(radius) else f"{strategy}, R_c={radius:g}"
         axis.plot(points.index, points.values, marker="o", label=label)
     axis.set_xlabel("Swarm size")
-    axis.set_ylabel("Mean transmitted bytes")
-    axis.set_title("Communication scaling across conditions")
+    axis.set_ylabel("Mean transmitted bytes per trial")
+    axis.set_title("Communication scaling under nominal conditions")
     if axis.lines:
         axis.legend()
     figure.savefig(output / "communication_scaling.png", dpi=150)
@@ -312,63 +371,122 @@ def main() -> None:
     if args.power_check and (not math.isfinite(args.effect_size) or args.effect_size <= 0):
         parser.error("--effect-size must be finite and positive")
     data = add_failure_cost(load_trials(args.input, allow_dirty=args.allow_dirty))
-    reference = reference_trials(data)
+    injection_audit = failure_injection_summary(data)
+    analysis_data = observed_trials(data)
+    reference = reference_trials(analysis_data)
     mission, mission_audit = matched_complete(reference, "T_mission")
     failure_cost, failure_audit = matched_complete(
         reference[reference["failure_condition"].isin(["random", "targeted", "coordinator"])], "C_fail"
     )
-    range_mission, range_mission_audit = matched_ranges(data, "T_mission")
-    range_cost, range_cost_audit = matched_ranges(
-        data[data["failure_condition"].isin(["random", "targeted", "coordinator"])], "C_fail"
-    )
+    range_mission, range_mission_audit = matched_ranges(analysis_data, "T_mission")
+    range_cost, range_cost_audit = matched_ranges(analysis_data, "C_fail")
     models = {}
     model_status = {}
     if args.inferential:
-        from drone_swarm_sim.inference import InsufficientDesign, factorial_model
+        from drone_swarm_sim.inference import InsufficientDesign, aligned_rank_model, factorial_model
 
         model_inputs = [
-            ("rq1_mission", mission[mission["failure_condition"] == "nominal"], "T_mission", False, False),
-            ("rq1_distance", reference[reference["failure_condition"] == "nominal"], "D_total", False, False),
-            ("rq1_completion", reference[reference["failure_condition"] == "nominal"], "R_comp", False, False),
+            ("rq1_mission", mission[mission["failure_condition"] == "nominal"],
+             "T_mission", False, False, None),
+            ("rq1_distance", reference[reference["failure_condition"] == "nominal"],
+             "D_total", False, False, None),
+            ("rq1_completion", reference[reference["failure_condition"] == "nominal"],
+             "R_comp", False, False, None),
             ("rq2_failure_cost", failure_cost[failure_cost["failure_condition"].isin(["random", "targeted"])],
-             "C_fail", True, False),
+             "C_fail", True, False, None),
             ("rq2_completion", reference[reference["failure_condition"].isin(["random", "targeted"])],
-             "R_comp", True, False),
+             "R_comp", True, False, None),
             ("range_mission", range_mission[range_mission["failure_condition"] == "nominal"],
-             "T_mission", False, True),
-            ("range_completion", data[(data["strategy"] == "decentralized") & data["R_c"].isin([4, 8, 16])
-                                       & (data["failure_condition"] == "nominal")],
-             "R_comp", False, True),
-            ("range_bytes", data[(data["strategy"] == "decentralized") & data["R_c"].isin([4, 8, 16])
-                                  & (data["failure_condition"] == "nominal")],
-             "M_comm_bytes", False, True),
+             "T_mission", False, True, None),
+            ("range_completion", analysis_data[(analysis_data["strategy"] == "decentralized")
+                                                & analysis_data["R_c"].isin([4, 8, 16])
+                                                & (analysis_data["failure_condition"] == "nominal")],
+             "R_comp", False, True, None),
+            ("range_bytes", analysis_data[(analysis_data["strategy"] == "decentralized")
+                                           & analysis_data["R_c"].isin([4, 8, 16])
+                                           & (analysis_data["failure_condition"] == "nominal")],
+             "M_comm_bytes", False, True, None),
             ("range_failure_cost", range_cost[range_cost["failure_condition"].isin(["random", "targeted"])],
-             "C_fail", True, True),
-            ("range_failure_completion", data[(data["strategy"] == "decentralized") & data["R_c"].isin([4, 8, 16])
-                                               & data["failure_condition"].isin(["random", "targeted"])],
-             "R_comp", True, True),
-            ("range_failure_bytes", data[(data["strategy"] == "decentralized") & data["R_c"].isin([4, 8, 16])
-                                          & data["failure_condition"].isin(["random", "targeted"])],
-             "M_comm_bytes", True, True),
+             "C_fail", True, True, None),
+            ("range_failure_completion", analysis_data[(analysis_data["strategy"] == "decentralized")
+                                                        & analysis_data["R_c"].isin([4, 8, 16])
+                                                        & analysis_data["failure_condition"].isin(["random", "targeted"])],
+             "R_comp", True, True, None),
+            ("range_failure_bytes", analysis_data[(analysis_data["strategy"] == "decentralized")
+                                                   & analysis_data["R_c"].isin([4, 8, 16])
+                                                   & analysis_data["failure_condition"].isin(["random", "targeted"])],
+             "M_comm_bytes", True, True, None),
         ]
-        for name, frame, metric, failure_model, range_model in model_inputs:
+        sensitivity_conditions = {"nominal", "targeted"}
+        if (analysis_data["N"].nunique() == 1
+                and sensitivity_conditions.issubset(set(analysis_data["failure_condition"]))):
+            sensitivity_reference = reference[
+                reference["failure_condition"].isin(sensitivity_conditions)
+            ]
+            sensitivity_mission = mission[
+                mission["failure_condition"].isin(sensitivity_conditions)
+            ]
+            sensitivity_cost, _ = matched_complete(
+                sensitivity_reference, "C_fail"
+            )
+            sensitivity_range = analysis_data[
+                (analysis_data["strategy"] == "decentralized")
+                & analysis_data["R_c"].isin([4, 8, 16])
+                & analysis_data["failure_condition"].isin(sensitivity_conditions)
+            ]
+            sensitivity_range_mission, _ = matched_ranges(
+                sensitivity_range, "T_mission"
+            )
+            sensitivity_range_cost, _ = matched_ranges(
+                sensitivity_range, "C_fail"
+            )
+            condition_levels = ("nominal", "targeted")
+            model_inputs.extend([
+                ("sensitivity_mission", sensitivity_mission, "T_mission", True, False,
+                 condition_levels),
+                ("sensitivity_failure_cost", sensitivity_cost, "C_fail", True, False,
+                 condition_levels),
+                ("sensitivity_distance", sensitivity_reference, "D_total", True, False,
+                 condition_levels),
+                ("sensitivity_completion", sensitivity_reference, "R_comp", True, False,
+                 condition_levels),
+                ("sensitivity_range_mission", sensitivity_range_mission, "T_mission", True, True,
+                 condition_levels),
+                ("sensitivity_range_failure_cost", sensitivity_range_cost, "C_fail", True, True,
+                 condition_levels),
+                ("sensitivity_range_completion", sensitivity_range, "R_comp", True, True,
+                 condition_levels),
+                ("sensitivity_range_bytes", sensitivity_range, "M_comm_bytes", True, True,
+                 condition_levels),
+            ])
+        for name, frame, metric, failure_model, range_model, condition_levels in model_inputs:
             try:
-                model = factorial_model(frame, metric, failure=failure_model, range_model=range_model)
+                model = factorial_model(
+                    frame, metric, failure=failure_model, range_model=range_model,
+                    failure_conditions=condition_levels,
+                )
             except InsufficientDesign as error:
                 model_status[name] = {"status": "insufficient_design", "reason": str(error)}
             else:
+                if model.diagnostics["rank_fallback_required"]:
+                    model = aligned_rank_model(
+                        frame, metric, failure=failure_model, range_model=range_model,
+                        failure_conditions=condition_levels,
+                    )
                 models[name] = (model, failure_model)
                 model_status[name] = {
-                    "status": "rank_fallback_required" if model.diagnostics["rank_fallback_required"] else "ok",
+                    "status": ("aligned_rank_transform" if model.diagnostics.get("aligned_rank_fallback_used")
+                               else "ok"),
                     **model.diagnostics,
                 }
     args.output.mkdir(parents=True, exist_ok=False)
     data.to_csv(args.output / "paired_trials.csv", index=False)
+    injection_audit.to_csv(args.output / "failure_injection_audit.csv", index=False)
     descriptive_table(reference, mission, failure_cost).to_csv(args.output / "descriptive.csv", index=False)
     pd.concat([mission_audit, failure_audit, range_mission_audit, range_cost_audit]).to_csv(
         args.output / "matched_seed_exclusions.csv", index=False
     )
-    write_figures(reference, mission, data, args.output / "figures")
+    write_figures(reference, mission, analysis_data, args.output / "figures")
     if args.inferential:
         from drone_swarm_sim.inference import coordinator_comparisons, paired_comparisons, residual_figure
 

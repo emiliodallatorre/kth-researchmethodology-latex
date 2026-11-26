@@ -3,7 +3,8 @@ import pandas as pd
 import pytest
 
 from drone_swarm_sim.inference import (
-    FactorialResult, InsufficientDesign, coordinator_comparisons, factorial_model, paired_comparisons,
+    FactorialResult, InsufficientDesign, aligned_rank_model, coordinator_comparisons,
+    factorial_model, paired_comparisons,
 )
 
 
@@ -33,6 +34,37 @@ def test_factorial_model_includes_interactions_and_seed_block():
     assert result.table.loc["C(strategy):C(N)", "partial_eta_squared"] > 0.9
     assert 0 <= result.diagnostics["shapiro_p"] <= 1
     assert 0 <= result.diagnostics["levene_p"] <= 1
+
+
+def test_sensitivity_factorial_model_supports_one_swarm_size():
+    data = factorial_data()
+    data = data[data["N"] == 10].copy()
+    result = factorial_model(data, "D_total", failure=True)
+    assert result.diagnostics["size_factor_included"] is False
+    assert "C(strategy):C(failure_condition)" in result.table.index
+    assert not any("C(N)" in term for term in result.table.index)
+
+
+def test_one_size_range_model_supports_sensitivity_design():
+    rng = np.random.default_rng(7)
+    rows = []
+    for seed in range(10):
+        for radius in (4, 8, 16):
+            for condition in ("nominal", "targeted"):
+                rows.append({
+                    "seed": seed,
+                    "N": 10,
+                    "R_c": radius,
+                    "failure_condition": condition,
+                    "M_comm_bytes": radius * 10 + (condition == "targeted") + rng.normal(0, 0.2),
+                })
+    result = factorial_model(
+        pd.DataFrame(rows), "M_comm_bytes", failure=True, range_model=True,
+        failure_conditions=("nominal", "targeted"),
+    )
+    assert result.diagnostics["size_factor_included"] is False
+    assert "C(R_c):C(failure_condition)" in result.table.index
+    assert result.diagnostics["observations"] == 60
 
 
 def test_range_model_uses_radius_factor_and_range_pairwise_comparisons():
@@ -70,6 +102,34 @@ def test_posthoc_is_gated_and_holm_adjusted_per_cell():
     assert comparisons["effect"].notna().all()
     assert comparisons["ci_low"].notna().all()
     assert comparisons["ci_high"].notna().all()
+
+
+def test_aligned_rank_model_uses_artool_and_enables_interaction_posthoc(monkeypatch):
+    def fake_run(command, **kwargs):
+        assert command[0] == "Rscript"
+        assert command[6:] == ["true", "true"]
+        assert pd.read_csv(command[3]).shape[0] == len(factorial_data())
+        pd.DataFrame([
+            {"term": "strategy", "df": 2, "df_residual": 30, "F": 4.0, "p_value": 0.02},
+            {"term": "strategy:failure_condition", "df": 2, "df_residual": 30,
+             "F": 5.0, "p_value": 0.01},
+        ]).to_csv(command[4], index=False)
+
+    monkeypatch.setattr("drone_swarm_sim.inference.subprocess.run", fake_run)
+    result = aligned_rank_model(factorial_data(), "D_total", failure=True)
+    assert result.diagnostics["analysis_method"] == "ARTool"
+    assert result.interactions_significant
+    assert result.table.loc["strategy:failure_condition", "partial_eta_squared"] == pytest.approx(0.25)
+    assert len(paired_comparisons(result, failure=True)) == 18
+
+
+def test_aligned_rank_model_reports_missing_rscript(monkeypatch):
+    def missing_rscript(*args, **kwargs):
+        raise FileNotFoundError("Rscript")
+
+    monkeypatch.setattr("drone_swarm_sim.inference.subprocess.run", missing_rscript)
+    with pytest.raises(RuntimeError, match="requires Rscript.*ARTool"):
+        aligned_rank_model(factorial_data(), "D_total", failure=True)
 
 
 def test_posthoc_handles_identical_paired_observations():

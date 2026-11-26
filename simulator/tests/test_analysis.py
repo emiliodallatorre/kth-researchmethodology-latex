@@ -7,7 +7,8 @@ import pandas as pd
 import pytest
 
 from drone_swarm_sim.analysis import (
-    add_failure_cost, load_trials, matched_complete, matched_ranges, paired_power, power_summary, reference_trials,
+    add_failure_cost, failure_injection_summary, load_trials, matched_complete, matched_ranges,
+    observed_trials, paired_power, power_summary, reference_trials,
 )
 from drone_swarm_sim.experiment import BatchConfig, CodeVersion, run_batch
 
@@ -22,9 +23,10 @@ def paired_data():
                     time = np.nan
                 rows.append({"strategy": strategy, "N": 5, "seed": seed,
                              "R_c": 8.0 if strategy == "decentralized" else np.nan,
-                             "failure_condition": condition, "T_mission": time})
+                             "failure_condition": condition, "T_mission": time,
+                             "failure_injected": condition == "targeted"})
     rows.append({"strategy": "decentralized", "N": 5, "seed": 0, "R_c": 16.0,
-                 "failure_condition": "nominal", "T_mission": 7.0})
+                 "failure_condition": "nominal", "T_mission": 7.0, "failure_injected": False})
     return pd.DataFrame(rows)
 
 
@@ -35,7 +37,57 @@ def test_failure_cost_pairs_by_strategy_size_seed_and_radius():
     central = data[(data["seed"] == 1) & (data["strategy"] == "centralized")
                      & (data["failure_condition"] == "targeted")]
     assert central["C_fail"].isna().all()
-    assert data.loc[data["failure_condition"] == "nominal", "C_fail"].isna().all()
+    nominal = data[(data["failure_condition"] == "nominal") & data["T_mission"].notna()]
+    assert (nominal["C_fail"] == 0).all()
+    incomplete_nominal = data[(data["failure_condition"] == "nominal") & data["T_mission"].isna()]
+    assert incomplete_nominal["C_fail"].isna().all()
+
+
+def test_failure_cost_and_analysis_exclude_trials_without_failure_injection():
+    rows = []
+    for strategy in ("non_cooperative", "centralized", "decentralized"):
+        radius = 8.0 if strategy == "decentralized" else np.nan
+        rows.append({"strategy": strategy, "N": 5, "seed": 0, "R_c": radius,
+                     "failure_condition": "nominal", "T_mission": 10.0,
+                     "failure_injected": False})
+        rows.append({"strategy": strategy, "N": 5, "seed": 0, "R_c": radius,
+                     "failure_condition": "targeted", "T_mission": 12.0,
+                     "failure_injected": False})
+        rows.append({"strategy": strategy, "N": 5, "seed": 0, "R_c": radius,
+                     "failure_condition": "coordinator",
+                     "T_mission": 12.0 if strategy == "centralized" else 10.0,
+                     "failure_injected": strategy == "centralized"})
+    data = add_failure_cost(pd.DataFrame(rows))
+    targeted = data[data["failure_condition"] == "targeted"]
+    assert targeted["C_fail"].isna().all()
+    coordinator = data[data["failure_condition"] == "coordinator"]
+    central = coordinator[coordinator["strategy"] == "centralized"].iloc[0]
+    controls = coordinator[coordinator["strategy"] != "centralized"]
+    assert central["C_fail"] == pytest.approx(0.2)
+    assert (controls["C_fail"] == 0).all()
+    observed = observed_trials(data)
+    assert not (observed["failure_condition"] == "targeted").any()
+    assert set(observed.loc[observed["failure_condition"] == "coordinator", "strategy"]) == {
+        "non_cooperative", "centralized", "decentralized",
+    }
+
+
+def test_failure_injection_audit_distinguishes_skipped_and_control_trials():
+    data = pd.DataFrame([
+        {"N": 5, "seed": 0, "strategy": "centralized", "failure_condition": "targeted",
+         "failure_injected": False},
+        {"N": 5, "seed": 1, "strategy": "centralized", "failure_condition": "targeted",
+         "failure_injected": True},
+        {"N": 5, "seed": 0, "strategy": "non_cooperative", "failure_condition": "coordinator",
+         "failure_injected": False},
+    ])
+    audit = failure_injection_summary(data)
+    central = audit[audit["strategy"] == "centralized"].iloc[0]
+    control = audit[audit["strategy"] == "non_cooperative"].iloc[0]
+    assert central["injected"] == 1
+    assert central["skipped_before_failure"] == 1
+    assert central["not_applicable"] == 0
+    assert control["not_applicable"] == 1
 
 
 def test_complete_case_filter_excludes_unmatched_seeds_for_each_cell():
@@ -131,6 +183,7 @@ def test_analysis_cli_handles_incomplete_trials_and_writes_figures(tmp_path):
     assert (output / "figures" / "completion_n1.png").is_file()
     assert (output / "figures" / "workload.png").is_file()
     assert (output / "figures" / "communication_scaling.png").is_file()
+    assert (output / "failure_injection_audit.csv").is_file()
     assert (output / "power_check.csv").is_file()
     import json
     status = json.loads((output / "models" / "status.json").read_text())
