@@ -52,9 +52,31 @@ Failure cost under drone failure (% increase in mission time over the paired nom
 - **Communication range:** `R_c = 2` disconnects the swarm, producing false re-auctions of live drones (14–79 per mission), duplicate claims and about 1 s longer missions, but less traffic. `R_c = 4` and `8` give nearly identical mission times and failure costs; failure cost does not depend on range (p = 0.75)
 - **Localization error and workload:** see `analysis/descriptive.csv` and `analysis/figures/workload.png`
 
+## Sensitivity (appendix)
+
+Nine batches at N = 10 with seeds 200–209, nominal and targeted failure, each changing one parameter from the frozen settings (`../sensitivity/`, figure `../report-figures/sensitivity`). Mission times (s, nominal) and failure costs (%, targeted) for centralized and decentralized (`R_c = 8`):
+
+| Variant | Centralized time | Decentralized time | Centralized cost | Decentralized cost |
+|---|---|---|---|---|
+| Baseline | 13.24 ± 0.48 | 14.10 ± 0.38 | 7.2 ± 9.2 | 0.0 ± 3.1 |
+| Seek weight 0.75 | 13.96 ± 0.58 | 14.37 ± 0.32 | 1.3 ± 4.6 | −0.6 ± 3.5 |
+| Seek weight 1.25 | 13.64 ± 1.25 | 14.02 ± 0.28 | 3.4 ± 5.0 | 1.2 ± 3.8 |
+| Sensing radius 1.0 | 15.04 ± 0.64 | 17.30 ± 1.20 | −1.6 ± 5.5 | −4.4 ± 5.7 |
+| Sensing radius 1.4 | 12.72 ± 0.58 | 12.94 ± 0.27 | 1.2 ± 5.1 | 0.5 ± 2.1 |
+| σ = 0.4 | 11.64 ± 0.28 | 12.68 ± 0.36 | 2.3 ± 4.1 | −1.8 ± 3.3 |
+| σ = 0.6 | 15.72 ± 1.21 | 16.72 ± 0.45 | 9.4 ± 8.3 | 1.1 ± 3.6 |
+| Timeout 10 steps | 13.24 ± 0.48 | 14.10 ± 0.38 | 7.8 ± 8.1 | 0.0 ± 3.1 |
+| Timeout 25 steps | 13.24 ± 0.48 | 14.10 ± 0.38 | 4.2 ± 7.0 | 0.0 ± 3.1 |
+
+- The ordering of the strategies at N = 10 is the same in every variant: centralized is slightly faster than decentralized, and non-cooperative is much slower (23.5–27.8 s)
+- Mission times shift as expected with the sensing parameters: a smaller sensing radius or noisier sensing (σ = 0.6) needs longer dwell, and the decentralized strategy is hit harder by a sensing radius of 1.0 (17.3 against 15.0 s)
+- Failure costs remain small in every variant, and their intervals include zero in most cells; no variant changes the RQ2 conclusion
+- The timeout does not change decentralized results at all, because survivors take over a failed drone's task by outbidding before its lease expires. Nominal results are unaffected by the timeout for both strategies
+- Non-cooperative completion under targeted failure stays at 92.5–94% in every variant; centralized and decentralized always complete
+
 ## Points to keep in mind for the report
 
 - The arena is small and failures are mild (one drone, after one third of the tasks), so failure costs are a few percent. Differences between centralized and decentralized are statistically detectable but small in absolute terms (about 1 s)
 - Centralized drones are idle between heartbeats (the station plans every 0.4 s), which explains part of the decentralized advantage at N = 5 and N = 20
-- The analysis figures show means without uncertainty; figures for the report should add confidence intervals
-- Sensitivity batches (σ, sensing radius, timeout, seek weight) are in `../sensitivity/`; they still need a summary
+- Report figures with 95% confidence intervals are in `../report-figures/`
+- Harsher failures are planned for the final report (see `WORK-QUEUE.md`); the draft should say so

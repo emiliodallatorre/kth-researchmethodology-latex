@@ -85,8 +85,8 @@ The draft should say that this extension is planned.
 
 ### Remaining for the report
 
-- [ ] Summarize the sensitivity batches
-- [ ] Produce report figures with confidence intervals
+- [x] Summarize the sensitivity batches (`results/main/RESULTS.md`)
+- [x] Produce report figures with confidence intervals (`results/report-figures/`)
 - [ ] Review recorded replays together, if wanted
 
 ### Analysis checks that remain open
