@@ -335,7 +335,7 @@ Each must be stated in the final report.
 - Each decentralized drone holds one task at a time, as in the centralized strategy
 - Decentralized fusion exchanges versioned, source-specific cumulative observation summaries to reconstruct pooled evidence without double counting
 - Failures are triggered by mission progress (after one third of the tasks) rather than at a fixed time
-- Only one drone fails in the random condition, rather than several dropouts
+- Only one drone fails in the random condition, rather than several dropouts. This applies to the draft report; harsher failures are planned for the final version (see `WORK-QUEUE.md`)
 - Communication radii are 2, 4, and 8 instead of a range up to 16, because the swarm is fully connected at 8 in this arena
 - The main experiment uses 40 seeds instead of 30, following the pilot power check (34 pairs for d = 0.5)
 - Under drone failure, mission time and failure cost compare only centralized and decentralized, because non-cooperative missions cannot complete

@@ -72,6 +72,17 @@ The user accepted the proposed defaults:
 - [x] Checked completeness, single commit and clean code; ran the inferential analysis and power check; results summary in `results/main/RESULTS.md`
 - [x] Parallel batch workers (`--workers`) and a one-command local check (`uv run check`) added for future runs
 
+### Planned for the final report: harsher failures
+
+Decided with the user on 2026-11-26. The first draft of the report uses the current results, where one failure after a third of the tasks costs at most about 7% and centralized and decentralized differ by about 1 s. Before the final version, the failure experiment will be made harsher, so RQ2 is tested under real stress. Candidate changes, to be chosen and piloted:
+
+- [ ] Several drones failing (for example a fixed fraction of the swarm, or repeated failures), instead of one
+- [ ] Earlier or repeated failure times, not only after one third of the tasks
+- [ ] A larger or more spread-out arena, so lost work is costlier and the communication graph is sparser
+- [ ] Pilot the chosen variant, rerun the main batch with `--workers`, and update `RESULTS.md` and the report
+
+The draft should say that this extension is planned.
+
 ### Remaining for the report
 
 - [ ] Summarize the sensitivity batches
