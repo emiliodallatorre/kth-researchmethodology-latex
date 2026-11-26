@@ -20,6 +20,10 @@ from statsmodels.stats.multitest import multipletests
 from drone_swarm_sim.experiments.batch import STRATEGIES
 
 
+class RankFallbackUnavailable(RuntimeError):
+    """Raised when Rscript or the ARTool package is not installed."""
+
+
 class InsufficientDesign(ValueError):
     """The available trials cannot identify the requested factorial model."""
 
@@ -130,7 +134,7 @@ def aligned_rank_model(frame: pd.DataFrame, metric: str, *, failure: bool = Fals
     r_source = r"""
 args <- commandArgs(trailingOnly = TRUE)
 if (length(args) != 5) stop("expected input, output, factor, size flag, and failure flag")
-if (!requireNamespace("ARTool", quietly = TRUE)) stop("R package ARTool is required")
+if (!requireNamespace("ARTool", quietly = TRUE)) quit(status = 3)
 data <- read.csv(args[[1]], stringsAsFactors = FALSE, check.names = FALSE)
 factor_name <- args[[3]]
 include_size <- identical(args[[4]], "true")
@@ -154,7 +158,7 @@ output <- data.frame(
   term = result$term,
   df = result[["Df"]],
   df_residual = result[["Df.res"]],
-  F = result[["F value"]],
+  F = result[["F"]],
   p_value = result[["Pr(>F)"]]
 )
 utils::write.csv(output, args[[2]], row.names = FALSE)
@@ -179,8 +183,10 @@ utils::write.csv(output, args[[2]], row.names = FALSE)
         try:
             subprocess.run(command, check=True, capture_output=True, text=True)
         except FileNotFoundError as error:
-            raise RuntimeError("aligned-rank fallback requires Rscript and the R package ARTool") from error
+            raise RankFallbackUnavailable("aligned-rank fallback requires Rscript and the R package ARTool") from error
         except subprocess.CalledProcessError as error:
+            if error.returncode == 3:
+                raise RankFallbackUnavailable("aligned-rank fallback requires the R package ARTool") from error
             detail = error.stderr.strip() or error.stdout.strip() or str(error)
             raise RuntimeError(f"ARTool aligned-rank fallback failed: {detail}") from error
         if not output_path.is_file():

@@ -52,7 +52,7 @@ Findings from bounded diagnostic runs (seeds 100–101, all sizes, not pilot evi
 - [x] Recovery latency fixed during validation: it is now strategy-independent (time until the failed drone's task is assigned to another drone or completes) and uses the task held at injection
 - [x] Analysis no longer aborts when the R fallback is unavailable; affected models are marked `rank_fallback_unavailable`
 - [ ] Review recorded replays together (claims, outbids, lease renewal, recovery, component splits); record a few trials with `--record` for this
-- [ ] Verify the aligned-rank fallback on a machine with `Rscript` and `ARTool` (CRAN is blocked in the cloud environment)
+- [x] Verify the aligned-rank fallback with `Rscript` and `ARTool`: R 4.3.3 and ARTool 0.11.2 ran on the pilot; fixed the ANOVA column name (`F`), separated missing R from failed fits, and marked constant metrics `no_variance`. A test runs the real package when it is installed
 
 ### Step 7: decisions before freezing (user)
 

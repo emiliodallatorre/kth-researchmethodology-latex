@@ -392,7 +392,9 @@ def main() -> None:
     models = {}
     model_status = {}
     if args.inferential:
-        from drone_swarm_sim.analysis.inference import InsufficientDesign, aligned_rank_model, factorial_model
+        from drone_swarm_sim.analysis.inference import (
+            InsufficientDesign, RankFallbackUnavailable, aligned_rank_model, factorial_model,
+        )
 
         model_inputs = [
             ("rq1_mission", mission[mission["failure_condition"] == "nominal"],
@@ -469,6 +471,14 @@ def main() -> None:
                  condition_levels),
             ])
         for name, frame, metric, failure_model, range_model, condition_levels in model_inputs:
+            if frame[metric].notna().sum() == 0:
+                model_status[name] = {"status": "insufficient_design",
+                                      "reason": f"no matched observations of {metric}"}
+                continue
+            if frame[metric].nunique(dropna=True) <= 1:
+                model_status[name] = {"status": "no_variance",
+                                      "reason": f"{metric} takes at most one value in this design"}
+                continue
             try:
                 model = factorial_model(
                     frame, metric, failure=failure_model, range_model=range_model,
@@ -484,9 +494,10 @@ def main() -> None:
                             failure_conditions=condition_levels,
                         )
                     except RuntimeError as error:
-                        # Without R the parametric model is not valid, so it is not reported.
-                        model_status[name] = {"status": "rank_fallback_unavailable", "reason": str(error),
-                                              **model.diagnostics}
+                        # The parametric model's assumptions failed, so it is not reported either.
+                        status = ("rank_fallback_unavailable" if isinstance(error, RankFallbackUnavailable)
+                                  else "rank_fallback_failed")
+                        model_status[name] = {"status": status, "reason": str(error), **model.diagnostics}
                         continue
                 models[name] = (model, failure_model)
                 model_status[name] = {

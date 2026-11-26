@@ -161,3 +161,34 @@ def test_coordinator_comparison_uses_paired_seed_values():
     assert non_cooperative["pairs"] == 5
     assert non_cooperative["test"] == "identical"
     assert non_cooperative["p_value"] == 1
+
+
+def _artool_installed() -> bool:
+    import shutil
+    import subprocess
+    if shutil.which("Rscript") is None:
+        return False
+    check = subprocess.run(["Rscript", "-e", "quit(status = !requireNamespace('ARTool', quietly = TRUE))"],
+                           capture_output=True)
+    return check.returncode == 0
+
+
+@pytest.mark.skipif(not _artool_installed(), reason="requires Rscript and the R package ARTool")
+def test_aligned_rank_model_runs_with_the_real_artool_package():
+    result = aligned_rank_model(factorial_data(), "D_total", failure=True)
+    assert result.diagnostics["analysis_method"] == "ARTool"
+    assert {"strategy", "strategy:failure_condition"}.issubset(result.table.index)
+    assert result.table["p_value"].between(0, 1).all()
+    assert result.table["partial_eta_squared"].between(0, 1).all()
+
+
+def test_missing_artool_package_is_reported_as_unavailable(monkeypatch):
+    import subprocess
+    from drone_swarm_sim.analysis.inference import RankFallbackUnavailable
+
+    def missing_package(command, **kwargs):
+        raise subprocess.CalledProcessError(3, command, stderr="")
+
+    monkeypatch.setattr("drone_swarm_sim.analysis.inference.subprocess.run", missing_package)
+    with pytest.raises(RankFallbackUnavailable, match="ARTool"):
+        aligned_rank_model(factorial_data(), "D_total", failure=True)

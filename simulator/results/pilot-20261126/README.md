@@ -45,4 +45,4 @@ Nominal mission time (s):
 ## Open problems found
 
 - **Failure cost is unavailable:** the matched-seed filter requires all three strategies to complete. Non-cooperative never completes under random or targeted failure, so no seed is retained, and `C_fail` and failure-condition mission times are empty in `analysis/`
-- **R is unavailable:** most parametric models fail the residual checks, and the aligned-rank fallback needs `Rscript` and `ARTool`. CRAN is blocked in this environment, so these models are marked `rank_fallback_unavailable` in `analysis/models/status.json`
+- **Aligned-rank fallback:** most parametric models fail the residual checks. With R 4.3.3 and ARTool 0.11.2 installed, `analysis/` was regenerated: `rq1_mission`, `rq1_distance`, `rq2_completion`, `range_bytes` and `range_failure_bytes` use ARTool; `range_mission` and `range_failure_cost` pass the parametric checks; completion-rate models with constant values are marked `no_variance`; `rq2_failure_cost` has no matched observations (see above)

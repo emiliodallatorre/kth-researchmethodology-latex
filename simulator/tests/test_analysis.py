@@ -188,4 +188,4 @@ def test_analysis_cli_handles_incomplete_trials_and_writes_figures(tmp_path):
     assert (output / "power_check.csv").is_file()
     import json
     status = json.loads((output / "models" / "status.json").read_text())
-    assert all(value["status"] == "insufficient_design" for value in status.values())
+    assert all(value["status"] in ("insufficient_design", "no_variance") for value in status.values())
