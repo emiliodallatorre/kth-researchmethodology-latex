@@ -2,7 +2,7 @@
 
 from abc import ABC, abstractmethod
 
-from drone_swarm_sim.world import Scenario
+from drone_swarm_sim.sim.world import Scenario
 
 
 class AllocationStrategy(ABC):

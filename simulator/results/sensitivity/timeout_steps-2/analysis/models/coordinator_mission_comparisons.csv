@@ -1,0 +1,4 @@
+N,strategy,pairs,test,normality_p,p_value,effect_type,effect,ci_low,ci_high,status,p_holm
+10,centralized,0,,,,,,,,insufficient_pairs,
+10,decentralized,0,,,,,,,,insufficient_pairs,
+10,non_cooperative,0,,,,,,,,insufficient_pairs,

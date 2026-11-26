@@ -1,2 +1,1 @@
-simulator/results/video-seed100-n10/events/17d1685b3a0100f859ac5f5a3e22e6322c355385acaf534a697742354eb8d13b.jsonl filter=lfs diff=lfs merge=lfs -text
-simulator/results/video-seed100-n10/events/bcb2eb3c85198bfa7faa1c30421c135db041c949f3ff20a64214ce344c2082a4.jsonl filter=lfs diff=lfs merge=lfs -text
+*.mp4 filter=lfs diff=lfs merge=lfs -text

@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from drone_swarm_sim.sensing import Fusion, SensingConfig, observe
+from drone_swarm_sim.sim.sensing import Fusion, SensingConfig, observe
 
 
 def test_observation_is_keyed_by_seed_drone_target_and_step():

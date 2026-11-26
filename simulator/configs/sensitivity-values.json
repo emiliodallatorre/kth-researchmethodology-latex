@@ -1,0 +1,18 @@
+{
+  "sigma": [
+    0.4,
+    0.6
+  ],
+  "sensing_radius": [
+    1.0,
+    1.4
+  ],
+  "timeout_steps": [
+    10,
+    25
+  ],
+  "seek_weight": [
+    0.75,
+    1.25
+  ]
+}

@@ -1,0 +1,271 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Drone swarm replay</title>
+<style>
+  :root { color-scheme: dark; font: 16px system-ui, sans-serif; background: #10161f; color: #eef4fa; }
+  body { max-width: 75rem; margin: auto; padding: 1.25rem; }
+  h1, h2, p { margin: 0 0 .6rem; }
+  h1 { font-size: 1.55rem; }
+  h2 { font-size: 1.05rem; }
+  .muted { color: #b6c4d5; font-size: .9rem; }
+  .controls, .legend { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; }
+  .controls { margin: 1rem 0; }
+  button, select { font: inherit; padding: .3rem .6rem; }
+  button { min-width: 5rem; }
+  #timeline { flex: 1; min-width: 8rem; }
+  #clock { font-variant-numeric: tabular-nums; min-width: 10rem; }
+  .layout { display: grid; grid-template-columns: minmax(0, 3fr) minmax(15rem, 1fr); gap: 1rem; }
+  .panel { border: 1px solid #37465b; border-radius: .65rem; background: #17212e; padding: .85rem; }
+  #map { display: block; width: 100%; aspect-ratio: 800 / 480; }
+  .legend { font-size: .85rem; margin: .55rem 0; }
+  .drone-key { color: #6cb6ff; }
+  .pending-key { color: #f2c56b; }
+  .completed-key { color: #7ee6af; }
+  .failed-key { color: #ff9a94; }
+  #events { list-style: none; padding: 0; margin: .65rem 0 0; overflow-wrap: anywhere; }
+  #events li { border-top: 1px solid #37465b; padding: .45rem 0; font-size: .9rem; }
+  @media (max-width: 50rem) { .layout { grid-template-columns: minmax(0, 1fr); } }
+</style>
+</head>
+<body>
+<h1>Drone swarm replay</h1>
+<p id="metadata" class="muted"></p>
+<div class="controls">
+  <button id="play" type="button">Play</button>
+  <label for="timeline">Timeline</label>
+  <input id="timeline" type="range" min="0" value="0">
+  <output id="clock" for="timeline"></output>
+  <label for="speed">Speed</label>
+  <select id="speed">
+    <option value="0.5">0.5x</option>
+    <option value="1" selected>1x</option>
+    <option value="2">2x</option>
+    <option value="4">4x</option>
+  </select>
+</div>
+<div class="layout">
+  <section class="panel" aria-label="Trial map">
+    <svg id="map" viewBox="0 0 800 480" role="img" aria-label="Recorded drone and target positions"></svg>
+    <div class="legend">
+      <span class="drone-key">&#9679; Drone</span>
+      <span class="pending-key">&#9671; Pending target</span>
+      <span class="completed-key">&#9670; Completed target</span>
+      <span class="completed-key">&#10010; Fused estimate</span>
+      <span class="failed-key">&#10005; Failed drone</span>
+      <span>Dashed line: assignment</span>
+    </div>
+    <p class="muted">Values are sampled, not interpolated. A ring marks a drone that made observations since the previous sample. Failed drones are marked at their last recorded positions.</p>
+  </section>
+  <aside class="panel" aria-label="Trial state">
+    <h2>Trial state</h2>
+    <p id="progress"></p>
+    <p id="failure" class="failed-key" hidden></p>
+    <h2>Recent events</h2>
+    <ul id="events"></ul>
+  </aside>
+</div>
+<noscript>This replay requires JavaScript to display the recorded trial.</noscript>
+<script id="replay-data" type="application/json">__REPLAY_DATA__</script>
+<script>
+"use strict";
+const element = id => document.getElementById(id);
+const {trial, metadata, steps, times, positions, targets, events} =
+  JSON.parse(element("replay-data").textContent);
+const map = element("map");
+const timeline = element("timeline");
+const play = element("play");
+const speed = element("speed");
+const droneCount = positions[0].length;
+const lastPositions = Array(droneCount).fill(null);
+let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+function includePoint([x, y]) {
+  minX = Math.min(minX, x);
+  maxX = Math.max(maxX, x);
+  minY = Math.min(minY, y);
+  maxY = Math.max(maxY, y);
+}
+targets.forEach(includePoint);
+for (const frame of positions) {
+  frame.forEach((point, drone) => {
+    if (point) {
+      lastPositions[drone] = point;
+      includePoint(point);
+    }
+  });
+}
+for (const event of events) {
+  if (event.kind === "completion") includePoint(event.estimate);
+}
+const scale = Math.min(720 / Math.max(1, maxX - minX), 400 / Math.max(1, maxY - minY));
+const project = ([x, y]) => [
+  400 + (x - (minX + maxX) / 2) * scale,
+  240 - (y - (minY + maxY) / 2) * scale,
+];
+const strategy = metadata.strategy.replaceAll("_", " ");
+const range = metadata.R_c ? ` | Range ${metadata.R_c}` : "";
+element("metadata").textContent =
+  `Trial ${trial} | ${strategy} | Seed ${metadata.seed} | ${metadata.failure_condition} condition${range}`;
+
+function shape(parent, tag, attributes, text) {
+  const node = document.createElementNS("http://www.w3.org/2000/svg", tag);
+  for (const [key, value] of Object.entries(attributes)) node.setAttribute(key, value);
+  if (text !== undefined) node.textContent = text;
+  parent.append(node);
+  return node;
+}
+
+function line(parent, [x1, y1], [x2, y2], stroke, dash) {
+  shape(parent, "line", {x1, y1, x2, y2, stroke, "stroke-dasharray": dash || "none"});
+}
+
+function label(parent, x, y, text) {
+  shape(parent, "text", {x, y, fill: "#eef4fa", "font-size": 13}, text);
+}
+
+function eventText(event) {
+  switch (event.kind) {
+    case "assignment":
+      return event.target === null ? `D${event.drone_id} released its assignment`
+        : `D${event.drone_id} assigned to T${event.target}`;
+    case "claim":
+      return `${event.reauction ? "Reclaim" : "Claim"}: D${event.owner} bids ${event.bid.toFixed(2)} for T${event.target}`;
+    case "outbid":
+      return `D${event.drone_id} outbid on T${event.target} by D${event.owner}`;
+    case "orphaned":
+      return `T${event.target} lease of D${event.previous_owner} expired (seen by D${event.detector})`;
+    case "completion": {
+      const estimate = event.estimate.map(value => value.toFixed(2)).join(", ");
+      const owner = event.owner === null ? "" : ` by D${event.owner}`;
+      return `T${event.target} localized${owner} at (${estimate})`;
+    }
+    case "failure":
+      return event.drone_id === null ? "Coordinator failed" : `D${event.drone_id} failed`;
+    case "detection":
+      return `D${event.drone_id}: ${event.source.replaceAll("_", " ")}`;
+  }
+}
+
+let index = 0;
+let request = null;
+let startedAt, simulatedStart;
+
+function showFrame(next) {
+  index = next;
+  const step = steps[index];
+  const previousStep = index ? steps[index - 1] : -1;
+  const assignments = new Map(), completions = new Map(), observed = new Set();
+  const recent = [];
+  let failure = null;
+  for (const event of events) {
+    if (event.step > step) break;
+    if (event.kind === "observation_summary") {
+      if (event.step > previousStep) {
+        Object.keys(event.counts).forEach(id => observed.add(Number(id)));
+      }
+      continue;
+    }
+    if (event.kind === "assignment") assignments.set(event.drone_id, event.target);
+    if (event.kind === "completion") completions.set(event.target, event.estimate);
+    if (event.kind === "failure") failure = event;
+    recent.push(event);
+  }
+
+  const failedDrone = failure?.drone_id;
+  const points = positions[index];
+  const layer = document.createDocumentFragment();
+  points.forEach((point, drone) => {
+    const target = assignments.get(drone);
+    if (point && drone !== failedDrone && target != null) {
+      line(layer, project(point), project(targets[target]), "#8399b2", "5 4");
+    }
+  });
+  targets.forEach((point, target) => {
+    const [x, y] = project(point);
+    const estimate = completions.get(target);
+    const color = estimate ? "#7ee6af" : "#f2c56b";
+    shape(layer, "path", {d: `M${x} ${y-5} L${x+5} ${y} ${x} ${y+5} ${x-5} ${y} Z`,
+      fill: estimate ? color : "none", stroke: color, "stroke-width": 2});
+    label(layer, x + 7, y + 13, `T${target}`);
+    if (estimate) {
+      const [ex, ey] = project(estimate);
+      line(layer, [x, y], [ex, ey], color);
+      line(layer, [ex-5, ey], [ex+5, ey], color);
+      line(layer, [ex, ey-5], [ex, ey+5], color);
+    }
+  });
+  let active = 0;
+  points.forEach((point, drone) => {
+    if (drone === failedDrone && lastPositions[drone]) {
+      const [x, y] = project(lastPositions[drone]);
+      line(layer, [x-6, y-6], [x+6, y+6], "#ff9a94");
+      line(layer, [x-6, y+6], [x+6, y-6], "#ff9a94");
+      label(layer, x + 8, y - 7, `D${drone}`);
+    } else if (point) {
+      active++;
+      const [cx, cy] = project(point);
+      if (observed.has(drone)) {
+        shape(layer, "circle", {cx, cy, r: 10, fill: "none", stroke: "#d9efff"});
+      }
+      shape(layer, "circle", {cx, cy, r: 5, fill: "#6cb6ff"});
+      label(layer, cx + 7, cy - 7, `D${drone}`);
+    }
+  });
+  map.replaceChildren(layer);
+  timeline.value = index;
+  element("clock").textContent = `Step ${step} / ${steps.at(-1)} | ${times[index].toFixed(2)} s`;
+  timeline.setAttribute("aria-valuetext", `Step ${step} of ${steps.at(-1)}`);
+  element("progress").textContent =
+    `${active}/${droneCount} active drones | ${completions.size}/${targets.length} targets localized`;
+  element("failure").hidden = !failure;
+  element("failure").textContent = failure ? `${eventText(failure)} at step ${failure.step}` : "";
+  const labels = recent.slice(-6).reverse().map(event => `Step ${event.step}: ${eventText(event)}`);
+  element("events").replaceChildren(...(labels.length ? labels : ["No events yet"]).map(text => {
+    const item = document.createElement("li");
+    item.textContent = text;
+    return item;
+  }));
+}
+
+function pause() {
+  if (request !== null) cancelAnimationFrame(request);
+  request = null;
+  play.textContent = "Play";
+}
+
+function tick(now) {
+  const time = simulatedStart + (now - startedAt) * Number(speed.value) / 1000;
+  let next = index;
+  while (next + 1 < times.length && times[next + 1] <= time) next++;
+  if (next !== index) showFrame(next);
+  if (index + 1 === times.length) pause();
+  else request = requestAnimationFrame(tick);
+}
+
+play.addEventListener("click", () => {
+  if (request !== null) {
+    pause();
+    return;
+  }
+  if (index + 1 === times.length) showFrame(0);
+  startedAt = performance.now();
+  simulatedStart = times[index];
+  play.textContent = "Pause";
+  request = requestAnimationFrame(tick);
+});
+timeline.addEventListener("input", () => {
+  pause();
+  showFrame(Number(timeline.value));
+});
+speed.addEventListener("change", () => {
+  startedAt = performance.now();
+  simulatedStart = times[index];
+});
+timeline.max = steps.length - 1;
+play.disabled = steps.length === 1;
+showFrame(0);
+</script>
+</body>
+</html>

@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from drone_swarm_sim.arrival_demo import simulate_arrivals
+from drone_swarm_sim.demos.arrival import simulate_arrivals
 
 
 def test_arrival_removes_each_drone_at_its_unique_target():

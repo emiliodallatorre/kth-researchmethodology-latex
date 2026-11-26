@@ -2,7 +2,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from drone_swarm_sim.inference import (
+from drone_swarm_sim.analysis.inference import (
     FactorialResult, InsufficientDesign, aligned_rank_model, coordinator_comparisons,
     factorial_model, paired_comparisons,
 )
@@ -49,7 +49,7 @@ def test_one_size_range_model_supports_sensitivity_design():
     rng = np.random.default_rng(7)
     rows = []
     for seed in range(10):
-        for radius in (4, 8, 16):
+        for radius in (2, 4, 8):
             for condition in ("nominal", "targeted"):
                 rows.append({
                     "seed": seed,
@@ -65,19 +65,30 @@ def test_one_size_range_model_supports_sensitivity_design():
     assert result.diagnostics["size_factor_included"] is False
     assert "C(R_c):C(failure_condition)" in result.table.index
     assert result.diagnostics["observations"] == 60
+    result.interactions_significant = True
+    result.diagnostics["assumptions_pass"] = True
+    comparisons = paired_comparisons(result, failure=True)
+    assert len(comparisons) == 6
+    assert "N" not in comparisons.columns
+    nominal = pd.DataFrame(rows)
+    single = factorial_model(nominal[nominal["failure_condition"] == "nominal"], "M_comm_bytes",
+                             range_model=True)
+    single.interactions_significant = True
+    single.diagnostics["assumptions_pass"] = True
+    assert len(paired_comparisons(single)) == 3
 
 
 def test_range_model_uses_radius_factor_and_range_pairwise_comparisons():
     data = factorial_data()
-    data["R_c"] = data["strategy"].map({"non_cooperative": 4.0, "centralized": 8.0, "decentralized": 16.0})
+    data["R_c"] = data["strategy"].map({"non_cooperative": 2.0, "centralized": 4.0, "decentralized": 8.0})
     result = factorial_model(data, "D_total", failure=True, range_model=True)
     assert "C(R_c):C(N):C(failure_condition)" in result.table.index
     assert result.diagnostics["comparison_factor"] == "R_c"
     result.interactions_significant = True
     result.diagnostics["assumptions_pass"] = True
     comparisons = paired_comparisons(result, failure=True)
-    assert set(comparisons["left"]) == {4, 8}
-    assert set(comparisons["right"]) == {8, 16}
+    assert set(comparisons["left"]) == {2, 4}
+    assert set(comparisons["right"]) == {4, 8}
 
 
 def test_factorial_model_rejects_missing_cells_instead_of_fitting_singular_design():
@@ -115,7 +126,7 @@ def test_aligned_rank_model_uses_artool_and_enables_interaction_posthoc(monkeypa
              "F": 5.0, "p_value": 0.01},
         ]).to_csv(command[4], index=False)
 
-    monkeypatch.setattr("drone_swarm_sim.inference.subprocess.run", fake_run)
+    monkeypatch.setattr("drone_swarm_sim.analysis.inference.subprocess.run", fake_run)
     result = aligned_rank_model(factorial_data(), "D_total", failure=True)
     assert result.diagnostics["analysis_method"] == "ARTool"
     assert result.interactions_significant
@@ -127,7 +138,7 @@ def test_aligned_rank_model_reports_missing_rscript(monkeypatch):
     def missing_rscript(*args, **kwargs):
         raise FileNotFoundError("Rscript")
 
-    monkeypatch.setattr("drone_swarm_sim.inference.subprocess.run", missing_rscript)
+    monkeypatch.setattr("drone_swarm_sim.analysis.inference.subprocess.run", missing_rscript)
     with pytest.raises(RuntimeError, match="requires Rscript.*ARTool"):
         aligned_rank_model(factorial_data(), "D_total", failure=True)
 
@@ -161,3 +172,34 @@ def test_coordinator_comparison_uses_paired_seed_values():
     assert non_cooperative["pairs"] == 5
     assert non_cooperative["test"] == "identical"
     assert non_cooperative["p_value"] == 1
+
+
+def _artool_installed() -> bool:
+    import shutil
+    import subprocess
+    if shutil.which("Rscript") is None:
+        return False
+    check = subprocess.run(["Rscript", "-e", "quit(status = !requireNamespace('ARTool', quietly = TRUE))"],
+                           capture_output=True)
+    return check.returncode == 0
+
+
+@pytest.mark.skipif(not _artool_installed(), reason="requires Rscript and the R package ARTool")
+def test_aligned_rank_model_runs_with_the_real_artool_package():
+    result = aligned_rank_model(factorial_data(), "D_total", failure=True)
+    assert result.diagnostics["analysis_method"] == "ARTool"
+    assert {"strategy", "strategy:failure_condition"}.issubset(result.table.index)
+    assert result.table["p_value"].between(0, 1).all()
+    assert result.table["partial_eta_squared"].between(0, 1).all()
+
+
+def test_missing_artool_package_is_reported_as_unavailable(monkeypatch):
+    import subprocess
+    from drone_swarm_sim.analysis.inference import RankFallbackUnavailable
+
+    def missing_package(command, **kwargs):
+        raise subprocess.CalledProcessError(3, command, stderr="")
+
+    monkeypatch.setattr("drone_swarm_sim.analysis.inference.subprocess.run", missing_package)
+    with pytest.raises(RankFallbackUnavailable, match="ARTool"):
+        aligned_rank_model(factorial_data(), "D_total", failure=True)

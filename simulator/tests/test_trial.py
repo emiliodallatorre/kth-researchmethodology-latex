@@ -3,10 +3,10 @@ from dataclasses import asdict
 import numpy as np
 import pytest
 
-from drone_swarm_sim.failures import FailureConfig
+from drone_swarm_sim.sim.failures import FailureConfig
 from drone_swarm_sim.strategies.non_cooperative import NonCooperative
-from drone_swarm_sim.trial import run_trial
-from drone_swarm_sim.world import Scenario
+from drone_swarm_sim.sim.trial import run_trial
+from drone_swarm_sim.sim.world import Scenario
 
 
 def test_static_routes_balance_work_and_choose_nearest_next():
@@ -60,9 +60,9 @@ def test_static_assignment_breaks_equal_distance_ties_by_id():
      ("decentralized", "nominal", 8), ("decentralized", "targeted", 16)],
 )
 def test_trials_match_scalar_distance_reference(monkeypatch, strategy, condition, radius):
-    import drone_swarm_sim.comms as comms
-    import drone_swarm_sim.trial as trial
-    import drone_swarm_sim.world as world
+    import drone_swarm_sim.sim.comms as comms
+    import drone_swarm_sim.sim.trial as trial
+    import drone_swarm_sim.sim.world as world
 
     def reference_distances(positions):
         distances = np.zeros((len(positions), len(positions)))
@@ -103,3 +103,14 @@ def test_trials_match_scalar_distance_reference(monkeypatch, strategy, condition
             assert actual == expected
 
     compare(accelerated, reference)
+
+
+def test_distance_to_last_completion_excludes_motion_after_the_last_completion():
+    from drone_swarm_sim.sim.failures import FailureConfig
+    result = run_trial(0, 2, 1500, failure=FailureConfig("random", 50))
+    assert not result.completed and result.completed_targets > 0
+    assert result.distance_to_last_completion is not None
+    assert result.distance_to_last_completion < result.distance
+    assert result.last_completion_time == max(result.completion_steps.values()) * 0.08
+    nothing = run_trial(0, 2, 3)
+    assert nothing.distance_to_last_completion is None and nothing.last_completion_time is None

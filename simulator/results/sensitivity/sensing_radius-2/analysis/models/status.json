@@ -1,0 +1,282 @@
+{
+  "range_bytes": {
+    "anova_type": 2,
+    "assumptions_pass": true,
+    "comparison_factor": "R_c",
+    "comparison_levels": [
+      2.0,
+      4.0,
+      8.0
+    ],
+    "levene_p": 0.3988818422417984,
+    "metric": "M_comm_bytes",
+    "model": "nominal",
+    "observations": 30,
+    "rank_fallback_required": false,
+    "seeds": 10,
+    "shapiro_p": 0.1370206549310607,
+    "shapiro_sample_size": 30,
+    "significant_comparison_interaction": false,
+    "size_factor_included": false,
+    "status": "ok",
+    "transformation": "none"
+  },
+  "range_completion": {
+    "reason": "R_comp takes at most one value in this design",
+    "status": "no_variance"
+  },
+  "range_failure_bytes": {
+    "reason": "failure conditions ['random', 'targeted'] are required",
+    "status": "insufficient_design"
+  },
+  "range_failure_completion": {
+    "reason": "R_comp takes at most one value in this design",
+    "status": "no_variance"
+  },
+  "range_failure_cost": {
+    "reason": "failure conditions ['random', 'targeted'] are required",
+    "status": "insufficient_design"
+  },
+  "range_mission": {
+    "anova_type": 2,
+    "assumptions_pass": true,
+    "comparison_factor": "R_c",
+    "comparison_levels": [
+      2.0,
+      4.0,
+      8.0
+    ],
+    "levene_p": 0.6058868625560703,
+    "metric": "T_mission",
+    "model": "nominal",
+    "observations": 30,
+    "rank_fallback_required": false,
+    "seeds": 10,
+    "shapiro_p": 0.056065557587701764,
+    "shapiro_sample_size": 30,
+    "significant_comparison_interaction": false,
+    "size_factor_included": false,
+    "status": "ok",
+    "transformation": "none"
+  },
+  "rq1_completion": {
+    "reason": "R_comp takes at most one value in this design",
+    "status": "no_variance"
+  },
+  "rq1_distance": {
+    "anova_type": 2,
+    "assumptions_pass": true,
+    "comparison_factor": "strategy",
+    "comparison_levels": [
+      "non_cooperative",
+      "centralized",
+      "decentralized"
+    ],
+    "levene_p": 0.41817972426094163,
+    "metric": "D_total",
+    "model": "nominal",
+    "observations": 30,
+    "rank_fallback_required": false,
+    "seeds": 10,
+    "shapiro_p": 0.8073769522448444,
+    "shapiro_sample_size": 30,
+    "significant_comparison_interaction": false,
+    "size_factor_included": false,
+    "status": "ok",
+    "transformation": "none"
+  },
+  "rq1_mission": {
+    "anova_type": 2,
+    "assumptions_pass": true,
+    "comparison_factor": "strategy",
+    "comparison_levels": [
+      "non_cooperative",
+      "centralized",
+      "decentralized"
+    ],
+    "levene_p": 0.07058077947737842,
+    "metric": "T_mission",
+    "model": "nominal",
+    "observations": 30,
+    "rank_fallback_required": false,
+    "seeds": 10,
+    "shapiro_p": 0.7754604960771041,
+    "shapiro_sample_size": 30,
+    "significant_comparison_interaction": false,
+    "size_factor_included": false,
+    "status": "ok",
+    "transformation": "none"
+  },
+  "rq2_completion": {
+    "reason": "failure conditions ['random', 'targeted'] are required",
+    "status": "insufficient_design"
+  },
+  "rq2_failure_cost": {
+    "reason": "failure conditions ['random', 'targeted'] are required",
+    "status": "insufficient_design"
+  },
+  "sensitivity_completion": {
+    "aligned_rank_fallback_used": true,
+    "analysis_method": "ARTool",
+    "anova_type": 2,
+    "artool_random_effect": "seed",
+    "assumptions_pass": false,
+    "comparison_factor": "strategy",
+    "comparison_levels": [
+      "non_cooperative",
+      "centralized",
+      "decentralized"
+    ],
+    "levene_p": 0.08514212355881945,
+    "metric": "R_comp",
+    "model": "failure",
+    "observations": 60,
+    "rank_fallback_required": false,
+    "seeds": 10,
+    "shapiro_p": 1.6362355183147082e-09,
+    "shapiro_sample_size": 60,
+    "significant_comparison_interaction": true,
+    "size_factor_included": false,
+    "status": "aligned_rank_transform",
+    "transformation": "none"
+  },
+  "sensitivity_distance": {
+    "anova_type": 2,
+    "assumptions_pass": true,
+    "comparison_factor": "strategy",
+    "comparison_levels": [
+      "centralized",
+      "decentralized"
+    ],
+    "levene_p": 0.7873590803465511,
+    "metric": "D_total",
+    "model": "failure",
+    "observations": 40,
+    "rank_fallback_required": false,
+    "seeds": 10,
+    "shapiro_p": 0.08438694955203159,
+    "shapiro_sample_size": 40,
+    "significant_comparison_interaction": false,
+    "size_factor_included": false,
+    "status": "ok",
+    "transformation": "none"
+  },
+  "sensitivity_failure_cost": {
+    "aligned_rank_fallback_used": true,
+    "analysis_method": "ARTool",
+    "anova_type": 2,
+    "artool_random_effect": "seed",
+    "assumptions_pass": false,
+    "comparison_factor": "strategy",
+    "comparison_levels": [
+      "centralized",
+      "decentralized"
+    ],
+    "levene_p": 0.3464492579604963,
+    "metric": "C_fail",
+    "model": "failure",
+    "observations": 40,
+    "rank_fallback_required": false,
+    "seeds": 10,
+    "shapiro_p": 0.0030219378498990397,
+    "shapiro_sample_size": 40,
+    "significant_comparison_interaction": false,
+    "size_factor_included": false,
+    "status": "aligned_rank_transform",
+    "transformation": "none"
+  },
+  "sensitivity_mission": {
+    "anova_type": 2,
+    "assumptions_pass": true,
+    "comparison_factor": "strategy",
+    "comparison_levels": [
+      "centralized",
+      "decentralized"
+    ],
+    "levene_p": 0.7616219074521233,
+    "metric": "T_mission",
+    "model": "failure",
+    "observations": 40,
+    "rank_fallback_required": false,
+    "seeds": 10,
+    "shapiro_p": 0.06608852478416065,
+    "shapiro_sample_size": 40,
+    "significant_comparison_interaction": false,
+    "size_factor_included": false,
+    "status": "ok",
+    "transformation": "none"
+  },
+  "sensitivity_range_bytes": {
+    "anova_type": 2,
+    "assumptions_pass": true,
+    "comparison_factor": "R_c",
+    "comparison_levels": [
+      2.0,
+      4.0,
+      8.0
+    ],
+    "levene_p": 0.43675255433610005,
+    "metric": "M_comm_bytes",
+    "model": "failure",
+    "observations": 60,
+    "rank_fallback_required": false,
+    "seeds": 10,
+    "shapiro_p": 0.06160598902825968,
+    "shapiro_sample_size": 60,
+    "significant_comparison_interaction": true,
+    "size_factor_included": false,
+    "status": "ok",
+    "transformation": "none"
+  },
+  "sensitivity_range_completion": {
+    "reason": "R_comp takes at most one value in this design",
+    "status": "no_variance"
+  },
+  "sensitivity_range_failure_cost": {
+    "aligned_rank_fallback_used": true,
+    "analysis_method": "ARTool",
+    "anova_type": 2,
+    "artool_random_effect": "seed",
+    "assumptions_pass": false,
+    "comparison_factor": "R_c",
+    "comparison_levels": [
+      2.0,
+      4.0,
+      8.0
+    ],
+    "levene_p": 0.009742870413866976,
+    "metric": "C_fail",
+    "model": "failure",
+    "observations": 60,
+    "rank_fallback_required": false,
+    "seeds": 10,
+    "shapiro_p": 0.0001377656295163612,
+    "shapiro_sample_size": 60,
+    "significant_comparison_interaction": true,
+    "size_factor_included": false,
+    "status": "aligned_rank_transform",
+    "transformation": "none"
+  },
+  "sensitivity_range_mission": {
+    "anova_type": 2,
+    "assumptions_pass": true,
+    "comparison_factor": "R_c",
+    "comparison_levels": [
+      2.0,
+      4.0,
+      8.0
+    ],
+    "levene_p": 0.35769934361077876,
+    "metric": "T_mission",
+    "model": "failure",
+    "observations": 60,
+    "rank_fallback_required": false,
+    "seeds": 10,
+    "shapiro_p": 0.1631749929578678,
+    "shapiro_sample_size": 60,
+    "significant_comparison_interaction": false,
+    "size_factor_included": false,
+    "status": "ok",
+    "transformation": "none"
+  }
+}

@@ -1,8 +1,8 @@
 import numpy as np
 import pytest
 
-from drone_swarm_sim.metrics import localization_rmse, workload_statistics
-from drone_swarm_sim.trial import run_trial
+from drone_swarm_sim.sim.metrics import localization_rmse, workload_statistics
+from drone_swarm_sim.sim.trial import run_trial
 
 
 def test_localization_rmse_is_based_on_two_dimensional_distance():

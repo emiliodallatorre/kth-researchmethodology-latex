@@ -2,15 +2,15 @@ import json
 
 import pytest
 
-from drone_swarm_sim.experiment import BatchConfig, CodeVersion, run_batch
-from drone_swarm_sim.replay import load_replay, write_replay
+from drone_swarm_sim.experiments.batch import BatchConfig, CodeVersion, run_batch
+from drone_swarm_sim.visualization.replay import load_replay, write_replay
 
 
 def test_replay_exports_sampled_positions_and_events(tmp_path):
     config = BatchConfig.from_dict({
         "seeds": [3], "swarm_sizes": [2], "strategies": ["centralized"],
         "failure_conditions": ["nominal", "targeted"], "max_steps": {"2": 23},
-        "failure_steps": {"2": 6}, "sensing": {"radius": 100},
+        "failure_trigger": "step", "failure_steps": {"2": 6}, "sensing": {"radius": 100},
     })
     run_batch(config, tmp_path, CodeVersion("0123456789abcdef", False), record=True)
 
@@ -33,13 +33,13 @@ def test_replay_reports_missing_recordings(tmp_path):
         load_replay(tmp_path, 1)
 
 
-def test_replay_preserves_auction_awards(tmp_path):
+def test_replay_preserves_auction_claims(tmp_path):
     config = BatchConfig.from_dict({
         "seeds": [0], "swarm_sizes": [2], "strategies": ["decentralized"],
         "failure_conditions": ["nominal"], "communication_radii": [16],
         "max_steps": {"2": 10},
     })
     run_batch(config, tmp_path, CodeVersion("0123456789abcdef", False), record=True)
-    auctions = [event for event in load_replay(tmp_path, 1).events if event["kind"] == "auction"]
-    assert {event["target"] for event in auctions} == {0, 1, 2, 3}
-    assert all(event["owner"] in (0, 1) and event["bid"] >= 0 for event in auctions)
+    claims = [event for event in load_replay(tmp_path, 1).events if event["kind"] == "claim"]
+    assert {event["owner"] for event in claims} == {0, 1}
+    assert all(event["target"] in range(4) and event["bid"] >= 0 for event in claims)

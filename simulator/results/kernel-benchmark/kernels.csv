@@ -1,0 +1,9 @@
+kernel,drones,targets,numba_us,python_us,speedup
+pairwise_distances,5,10,0.62,15.62,25.4
+sensing_range,5,10,0.87,70.7,81.2
+pairwise_distances,10,20,0.66,61.22,92.2
+sensing_range,10,20,1.2,275.74,229.3
+pairwise_distances,20,40,1.05,253.08,240.2
+sensing_range,20,40,2.51,1092.52,434.5
+pairwise_distances,200,400,47.18,26228.68,556.0
+sensing_range,200,400,168.4,108400.96,643.7

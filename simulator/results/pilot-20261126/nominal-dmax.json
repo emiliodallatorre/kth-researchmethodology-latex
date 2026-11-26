@@ -1,0 +1,42 @@
+{
+  "seeds": [
+    100,
+    101,
+    102,
+    103,
+    104
+  ],
+  "swarm_sizes": [
+    5,
+    10,
+    20
+  ],
+  "strategies": [
+    "non_cooperative",
+    "centralized",
+    "decentralized"
+  ],
+  "failure_conditions": [
+    "nominal"
+  ],
+  "communication_radii": [
+    4,
+    8,
+    16
+  ],
+  "max_steps": {
+    "5": 3000,
+    "10": 3000,
+    "20": 3000
+  },
+  "movement": {
+    "seek_weight": 1.0,
+    "alignment_weight": 0.1,
+    "cohesion_weight": 0.05
+  },
+  "damping_rate": 1.0,
+  "d_max": 106.7,
+  "sensing": {
+    "radius": 1.2
+  }
+}

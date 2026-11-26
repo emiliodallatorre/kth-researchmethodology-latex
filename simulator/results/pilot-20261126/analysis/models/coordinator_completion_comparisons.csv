@@ -1,0 +1,10 @@
+N,strategy,pairs,test,normality_p,p_value,effect_type,effect,ci_low,ci_high,status,p_holm
+5,centralized,5,identical,,1.0,rank_biserial,0.0,0.0,0.0,ok,1.0
+5,decentralized,5,identical,,1.0,rank_biserial,0.0,0.0,0.0,ok,1.0
+5,non_cooperative,5,identical,,1.0,rank_biserial,0.0,0.0,0.0,ok,1.0
+10,centralized,5,identical,,1.0,rank_biserial,0.0,0.0,0.0,ok,1.0
+10,decentralized,5,identical,,1.0,rank_biserial,0.0,0.0,0.0,ok,1.0
+10,non_cooperative,5,identical,,1.0,rank_biserial,0.0,0.0,0.0,ok,1.0
+20,centralized,5,identical,,1.0,rank_biserial,0.0,0.0,0.0,ok,1.0
+20,decentralized,5,identical,,1.0,rank_biserial,0.0,0.0,0.0,ok,1.0
+20,non_cooperative,5,identical,,1.0,rank_biserial,0.0,0.0,0.0,ok,1.0

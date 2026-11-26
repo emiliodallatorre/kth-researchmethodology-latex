@@ -4,13 +4,13 @@ import sys
 
 import pytest
 
-from drone_swarm_sim.sensitivity import prepare_sweep
+from drone_swarm_sim.experiments.sensitivity import prepare_sweep
 
 
 def base_config():
     return {"seeds": list(range(10)), "swarm_sizes": [10],
             "failure_conditions": ["nominal", "targeted"],
-            "max_steps": {"10": 100}, "failure_steps": {"10": 20}}
+            "max_steps": {"10": 100}}
 
 
 def sweep_values():
@@ -35,7 +35,7 @@ def test_sweep_changes_one_parameter_per_configuration():
 
 
 @pytest.mark.parametrize("changes", [
-    {"seeds": [0]}, {"swarm_sizes": [5], "max_steps": {"5": 100}, "failure_steps": {"5": 20}},
+    {"seeds": [0]}, {"swarm_sizes": [5], "max_steps": {"5": 100}},
     {"failure_conditions": ["nominal"]}, {"communication_radii": [8]},
 ])
 def test_sweep_requires_planned_design(changes):
@@ -63,7 +63,7 @@ def test_sensitivity_cli_writes_configs_and_index(tmp_path):
     base.write_text(json.dumps(base_config()), encoding="utf-8")
     values.write_text(json.dumps(sweep_values()), encoding="utf-8")
     output = tmp_path / "configs"
-    subprocess.run([sys.executable, "-m", "drone_swarm_sim.sensitivity",
+    subprocess.run([sys.executable, "-m", "drone_swarm_sim.experiments.sensitivity",
                     "--base", str(base), "--values", str(values), "--output", str(output)],
                    check=True, capture_output=True)
     index = json.loads((output / "index.json").read_text())

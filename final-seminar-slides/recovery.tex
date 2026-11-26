@@ -1,0 +1,21 @@
+\begin{tikzpicture}[x=6.2cm,y=1cm,font=\scriptsize]
+  \fill[black!8] (0.8,-0.05) rectangle (1.2,1.95);
+  \node[anchor=south,align=center] at (1.0,1.95) {timeout or lease expiry};
+  \foreach \t in {0,0.4,0.8,1.2,1.6} {
+    \draw[black!30] (\t,-0.05) -- (\t,-0.15);
+    \node[anchor=north] at (\t,-0.15) {\t};
+  }
+  \draw[black!50] (0,-0.05) -- (1.6,-0.05);
+  \node[anchor=north] at (0.8,-0.45) {Time after the drone failure (s)};
+  \draw[very thick,red!70!black] (0,-0.05) -- (0,1.95);
+  \node[anchor=south,red!70!black] at (0,1.95) {failure};
+  \node[anchor=east] at (-0.03,1.35) {Centralized};
+  \fill[orange!40] (1.06,1.15) rectangle (1.46,1.55);
+  \draw[orange!80!black] (1.06,1.15) rectangle (1.46,1.55);
+  \draw[very thick] (1.12,1.05) -- (1.12,1.65);
+  \node[anchor=east] at (1.05,1.35) {station detects the silence (mean 1.12 s)};
+  \node[anchor=east,align=right] at (-0.03,0.45) {Decentralized\\(\(R_c = 8\))};
+  \fill[teal!40] (0.66,0.25) rectangle (1.48,0.65);
+  \draw[teal!70!black] (0.66,0.25) rectangle (1.48,0.65);
+  \node at (1.07,0.45) {survivors outbid before expiry};
+\end{tikzpicture}

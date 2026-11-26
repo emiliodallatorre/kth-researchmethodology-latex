@@ -1,0 +1,50 @@
+\begin{tikzpicture}[x=0.36cm,y=0.36cm,
+  drone/.style={black!75},
+  target/.style={draw=black!75,fill=white,line width=0.5pt},
+  rc/.style={black!45,dashed,line width=0.5pt}]
+  \begin{scope}
+  \clip (-16,-5.2) rectangle (17,5.2);
+  \draw[rc] (-8.44,0.19) circle (2);
+  \draw[rc] (-8.44,0.19) circle (4);
+  \draw[rc] (-8.44,0.19) circle (8);
+  \end{scope}
+  \draw[black!75,line width=0.6pt] (-8.44,0.19) circle (1.2);
+  \fill[drone] (-12.54,-1.7) circle (0.32);
+  \fill[drone] (-10.8,-1.81) circle (0.32);
+  \fill[drone] (-8.46,-1.42) circle (0.32);
+  \fill[drone] (-6.55,-1.5) circle (0.32);
+  \fill[drone] (-12.58,0.59) circle (0.32);
+  \fill[drone] (-10.46,0.18) circle (0.32);
+  \fill[drone] (-8.44,0.19) circle (0.32);
+  \fill[drone] (-6.5,0.26) circle (0.32);
+  \fill[drone] (-12.44,2.42) circle (0.32);
+  \fill[drone] (-10.69,2.37) circle (0.32);
+  \draw[target] (5.319999999999999,-3.58) rectangle (5.88,-3.0199999999999996);
+  \draw[target] (7.52,-3.58) rectangle (8.08,-3.0199999999999996);
+  \draw[target] (9.72,-3.58) rectangle (10.28,-3.0199999999999996);
+  \draw[target] (11.92,-3.58) rectangle (12.479999999999999,-3.0199999999999996);
+  \draw[target] (14.120000000000001,-3.58) rectangle (14.68,-3.0199999999999996);
+  \draw[target] (5.319999999999999,-1.3800000000000001) rectangle (5.88,-0.8200000000000001);
+  \draw[target] (7.52,-1.3800000000000001) rectangle (8.08,-0.8200000000000001);
+  \draw[target] (9.72,-1.3800000000000001) rectangle (10.28,-0.8200000000000001);
+  \draw[target] (11.92,-1.3800000000000001) rectangle (12.479999999999999,-0.8200000000000001);
+  \draw[target] (14.120000000000001,-1.3800000000000001) rectangle (14.68,-0.8200000000000001);
+  \draw[target] (5.319999999999999,0.8200000000000001) rectangle (5.88,1.3800000000000001);
+  \draw[target] (7.52,0.8200000000000001) rectangle (8.08,1.3800000000000001);
+  \draw[target] (9.72,0.8200000000000001) rectangle (10.28,1.3800000000000001);
+  \draw[target] (11.92,0.8200000000000001) rectangle (12.479999999999999,1.3800000000000001);
+  \draw[target] (14.120000000000001,0.8200000000000001) rectangle (14.68,1.3800000000000001);
+  \draw[target] (5.319999999999999,3.0199999999999996) rectangle (5.88,3.58);
+  \draw[target] (7.52,3.0199999999999996) rectangle (8.08,3.58);
+  \draw[target] (9.72,3.0199999999999996) rectangle (10.28,3.58);
+  \draw[target] (11.92,3.0199999999999996) rectangle (12.479999999999999,3.58);
+  \draw[target] (14.120000000000001,3.0199999999999996) rectangle (14.68,3.58);
+  \tikzset{lab/.style={font=\scriptsize,fill=white,inner sep=1pt}}
+  \node[lab,text=black!60] at (-7.44,1.92) {\(R_c = 2\)};
+  \node[lab,text=black!60] at (-5.61,3.02) {\(R_c = 4\)};
+  \node[lab,text=black!60] at (-1.5,4.2) {\(R_c = 8\)};
+  \node[lab] at (-8.44,-1.25) {\(R_s\)};
+  \draw[{Latex[length=4pt]}-{Latex[length=4pt]},black!60] (-9.6,-4.6) -- node[fill=white,font=\scriptsize,inner sep=1pt] {20 units} (10,-4.6);
+  \node[lab,anchor=west] at (-15.8,-3.5) {\(N = 10\) drones};
+  \node[font=\scriptsize,anchor=south] at (10,4.0) {\(K = 20\) targets};
+\end{tikzpicture}

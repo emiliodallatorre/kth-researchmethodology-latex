@@ -9,8 +9,8 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from drone_swarm_sim.experiment import BatchConfig, CodeVersion, configuration_hash, run_batch, trial_configs
-import drone_swarm_sim.experiment as experiment
+from drone_swarm_sim.experiments.batch import BatchConfig, CodeVersion, configuration_hash, run_batch, trial_configs
+import drone_swarm_sim.experiments.batch as experiment
 
 
 def small_config():
@@ -18,7 +18,7 @@ def small_config():
         "seeds": [2], "swarm_sizes": [1],
         "strategies": ["non_cooperative", "centralized", "decentralized"],
         "failure_conditions": ["nominal", "targeted"], "communication_radii": [4, 8],
-        "max_steps": {"1": 6}, "failure_steps": {"1": 2},
+        "max_steps": {"1": 6}, "failure_trigger": "step", "failure_steps": {"1": 2},
     }
 
 
@@ -53,18 +53,47 @@ def test_batch_writes_paired_rows_configs_and_recordings(tmp_path):
     {"communication_radii": [0]},
     {"max_steps": {"1": 0}},
     {"failure_steps": {}},
+    {"failure_trigger": "time"},
+    {"failure_trigger": "progress"},
     {"movement": {"dt": -1}},
     {"sensing": {"sigma": 0}},
     {"heartbeat_steps": 0},
     {"d_max": 0},
     {"d_max": float("inf")},
-    {"max_tasks_per_drone": 0},
-    {"max_tasks_per_drone": True},
+    {"d_max": "100"},
+    {"damping_rate": -1},
+    {"damping_rate": float("nan")},
+    {"max_tasks_per_drone": 1},
     {"unknown": 1},
 ])
 def test_config_rejects_invalid_values(changes):
     with pytest.raises(ValueError):
         BatchConfig.from_dict({**small_config(), **changes})
+
+
+def test_progress_trigger_is_the_default_and_uses_one_third_of_the_targets():
+    config = BatchConfig.from_dict({
+        "seeds": [1], "swarm_sizes": [5, 10], "strategies": ["centralized"],
+        "failure_conditions": ["nominal", "random"], "max_steps": {"5": 10, "10": 10},
+    })
+    assert config.failure_trigger == "progress"
+    specs = {(spec["N"], spec["failure_condition"]): spec for spec in trial_configs(config)}
+    assert specs[(5, "nominal")]["failure_trigger"] is None
+    assert specs[(5, "nominal")]["failure_threshold"] is None
+    assert specs[(5, "random")]["failure_trigger"] == "progress"
+    assert specs[(5, "random")]["failure_threshold"] == 4
+    assert specs[(10, "random")]["failure_threshold"] == 7
+    failure = experiment.failure_config(specs[(10, "random")])
+    assert failure.after_completions == 7 and failure.step is None
+
+
+def test_d_max_defaults_to_disabled_and_is_part_of_the_trial_spec():
+    assert BatchConfig.from_dict(small_config()).d_max is None
+    config = BatchConfig.from_dict({**small_config(), "d_max": 700})
+    assert config.d_max == 700.0
+    assert {spec["d_max"] for spec in trial_configs(config)} == {700.0}
+    damped = BatchConfig.from_dict({**small_config(), "damping_rate": 1})
+    assert {spec["damping_rate"] for spec in trial_configs(damped)} == {1.0}
 
 
 def test_configuration_hash_includes_effective_parameters():
@@ -74,20 +103,21 @@ def test_configuration_hash_includes_effective_parameters():
     assert configuration_hash(original) == configuration_hash(dict(reversed(list(original.items()))))
 
 
-def test_batch_records_and_applies_single_task_auction_capacity(tmp_path):
+def test_decentralized_batch_gives_each_drone_at_most_one_task(tmp_path):
     config = BatchConfig.from_dict({
         "seeds": [100], "swarm_sizes": [5], "strategies": ["decentralized"],
         "failure_conditions": ["nominal"], "communication_radii": [16],
-        "max_steps": {"5": 1}, "max_tasks_per_drone": 1,
+        "max_steps": {"5": 10},
     })
     run_batch(config, tmp_path, CodeVersion("0123456789abcdef", False), record=True)
-    spec = json.loads((tmp_path / "configurations.jsonl").read_text())["configuration"]
-    assert spec["max_tasks_per_drone"] == 1
     events = [json.loads(line) for line in next((tmp_path / "events").glob("*.jsonl")).read_text().splitlines()]
-    assignments = [event for event in events if event["kind"] == "assignment"]
-    assert len(assignments) == 5
-    assert len({event["drone_id"] for event in assignments}) == 5
-    assert len({event["target"] for event in assignments}) == 5
+    current: dict[int, int | None] = {}
+    for event in events:
+        if event["kind"] == "assignment":
+            current[event["drone_id"]] = event["target"]
+            held = [target for target in current.values() if target is not None]
+            assert len(held) == len(set(held))
+    assert len([target for target in current.values() if target is not None]) == 5
 
 
 def test_batch_cli_records_the_current_git_revision(tmp_path):
@@ -97,7 +127,7 @@ def test_batch_cli_records_the_current_git_revision(tmp_path):
     path = tmp_path / "config.json"
     path.write_text(json.dumps(config), encoding="utf-8")
     output = tmp_path / "output"
-    subprocess.run([sys.executable, "-m", "drone_swarm_sim.experiment",
+    subprocess.run([sys.executable, "-m", "drone_swarm_sim.experiments.batch",
                     "--config", str(path), "--output", str(output)], check=True, capture_output=True)
     with (output / "trials.csv").open(newline="", encoding="utf-8") as stream:
         rows = list(csv.DictReader(stream))
@@ -112,6 +142,13 @@ def test_nominal_pilot_example_covers_the_planned_grid():
     assert len(list(trial_configs(config))) == 75
     assert config.failure_conditions == ("nominal",)
     assert BatchConfig.from_dict(json.loads(json.dumps(asdict(config)))) == config
+
+
+def test_failure_pilot_example_covers_all_conditions_with_the_progress_trigger():
+    path = Path(__file__).resolve().parents[1] / "configs" / "pilot-failure.example.json"
+    config = BatchConfig.from_dict(json.loads(path.read_text(encoding="utf-8")))
+    assert len(list(trial_configs(config))) == 300
+    assert config.failure_trigger == "progress" and config.d_max is None
 
 
 def test_resume_preserves_completed_rows_and_rejects_mismatched_configuration(tmp_path, monkeypatch):
@@ -234,9 +271,9 @@ def test_resume_rejects_dirty_code_and_concurrent_batch(tmp_path):
 
 def test_code_dirty_flag_ignores_results_but_detects_source_changes(tmp_path, monkeypatch):
     repo = tmp_path / "repo"
-    source = repo / "simulator" / "src" / "drone_swarm_sim"
+    source = repo / "simulator" / "src" / "drone_swarm_sim" / "experiments"
     source.mkdir(parents=True)
-    source_file = source / "experiment.py"
+    source_file = source / "batch.py"
     source_file.write_text("pass\n", encoding="utf-8")
     subprocess.run(["git", "init", "-q", str(repo)], check=True)
     subprocess.run(["git", "-C", str(repo), "config", "user.name", "Test"], check=True)
@@ -251,3 +288,25 @@ def test_code_dirty_flag_ignores_results_but_detects_source_changes(tmp_path, mo
     assert not experiment.code_version().dirty
     source_file.write_text("changed = True\n", encoding="utf-8")
     assert experiment.code_version().dirty
+
+
+@pytest.mark.parametrize("record", [False, True])
+def test_parallel_workers_write_the_same_batch_as_a_serial_run(tmp_path, record):
+    config = BatchConfig.from_dict(small_config())
+    version = CodeVersion("0123456789abcdef", False)
+    assert run_batch(config, tmp_path / "serial", version, record=record) == 8
+    assert run_batch(config, tmp_path / "parallel", version, record=record, workers=3) == 8
+    for name in ("trials.csv", "configurations.jsonl", "batch.json"):
+        assert (tmp_path / "serial" / name).read_text() == (tmp_path / "parallel" / name).read_text()
+    if record:
+        for directory in ("events", "trajectories"):
+            serial = sorted(path.name for path in (tmp_path / "serial" / directory).iterdir())
+            assert serial == sorted(path.name for path in (tmp_path / "parallel" / directory).iterdir())
+        name = next((tmp_path / "serial" / "events").iterdir()).name
+        assert ((tmp_path / "serial" / "events" / name).read_text()
+                == (tmp_path / "parallel" / "events" / name).read_text())
+
+
+def test_invalid_worker_count_is_rejected(tmp_path):
+    with pytest.raises(ValueError, match="workers"):
+        run_batch(BatchConfig.from_dict(small_config()), tmp_path, CodeVersion("0", False), workers=0)

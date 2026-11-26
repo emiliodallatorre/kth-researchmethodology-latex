@@ -6,11 +6,11 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from drone_swarm_sim.analysis import (
+from drone_swarm_sim.analysis.summary import (
     add_failure_cost, failure_injection_summary, load_trials, matched_complete, matched_ranges,
     observed_trials, paired_power, power_summary, reference_trials,
 )
-from drone_swarm_sim.experiment import BatchConfig, CodeVersion, run_batch
+from drone_swarm_sim.experiments.batch import BatchConfig, CodeVersion, run_batch
 
 
 def paired_data():
@@ -25,7 +25,7 @@ def paired_data():
                              "R_c": 8.0 if strategy == "decentralized" else np.nan,
                              "failure_condition": condition, "T_mission": time,
                              "failure_injected": condition == "targeted"})
-    rows.append({"strategy": "decentralized", "N": 5, "seed": 0, "R_c": 16.0,
+    rows.append({"strategy": "decentralized", "N": 5, "seed": 0, "R_c": 4.0,
                  "failure_condition": "nominal", "T_mission": 7.0, "failure_injected": False})
     return pd.DataFrame(rows)
 
@@ -75,11 +75,11 @@ def test_failure_cost_and_analysis_exclude_trials_without_failure_injection():
 def test_failure_injection_audit_distinguishes_skipped_and_control_trials():
     data = pd.DataFrame([
         {"N": 5, "seed": 0, "strategy": "centralized", "failure_condition": "targeted",
-         "failure_injected": False},
+         "failure_injected": False, "failure_time": None},
         {"N": 5, "seed": 1, "strategy": "centralized", "failure_condition": "targeted",
-         "failure_injected": True},
+         "failure_injected": True, "failure_time": 2.4},
         {"N": 5, "seed": 0, "strategy": "non_cooperative", "failure_condition": "coordinator",
-         "failure_injected": False},
+         "failure_injected": False, "failure_time": None},
     ])
     audit = failure_injection_summary(data)
     central = audit[audit["strategy"] == "centralized"].iloc[0]
@@ -87,6 +87,7 @@ def test_failure_injection_audit_distinguishes_skipped_and_control_trials():
     assert central["injected"] == 1
     assert central["skipped_before_failure"] == 1
     assert central["not_applicable"] == 0
+    assert central["median_failure_time"] == 2.4
     assert control["not_applicable"] == 1
 
 
@@ -94,7 +95,8 @@ def test_complete_case_filter_excludes_unmatched_seeds_for_each_cell():
     data = reference_trials(add_failure_cost(paired_data()))
     selected, audit = matched_complete(data[data["failure_condition"] == "targeted"], "C_fail")
     assert set(selected["seed"]) == {0}
-    assert set(selected["strategy"]) == {"non_cooperative", "centralized", "decentralized"}
+    # Non-cooperative missions cannot complete under drone failure, so they are not compared.
+    assert set(selected["strategy"]) == {"centralized", "decentralized"}
     assert audit.iloc[0]["seeds_total"] == 2
     assert audit.iloc[0]["seeds_excluded"] == 1
     mission, audit = matched_complete(data[data["failure_condition"] == "nominal"], "T_mission")
@@ -104,13 +106,13 @@ def test_complete_case_filter_excludes_unmatched_seeds_for_each_cell():
 
 def test_range_matching_requires_each_planned_radius():
     rows = []
-    for seed, radii in [(0, (4, 8, 16, 32)), (1, (4, 8))]:
+    for seed, radii in [(0, (2, 4, 8, 16)), (1, (4, 8))]:
         for radius in radii:
             rows.append({"strategy": "decentralized", "N": 10, "seed": seed, "R_c": radius,
                          "failure_condition": "nominal", "T_mission": 10.0})
     selected, audit = matched_ranges(pd.DataFrame(rows), "T_mission")
     assert set(selected["seed"]) == {0}
-    assert set(selected["R_c"]) == {4, 8, 16}
+    assert set(selected["R_c"]) == {2, 4, 8}
     assert audit.iloc[0]["seeds_excluded"] == 1
 
 
@@ -138,8 +140,8 @@ def build_batch(tmp_path, *, dirty=False):
     config = BatchConfig.from_dict({
         "seeds": [0], "swarm_sizes": [1],
         "strategies": ["non_cooperative", "centralized", "decentralized"],
-        "failure_conditions": ["nominal", "targeted"], "communication_radii": [8, 16],
-        "max_steps": {"1": 6}, "failure_steps": {"1": 2},
+        "failure_conditions": ["nominal", "targeted"], "communication_radii": [4, 8],
+        "max_steps": {"1": 6}, "failure_trigger": "step", "failure_steps": {"1": 2},
     })
     run_batch(config, tmp_path, CodeVersion("0123456789abcdef", dirty))
     return tmp_path / "trials.csv"
@@ -173,7 +175,7 @@ def test_analysis_rejects_partially_completed_batch(tmp_path):
 def test_analysis_cli_handles_incomplete_trials_and_writes_figures(tmp_path):
     path = build_batch(tmp_path / "trials")
     output = tmp_path / "analysis"
-    subprocess.run([sys.executable, "-m", "drone_swarm_sim.analysis",
+    subprocess.run([sys.executable, "-m", "drone_swarm_sim.analysis.summary",
                     "--input", str(path), "--output", str(output), "--inferential", "--power-check"],
                    check=True, capture_output=True)
     with (output / "matched_seed_exclusions.csv").open(newline="", encoding="utf-8") as stream:
@@ -187,4 +189,4 @@ def test_analysis_cli_handles_incomplete_trials_and_writes_figures(tmp_path):
     assert (output / "power_check.csv").is_file()
     import json
     status = json.loads((output / "models" / "status.json").read_text())
-    assert all(value["status"] == "insufficient_design" for value in status.values())
+    assert all(value["status"] in ("insufficient_design", "no_variance") for value in status.values())

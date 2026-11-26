@@ -1,0 +1,56 @@
+[
+  {
+    "configuration_sha256": "0a5d74cc7187adb93f7cb9574a12651b185eca87a06d51442e3e1e6ea26e58f4",
+    "file": "baseline.json",
+    "parameter": "baseline",
+    "value": null
+  },
+  {
+    "configuration_sha256": "f2b8b4ccc49a1174ef318f6bb1df829094a52f5b6153fe672d44d29840d7fd17",
+    "file": "sigma-1.json",
+    "parameter": "sigma",
+    "value": 0.4
+  },
+  {
+    "configuration_sha256": "553db3240edddc11749b505dd26087cb5709e3458a342fc5fa8a149c544d6b09",
+    "file": "sigma-2.json",
+    "parameter": "sigma",
+    "value": 0.6
+  },
+  {
+    "configuration_sha256": "e4042e85ce6730ebb8d58f9ab808a1026ad1212dadd42785f0435e5f1b5113a8",
+    "file": "sensing_radius-1.json",
+    "parameter": "sensing_radius",
+    "value": 1.0
+  },
+  {
+    "configuration_sha256": "6a7f6fb898ffae24da83813b29fda301eacc9cea6093b3d9b73224f05c0086cb",
+    "file": "sensing_radius-2.json",
+    "parameter": "sensing_radius",
+    "value": 1.4
+  },
+  {
+    "configuration_sha256": "2dffbf884721bc81e26e89b0a17ee4635ed01f2249bb3be88e39db6a0cac4102",
+    "file": "timeout_steps-1.json",
+    "parameter": "timeout_steps",
+    "value": 10
+  },
+  {
+    "configuration_sha256": "91ff7002440b85df98edfeb89703e448e6f2f298cae6829806c478675ac35a73",
+    "file": "timeout_steps-2.json",
+    "parameter": "timeout_steps",
+    "value": 25
+  },
+  {
+    "configuration_sha256": "3caca1f0621e8a81f5fb64b701c01e74251f6746b8dabaa4af0b1ee52a987714",
+    "file": "seek_weight-1.json",
+    "parameter": "seek_weight",
+    "value": 0.75
+  },
+  {
+    "configuration_sha256": "cfbd3565f4f4c7dc2d667bde4a7ba0e7093bed743f8e7a68d1e8efc0775b2909",
+    "file": "seek_weight-2.json",
+    "parameter": "seek_weight",
+    "value": 1.25
+  }
+]
