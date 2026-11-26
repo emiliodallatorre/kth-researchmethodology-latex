@@ -44,6 +44,22 @@ def breadth_first_tree(graph: nx.Graph, source: int) -> dict[int, int | None]:
     return parents
 
 
+def breadth_first_forest(graph: nx.Graph, sources: list[int]) -> dict[int, int | None]:
+    """Return deterministic parents for a forest rooted at the given sources."""
+    roots = sorted(set(sources))
+    if not roots or any(source not in graph for source in roots):
+        raise ValueError("sources must be non-empty nodes in the communication graph")
+    parents: dict[int, int | None] = {source: None for source in roots}
+    queue = deque(roots)
+    while queue:
+        node = queue.popleft()
+        for neighbor in sorted(graph.neighbors(node)):
+            if neighbor not in parents:
+                parents[neighbor] = node
+                queue.append(neighbor)
+    return parents
+
+
 def route(graph: nx.Graph, source: int, destination: int) -> list[int]:
     parents = breadth_first_tree(graph, source)
     if destination not in parents:

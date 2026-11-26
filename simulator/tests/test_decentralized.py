@@ -2,7 +2,7 @@ import networkx as nx
 import numpy as np
 import pytest
 
-from drone_swarm_sim.comms import MessageCounter, breadth_first_tree, route
+from drone_swarm_sim.comms import MessageCounter, breadth_first_forest, breadth_first_tree, route
 from drone_swarm_sim.failures import FailureConfig
 from drone_swarm_sim.sensing import SensingConfig
 from drone_swarm_sim.strategies.decentralized import Decentralized, Entry
@@ -15,6 +15,7 @@ def test_flood_and_routes_use_sorted_breadth_first_hops():
     graph.add_edges_from([(0, 2), (0, 1), (2, 3), (1, 3)])
     graph.add_node(4)
     assert breadth_first_tree(graph, 0) == {0: None, 1: 0, 2: 0, 3: 1}
+    assert breadth_first_forest(nx.path_graph(3), [0, 2]) == {0: None, 2: None, 1: 0}
     assert route(graph, 0, 3) == [0, 1, 3]
     with pytest.raises(ValueError, match="reachable"):
         route(graph, 0, 4)
@@ -86,16 +87,20 @@ def test_independent_completions_survive_reconnection():
     np.testing.assert_array_equal(allocator.estimates[0], [1.0, 0.0])
 
 
-def test_max_consensus_is_synchronous_and_counts_each_directed_round():
+def test_max_consensus_is_synchronous_and_sends_only_tree_deltas():
     scenario = Scenario.create(3, 0)
     allocator = Decentralized(scenario, SensingConfig())
     graph = nx.path_graph(3)
+    sent = []
+    allocator.messages.on_send = lambda kind, payload: sent.append((kind, payload))
     allocator.tables[0][0] = Entry("assigned", 0, 0, 2, 0)
     allocator.tables[2][0] = Entry("assigned", 1, 2, 9, 0)
     allocator._consensus(graph, 5)
     assert all(allocator.tables[drone][0].owner == 2 for drone in graph.nodes)
     assert allocator.consensus_rounds == [3]
-    assert allocator.messages.by_type["consensus"] == 12
+    assert allocator.messages.by_type["consensus"] == 2
+    assert all(kind == "consensus" and set(payload["table"]) == {"0"}
+               for kind, payload in sent)
 
 
 @pytest.mark.parametrize(
@@ -218,13 +223,9 @@ def test_observations_wait_for_connectivity_and_fuse_at_owner():
     assert target not in allocator.estimates
     scenario.world.swarm.positions[sender] = [1, 0]
     allocator.information_round(scenario, 10)
-    assert target not in allocator.estimates
-    allocator.record_observation(owner, target, np.array([0.0, 2.0]))
-    allocator.record_observation(sender, target, np.array([2.0, 4.0]))
-    allocator.information_round(scenario, 11)
     np.testing.assert_allclose(allocator.estimates[target], [1.0, 3.0])
     assert allocator.tables[0][target].status == allocator.tables[1][target].status == "completed"
-    assert allocator.messages.by_type["consensus"] >= 4
+    assert allocator.messages.by_type["consensus"] >= 2
 
 
 def test_information_consensus_is_synchronous_and_preserves_information_on_reassignment():
@@ -234,14 +235,21 @@ def test_information_consensus_is_synchronous_and_preserves_information_on_reass
     allocator.record_observation(0, 0, np.array([2.0, 4.0]))
     before = allocator.messages.messages
     allocator.information_round(scenario, 1)
-    assert allocator.messages.messages - before == 4
+    assert allocator.messages.messages - before == 1
+    np.testing.assert_allclose(allocator.information[0][0], np.eye(2) * 4)
+    np.testing.assert_allclose(allocator.information[1][0], np.eye(2) * 4)
     np.testing.assert_allclose(allocator.information[2][0], 0)
-    np.testing.assert_allclose(sum(allocator.information[d][0] for d in range(3)), np.eye(2) * 4)
+    before = allocator.messages.messages
     allocator.information_round(scenario, 2)
-    assert allocator.information[2][0, 0, 0] > 0
+    assert allocator.messages.messages - before == 1
+    np.testing.assert_allclose(allocator.information[2][0], np.eye(2) * 4)
     retained = allocator.information[2][0].copy()
     allocator.tables[2][0] = Entry("assigned", 1, 2, 1, 2)
+    before = allocator.messages.messages
+    allocator.information_round(scenario, 3)
+    assert allocator.messages.messages == before
     np.testing.assert_array_equal(allocator.information[2][0], retained)
+    assert allocator.evidence_counts[2][0].sum() == 1
 
 
 def test_shared_information_survives_owner_failure_and_completion_is_flooded():
@@ -267,16 +275,22 @@ def test_shared_information_survives_owner_failure_and_completion_is_flooded():
 def test_consensus_completion_stops_recipient_observations_without_double_counting():
     scenario = Scenario.create(2, 0)
     scenario.world.swarm.positions[:] = [[0, 0], [1, 0]]
-    allocator = Decentralized(scenario, SensingConfig(sigma=0.1, uncertainty=0.08), radius=2)
+    allocator = Decentralized(scenario, SensingConfig(sigma=0.1, uncertainty=0.05), radius=2)
     allocator.heartbeat(scenario, 0)
     for drone in (0, 1):
         allocator.record_observation(drone, 0, np.array([1.0, 2.0]))
     for step in range(1, 5):
         allocator.information_round(scenario, step)
     assert 0 not in allocator.estimates
+    np.testing.assert_allclose(allocator.information[0][0], np.eye(2) * 200)
+    np.testing.assert_allclose(allocator.information[1][0], np.eye(2) * 200)
+    for step in range(5, 9):
+        allocator.information_round(scenario, step)
+    assert 0 not in allocator.estimates
+    np.testing.assert_allclose(allocator.information[0][0], np.eye(2) * 200)
     for drone in (0, 1):
         allocator.record_observation(drone, 0, np.array([1.0, 2.0]))
-    allocator.information_round(scenario, 5)
+    allocator.information_round(scenario, 9)
     assert all(allocator.tables[drone][0].status == "completed" for drone in (0, 1))
     before = allocator.information[1][0].copy()
     allocator.record_observation(1, 0, np.array([9.0, 9.0]))
