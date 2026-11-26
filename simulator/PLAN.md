@@ -73,7 +73,7 @@ The research plan defines task completion as localizing a point of interest to a
 - Fusion point by strategy:
   - Non-cooperative: each drone fuses only its own observations of its own assigned targets
   - Centralized: drones report observations to the station in periodic state broadcasts; the station fuses and declares completion
-  - Decentralized: drones fuse observations through explicit iterative linear consensus rounds with their communication neighbors; see open question 3
+  - Decentralized: drones fuse observations through iterative source-tagged evidence exchange; see open question 3
 - Record the fused estimate at completion and compute localization RMSE against ground truth over completed tasks, reporting the number of tasks included
 
 ### Communication graph
@@ -116,7 +116,8 @@ The protocol follows the research plan: task announcement, bid computation, winn
 - **Bid computation:** each active drone in the component bids the marginal flight distance of appending the task to its current route: the distance from the end of its route, or its current position when idle, to the task. This includes current workload through route length. Battery enters the bid as decided in Phase 2
 - **Winner selection and award:** the announcer selects the lowest bid, breaking ties by lowest drone ID, and floods an `award`. The award is a lease that the owner renews in each heartbeat
 - **Consensus verification (max-consensus):** following the winning-bid consensus in `tavares2022`, each table entry is reduced with a max operation over a fixed total order. Entry priority key, compared lexicographically: `(completed, epoch, -bid, -owner_id, lease_renewed_at)`, so completed status dominates, then the newest auction epoch, then the lowest bid, then the lowest drone ID, then the newest lease renewal for the same owner
-  - At each heartbeat period, run synchronous consensus rounds: in each round every active drone sends its table to its neighbors in one `consensus` message and replaces each entry with the maximum of its own entry and its neighbors' entries
+  - At each heartbeat period, run synchronous max-consensus rounds over deterministic breadth-first forests rooted at the drones that hold each maximum entry. A sender batches only changed entries for its tree children; each transmission advances one graph hop, and unchanged entries are not retransmitted
+  - The current implementation selects the maximum and forest roots using component-wide table knowledge without counting how that knowledge is obtained. It is an unresolved communication-accounting limitation, not yet a validated distributed protocol
   - Repeat rounds until no entry changes in a round, which takes at most the diameter of the connected component. Record the number of rounds per heartbeat period
   - Because max is idempotent, commutative, and associative, all drones in a connected component then hold the same winner for every task, which gives conflict-free assignment within the component
   - A drone that is no longer the consensus winner of a task drops that task from its route
@@ -280,12 +281,23 @@ Network disconnection can still be mistaken for failure.
 
 ## Current status
 
-Updated 2026-11-25 after merging Phase 2 at `d3af2fe`:
+Updated 2026-11-26 after implementing source-tagged fusion and analysis safeguards:
 
-- Phase 2 code is implemented and all 106 tests pass: station-loss local fallback, information-form consensus fusion with Metropolis weights, battery in decentralized bids with provisional `d_max = 100`, and the targeted-failure workload tie-break
+- Station-loss local fallback, source-tagged information fusion, battery-aware decentralized bids with provisional `d_max = 100`, and the targeted-failure workload tie-break are implemented
+- The source-tagged fusion implementation is covered by focused tests. It replaces the prior Metropolis averaging because averaging diluted precision as the connected component grew. Neighbors exchange changed cumulative evidence; receivers merge by source and observation count, and suppress immediate reverse echoes, preventing repeated consensus messages from double-counting observations
+- Assignment max-consensus sends changed entries over deterministic breadth-first forests, and the full simulator suite passes with 138 tests
+- The consensus forest currently relies on unaccounted component-wide winner knowledge. The auction also selects the nearest announcer using component-wide positions and uses graph-derived paths and flood trees without accounting for their discovery. Decentralized communication costs must not be used as validated protocol overhead until these assumptions are resolved
+- A bounded N=20 diagnostic completed 40/40 targets in 2,091 steps with no collisions; sparse updates reduced communication from 1.09 GB to 40.3 MB and runtime from 42.4 to 7.9 seconds. This diagnostic is not pilot evidence
+- The analysis now excludes scheduled random/targeted/coordinator failures that were not injected, preserves no-coordinator strategies as nominal controls for coordinator loss, audits skipped injections, and supports single-size factorial analyses for the planned sensitivity batches
+- The analysis invokes the planned R ARTool mixed-effects fallback when parametric assumptions fail. Running that fallback requires `Rscript` and the `ARTool` R package
 - The targeted-failure tie-break counts remaining targets from a nominal non-cooperative reference run up to `T_f`, so every strategy loses the same drone in a matched trial. Report this as a deviation from the plain "most assigned targets" wording
 - Unresolved decentralized limitations: information held only by a failed drone is lost, and a disconnection is indistinguishable from a failure
-- Quick check, nominal, seeds 100–101, 1500 steps, `R_s = 1.2`, completion rate:
+- The committed nominal pilot predates source-tagged fusion. Its 75 trials are useful for diagnosing the prior implementation, not as pilot evidence for the current algorithm
+- A later provisional dirty-code nominal pilot completed 75/75 missions with zero recorded collisions. A matched 300-trial pilot also had zero recorded collisions; its decentralized targeted-failure condition had one incomplete mission in 45. These pilots do not validate the current communication accounting
+- Candidate failure steps for N=5/10/20 are 198/252/163, with run limits 2514/3633/8028. At those failure steps, centralized missions finished before injection in 4/5, 4/5, and 1/5 seeds respectively. No random or targeted mission-time seed remains fully matched across all strategies, owing to skipped injections and incomplete missions. Review any change to the timing rule before the main batch
+- The largest observed nominal per-drone flight distance was about 353, suggesting `d_max` about 706 under the planned twice-maximum rule versus the provisional 100. This change affects bids and requires renewed pilot validation
+- The paired power check suggests 34 pairs for a standardized effect of 0.5 in a simple paired test, compared with the planned 30 seeds. Nominal completion-rate cells have zero variance, so their required seed count cannot be estimated from these data
+- Prior quick check, nominal, seeds 100–101, 1500 steps, `R_s = 1.2`, completion rate under Metropolis averaging:
 
 | `N` | Centralized | Decentralized before Phase 2 | Decentralized after Phase 2 |
 |---|---|---|---|
@@ -293,9 +305,7 @@ Updated 2026-11-25 after merging Phase 2 at `d3af2fe`:
 | 10 | 0.85–0.95 | 0.0 | 0.0 |
 | 20 | 1.0 | 0.45–0.50 | 0.20–0.40 |
 
-- Known problems to fix in Phase 1, before the pilot:
-  - The decentralized strategy rarely completes targets in nominal runs, and this predates Phase 2. The earlier replay demo, with a targeted failure at step 180 and `R_c = 16`, completed all targets, so the nominal path deserves a close look
-  - Average consensus dilutes information: each drone converges to the component's mean information rather than its sum, so precision per drone shrinks with component size. Proposed fix: scale the consensus information by a component size estimate obtained through the same averaging, so each drone converges to the summed information
+- Remaining Phase 1 checks: investigate the incomplete decentralized failure case and establish an implementable, accounted-for decentralized communication protocol before a clean repeat pilot
 - Numba is implemented ahead of the pilot: compiled pairwise distances support collision and communication checks, and a compiled range kernel supports sensing. Tests compare against scalar references and recorded trials were compared with the pre-Numba implementation
 
 ### Numba profiling and timing
@@ -400,7 +410,7 @@ This section covers the simulator, experiment, and statistical work still needed
 ### Phase 6: statistical analysis
 
 - Run `drone_swarm_sim.analysis` with `--inferential` on the main batch and on each sensitivity batch
-- If any model reports `rank_fallback_required`, implement the chosen aligned rank transform ANOVA with tests and rerun the analysis
+- If any model violates parametric assumptions, the analysis runs the chosen ARTool aligned-rank mixed-effects ANOVA; verify the fallback against an environment with R and ARTool installed
 - Check: the 95% confidence intervals are narrow enough to separate the strategies; if not, discuss adding seeds with the user
 
 ## Known deviations from the research plan
@@ -409,7 +419,8 @@ Each must be stated in the final report.
 
 - The simulator builds on an existing open-source package instead of being written from scratch
 - Messages have no loss or latency
-- Decentralized information consensus averages information conservatively rather than reconstructing the exact pooled observation count; its uncertainty threshold can therefore require more observations than centralized fusion
+- Decentralized fusion now exchanges versioned, source-specific cumulative information summaries to reconstruct pooled observation evidence without double counting. Changed summaries propagate one neighbor hop per simulation step; direct reverse echoes and empty messages are suppressed. This replaces the earlier conservative Metropolis-average implementation and changes communication payloads and experimental outcomes
+- Assignment max-consensus sends changed table entries over deterministic breadth-first forests instead of retransmitting full tables over every edge. The winner and synchronous hop-by-hop convergence are preserved, but selecting the forest requires unaccounted component-wide knowledge, so communication measurements are not yet validated
 - Only one drone fails in the random condition, rather than several dropouts
 - Targeted failure picks the most central drone, using workload in a common nominal non-cooperative reference only to break ties, rather than allowing either criterion alone or using each strategy's own workload
 - Battery affects only bids; drones do not run out of energy
@@ -422,7 +433,7 @@ Ask the user before relying on these. The defaults let work continue until answe
 
 1. **Coordinator condition for non-centralized strategies:** decided: treat it as nominal, because these strategies have no coordinator
 2. **Behavior after station loss:** decided: drones fall back to local fusion of their own observations and can still complete targets. After finishing its assigned targets, a drone pursues the nearest target it does not know to be completed; duplicated work is allowed and counted
-3. **Distributed fusion:** decided: simulate iterative linear consensus rounds between neighbors explicitly, instead of owner-side fusion. Each drone holds an information-form estimate per target (information matrix and vector). Each observation adds `I / σ²` and `z / σ²`. One synchronous consensus round runs per simulation step, using symmetric Metropolis weights `1 / (1 + max(degree_i, degree_j))` for each neighbor and the remaining weight for self; each directed neighbor exchange counts as one message with its bytes logged. This preserves component-wide information without treating repeated exchanges as new observations, but conservatively averages rather than summing evidence. Disconnected components converge separately. A target is complete when the smallest eigenvalue of its assigned owner's information matrix reaches `1 / u*²`; the completion is flooded and recipients stop observing it. On ownership change the new owner keeps its own local estimate, which already includes consensus contributions
+3. **Distributed fusion:** decided and implemented as source-tagged cumulative evidence exchange. Each drone stores per-target cumulative information matrices and vectors indexed by observation-source drone, along with each source's observation count. Changed summaries propagate one neighbor hop per simulation step. Recipients replace a source summary only when its count is newer and do not echo it immediately to the sender, preventing repeated messages from double-counting observations. Messages are counted only when they carry changed entries. New links exchange previously learned summaries. A target completes when the owner's pooled information reaches `1 / u*²`; completion is flooded. Evidence held only by a failed drone is lost unless already shared
 4. **Sensing, heartbeat, and battery parameters:** confirm the proposed `R_s`, `σ`, `u*`, `h`, `τ`, and `D_max` after the pilot
 5. **Smallest effect of interest:** decided: `d = 0.5`, from the research plan
 6. **Compute budget:** decided: the main batch may run over full nights on the user's laptop. If that is not enough, fan out trials in parallel on Modal CPU containers. GPU use is considered only if the simulator is rewritten in vectorized form, which is not planned

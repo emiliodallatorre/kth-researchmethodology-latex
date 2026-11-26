@@ -54,15 +54,17 @@ collected before the loss, and pursues the nearest target it does not know
 is complete when idle. Completions are not communicated; repeated local
 completions are recorded as `duplicate_completions`.
 
-Decentralized drones add observations to local information matrices and vectors
-and exchange them with current neighbors in one synchronous consensus round
-per step. Symmetric Metropolis weights average information conservatively;
-the owner completes a target when the smallest information eigenvalue reaches
-`1 / uncertainty²`, then floods the completion. Ownership changes retain each
-drone's local estimate. Information already shared survives a failure, while
+Decentralized drones add observations to source-specific cumulative information
+matrices and vectors. Each step, a drone sends changed observation summaries to
+current neighbors; receivers keep the newest count from each source, so repeated
+messages and reconnecting components do not count the same observation twice.
+The owner's pooled estimate completes a target when the smallest information
+eigenvalue reaches `1 / uncertainty²`, then floods the completion. New links
+exchange previously learned summaries. Ownership changes retain each drone's
+local estimate. Information already shared survives a failure, while
 information held only by the failed drone is lost. Component disconnection can
-still be mistaken for failure because silence and failure are indistinguishable. The
-reported detection latency is the first observed heartbeat silence or lease
+still be mistaken for failure because silence and failure are indistinguishable.
+The reported detection latency is the first observed heartbeat silence or lease
 expiry after an injected failure, and can be null when neither is observed.
 Decentralized bids divide marginal route distance by `max(1 - distance / d_max,
 0.05)`. `d_max` defaults to 100 simulation distance units and is configurable
@@ -236,9 +238,10 @@ separately within the decentralized strategy, including transmitted bytes.
 Mission-time and failure-cost radius comparisons require matched seeds across
 all three planned radii. Effect-size intervals are deterministic percentile
 bootstrap intervals. Models with insufficient data are marked in
-`models/status.json`. When residual assumptions fail, the status is
-`rank_fallback_required`: do not interpret those ANOVA results until the
-aligned-rank method is selected and implemented.
+`models/status.json`. Single-size sensitivity batches are analyzed without a
+swarm-size factor. If residual assumptions fail, analysis uses the planned
+ARTool aligned-rank mixed-effects ANOVA and records that method in the status
+file; this fallback requires `Rscript` and the R package `ARTool`.
 
 Add `--power-check` to estimate paired seed requirements and report pilot
 standard deviations. `--effect-size` sets the standardized effect; its default
@@ -250,10 +253,12 @@ completeness when `batch.json` is present, rejects mixed commits or incompatible
 settings, and refuses dirty-code runs unless
 `--allow-dirty` is explicitly supplied. Mission time and failure cost summaries
 use seeds where all three reference strategies completed; the exclusion file
-reports the number of unmatched seeds. Communication scaling includes every
-configured decentralized radius. The aligned-rank fallback has not been
-selected or implemented. For older batches without `batch.json`, completeness
-cannot be verified automatically.
+reports the number of unmatched seeds. Failure-condition summaries exclude
+trials where the scheduled failure was not injected; the analysis also writes
+`failure_injection_audit.csv`. Non-coordinator strategies remain nominal
+controls in the coordinator condition. Communication scaling uses nominal
+trials and includes each configured decentralized radius. For older batches
+without `batch.json`, completeness cannot be verified automatically.
 
 For the nominal pilot, use seeds 100-104, swarm sizes 5, 10 and 20, all three
 strategies and decentralized radii 4, 8 and 16 in a batch configuration. Set
