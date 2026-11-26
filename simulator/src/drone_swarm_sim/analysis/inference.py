@@ -299,7 +299,8 @@ def _holm(records: list[dict[str, Any]]) -> pd.DataFrame:
 
 def paired_comparisons(result: FactorialResult, *, failure: bool = False) -> pd.DataFrame:
     """Compare strategies by cell only after a significant, diagnostically valid interaction."""
-    columns = ["N"] + (["failure_condition"] if failure else [])
+    columns = (["N"] if result.diagnostics.get("size_factor_included", True) else []) + (
+        ["failure_condition"] if failure else [])
     records: list[dict[str, Any]] = []
     if (not result.interactions_significant
             or (not result.diagnostics["assumptions_pass"]
@@ -309,7 +310,8 @@ def paired_comparisons(result: FactorialResult, *, failure: bool = False) -> pd.
     factor = result.diagnostics.get("comparison_factor", "strategy")
     levels = result.diagnostics.get(
         "comparison_levels", COMMUNICATION_RADII if factor == "R_c" else STRATEGIES)
-    for cell, group in data.groupby(columns, observed=True):
+    groups = data.groupby(columns, observed=True) if columns else [((), data)]
+    for cell, group in groups:
         cell_values = cell if isinstance(cell, tuple) else (cell,)
         for left, right in combinations(levels, 2):
             left_values = group.loc[group[factor] == left, ["seed", "response"]]

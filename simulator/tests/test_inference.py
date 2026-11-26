@@ -65,6 +65,17 @@ def test_one_size_range_model_supports_sensitivity_design():
     assert result.diagnostics["size_factor_included"] is False
     assert "C(R_c):C(failure_condition)" in result.table.index
     assert result.diagnostics["observations"] == 60
+    result.interactions_significant = True
+    result.diagnostics["assumptions_pass"] = True
+    comparisons = paired_comparisons(result, failure=True)
+    assert len(comparisons) == 6
+    assert "N" not in comparisons.columns
+    nominal = pd.DataFrame(rows)
+    single = factorial_model(nominal[nominal["failure_condition"] == "nominal"], "M_comm_bytes",
+                             range_model=True)
+    single.interactions_significant = True
+    single.diagnostics["assumptions_pass"] = True
+    assert len(paired_comparisons(single)) == 3
 
 
 def test_range_model_uses_radius_factor_and_range_pairwise_comparisons():
