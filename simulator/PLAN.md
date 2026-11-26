@@ -440,3 +440,9 @@ Ask the user before relying on these. The defaults let work continue until answe
 7. **Aligned rank transform ANOVA:** decided: use R's ARTool package (Wobbrock et al., 2011; Elkin et al., 2021), called from the analysis on exported data. R is needed only if a model reports `rank_fallback_required`
 8. **AI prompt log:** decided: keep `ai-log.md` at the repository root with one entry per session: date, tool, purpose, and outcome
 9. **Committed results:** decided: commit `trials.csv`, analysis summaries, and figures, but not event logs or trajectories. No experiment-tracking tool such as MLflow is used
+10. **Failure timing:** decided (2026-11-26): progress-triggered injection after each trial's own `ceil(K/3)`-th completion, replacing the fixed per-size `T_f`. Targeted ties break by smallest sum of distances to other drones, then lowest ID, without the nominal reference run
+11. **Decentralized protocol:** decided (2026-11-26): a single-assignment consensus-based auction (CBAA style) with local bidding, lease gossip and neighbor-to-neighbor max-consensus, replacing announce, routed bid, award and the forest-based consensus that relied on component-wide knowledge
+12. **Decentralized capacity:** decided (2026-11-26): one task per drone, matching the centralized strategy; the unlimited route queue is removed from the research configuration
+13. **Battery-weighted cost:** decided (2026-11-26): both centralized and decentralized use `distance / max(1 - d_flown / d_max, 0.05)`, with `d_max` calibrated from a pilot run with the battery term disabled
+
+The fixes that implement decisions 10–13 are planned step by step in `WORK-QUEUE.md`. Until they are implemented, the sections above describe the previous implementation.
