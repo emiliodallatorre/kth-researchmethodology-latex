@@ -12,4 +12,5 @@
 
 - For large, self-contained edits requested by the user, commit the completed work using conventional commit messages
 - Split independent changes into separate conventional commits
-- Do not include unrelated pre-existing changes in a commit, and do not push unless explicitly asked
+- Do not include unrelated pre-existing changes in a commit
+- Always keep the remote updated: push each commit to the current branch's remote as soon as it is made
