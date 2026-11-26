@@ -27,78 +27,30 @@ Each decision is a deviation from the research plan and must be reported as one.
 
 ## Fix plan
 
-Work in this order: later steps depend on earlier ones, and each step ends with focused tests. Run the full suite at the end of each step and before committing.
+Steps 1–5 are implemented (commits `dc8d519` to `0ea4596`); the full suite passes. Steps 6–8 remain.
 
-### Step 1: progress-triggered failure injection
+### Steps 1–5: done
 
-- [ ] Extend `FailureConfig` with a trigger: `progress` (inject after the trial records `ceil(K/3)` completions) and the existing `step` mode, kept for tests and demos. Make `progress` the research default and validate that exactly one trigger is set
-- [ ] In `trial.py`, inject at the start of the step after the threshold completion is recorded, using the same completion record (`estimates`) for all strategies. Record the actual injection step and time in `TrialResult` and the CSV (`failure_step` becomes the observed step)
-- [ ] Simplify targeted selection so it is strategy-independent and known before the trial: highest degree in the initial graph at `R_c = 8`, ties broken by smallest sum of distances to the other drones, then lowest drone ID. Remove the nested nominal non-cooperative reference run
-- [ ] Keep random selection with `numpy.random.default_rng([seed, 7])`
-- [ ] Coordinator loss uses the same progress trigger
-- [ ] A mission that never reaches the threshold is not injected and stays flagged `failure_injected = false`; the audit keeps reporting it
-- [ ] Update `pilot.py`: drop the candidate failure step, keep the run-limit candidate (three times the longest completed nominal trial per `N`), and report per-strategy one-third-completion times for information
-- [ ] Update `experiment.py` config validation (`failure_steps` is no longer required for `progress`) and the configuration hash
-- [ ] Update `analysis.py`: pair `C_fail` as before, and add the observed injection time to the failure audit
-- [ ] Tests: the injection step equals the step after the threshold completion, for every strategy; the same drone is selected for all strategies in a matched trial; the targeted tie-break is deterministic; missions that end before the threshold are not injected; coordinator loss is triggered by progress
+- [x] **Restructure (marginal):** modules grouped into `sim/`, `strategies/`, `experiments/`, `analysis/`, `visualization/`, and `demos/`; the decentralized strategy is a package with `auction.py` and `evidence.py`
+- [x] **Step 1, progress-triggered failures:** `FailureConfig` takes a fixed `step` or `after_completions`; batches default to `failure_trigger: "progress"` with threshold `ceil(2N/3)`. The observed failure step and time are recorded and audited. Targeted selection uses only the initial scenario (degree, then distance spread, then ID); the nested reference run is gone. `pilot.py` proposes run limits and a `d_max` candidate, and reports one-third-completion times per strategy
+- [x] **Step 2, shared cost:** `sim/costs.py` holds the battery-weighted cost used by both strategies; the station uses reported flown distances. `d_max: null` disables the battery term and is the default. Fixed a pre-existing bug: sensitivity configurations dropped `d_max`
+- [x] **Step 3, consensus-based auction:** local bidding with capacity one, per-link max-consensus of changed entries, lease renewal by gossip, local lease expiry with epoch increments, and completion by gossip. Announcer, routed bids, floods, and forest consensus are removed. Messages are counted per link and per broadcast transmission. New diagnostics: claims, outbids, re-auctions, false and failure-caused re-auctions, duplicate-claim steps, and recovery latency
+- [x] **Step 4, idle motion and distance:** the upstream seek term is an undamped spring; drones orbited targets and idle drones kept moving. This caused both the distance inflation and the previously unexplained incomplete mission: in a diagnostic run (N=10, seed 100, `R_c = 8`), the last drone circled its target at 1.2–2.6 units for over 150 steps with no other drone nearby. A `damping_rate` movement parameter now applies linear drag in the adapter. `D_last_completion` and `T_last_completion` are recorded, and `D_total` is analyzed only on matched completed missions
+- [x] **Step 5, documentation:** README rewritten; PLAN sections for movement, messages, strategies, cost, failures, trial loop, recorded data and deviations updated; pilot configurations use damping 1.0 with the battery disabled
 
-### Step 2: shared battery-weighted cost
+Findings from bounded diagnostic runs (seeds 100–101, all sizes, not pilot evidence):
 
-- [ ] Move the cost function into one tested helper, for example `costs.py`: `cost(distance, d_flown, d_max) = distance / max(1 - d_flown / d_max, 0.05)`
-- [ ] Centralized: add each drone's cumulative distance to its `state_report`, and use the helper for the `linear_sum_assignment` cost matrix. The station uses the last reported distance, not the true current value
-- [ ] Decentralized: use the same helper for bids (from the drone's current position, see Step 3)
-- [ ] Make `d_max` a shared trial and batch parameter that applies to both strategies, and include it in the configuration hash
-- [ ] Tests: identical costs for identical inputs in both strategies; the floor at 0.05; centralized uses reported rather than true distance
-
-### Step 3: consensus-based decentralized auction (capacity 1, no oracle)
-
-Replace announce, routed bid, award, and forest-based max-consensus with a local consensus-based auction. Every decision a drone makes must depend only on its own state and messages it has received.
-
-- [ ] **Local table:** keep `Entry(status, epoch, owner, bid, lease_step)` and its priority order `(completed, epoch, -bid, -owner, lease_step)`
-- [ ] **Bidding (each step, local):** a drone that owns no task in its own table computes its cost (Step 2) from its current position to every task it sees as pending, or as assigned at the same epoch with a worse bid than its own. It claims the cheapest such task by writing `Entry("assigned", epoch, self, bid, step)` into its own table. Ties break by lowest task ID
-- [ ] **Orphan detection (local):** a drone that sees an assigned entry whose `lease_step` is at least `timeout_steps` old marks it pending with `epoch + 1`. That entry then outranks the stale one everywhere it spreads
-- [ ] **Lease renewal:** at each heartbeat the owner updates `lease_step` in its own entry. The renewed entry spreads by gossip like any other change
-- [ ] **Consensus (one gossip round per step):** each drone sends each current neighbor the entries that changed since it last sent them to that neighbor, with the same dirty-set bookkeeping as `information_round`. A new link triggers a full table exchange. Receivers keep the entry with the higher priority
-- [ ] **Outbid:** a drone whose table no longer names it as the owner of its task drops the task and may bid again in the next step
-- [ ] **Completion:** the owner marks the entry completed when its pooled information reaches the threshold; it spreads through the same gossip. Remove the separate completion flood
-- [ ] Remove `_auction_component`, `route`, `flood`, and `breadth_first_forest` from the decentralized path, as well as the component-wide winner computation in `_consensus`, and remove `max_tasks_per_drone` and the route queue. Keep the helpers if the centralized strategy or tests still use them
-- [ ] **Message accounting:** count one `consensus` unicast message per (sender, neighbor, step) that carries changed entries, plus heartbeats. Also record broadcast transmissions (one per sender per step with changes), so overhead can be reported under either convention
-- [ ] **New diagnostics in the CSV:**
-  - steps in which two active drones both believe they own the same task
-  - false re-auctions: lease expiries of drones that were still active
-  - re-auctions caused by the injected failure
-  - steps from a failure until its tasks are reclaimed
-- [ ] Check that `timeout_steps` comfortably exceeds the gossip delay (about one hop per step). Report false re-auctions per `R_c` in the pilot and tune `timeout_steps` if they are frequent
-- [ ] Update the failure-recovery video and the replay for the new event types (`claim`, `outbid`, `orphaned`). Check that `arrival_demo` and `strike_demo`, which have their own auctions, are unaffected
-- [ ] Tests:
-  - a disconnected drone receives no assignment information
-  - after quiescence, every task in a connected component has exactly one owner
-  - no drone owns more than one task
-  - an outbid drone drops its task
-  - a lease expiry raises the epoch, and the new owner wins over the stale entry
-  - after a failure, all of the failed drone's tasks are reclaimed and completed
-  - message counts match a hand-computed small example
-  - runs are deterministic for the same seed
-
-### Step 4: idle motion and the distance metric
-
-- [ ] Measure idle drone motion in a recorded run: speed of idle drones while hovering, and how much of `D_total` accrues after the last completion
-- [ ] If idle drift is substantial, damp idle drones' velocity in the `Scenario` adapter (keep the upstream package unmodified), and record the damping as a movement parameter
-- [ ] Add `D_until_last_completion` and record the last completion step. Use `D_total` in analysis only for completed missions, as with `T_mission`
-- [ ] Tests: an idle drone stays within a small radius of its hover point; distance stops accruing in the new metric after the last completion
-
-### Step 5: documentation and consistency
-
-- [ ] Update the `PLAN.md` sections Decentralized auction with consensus, Failure conditions, Heartbeats and messages, Experiment design and Known deviations to describe the implementation; remove the oracle limitation once Step 3 passes
-- [ ] Update `README.md` commands and the description of the decentralized protocol, failure trigger, cost function and metrics
-- [ ] Update `configs/*.example.json` to the new schema
-- [ ] Full test suite passes, and the CI workflow still runs the reference simulation
+- With damping 0.5–1.5, every mission completed with no collisions. Decentralized mission times were within about ±20% of centralized, compared with up to 10× slower before the fixes
+- `R_c = 8` and `R_c = 16` gave identical decentralized results in most runs, because the swarm is fully connected at 8 in this arena. Only `R_c = 4` produced disconnections, false re-auctions and duplicate claims. The range factor may therefore have little contrast above 8
+- Decentralized workload CV stayed high (about 0.7–1.3): drones near the target grid reclaim adjacent tasks. This is a property of greedy single-task auctions, not a defect
+- Outbids are frequent (about five per task at N=20) because challengers bid their current distance while owners renew their bids only at heartbeats; duplicate claims stay rare
+- Per-link decentralized traffic at N=20 is tens of MB, dominated by lease renewals forwarded on every link; per-broadcast traffic is about 10× smaller. The report should state which convention it uses
 
 ### Step 6: behavior validation (with the user)
 
 - [ ] Record seeds 100–104 for `N ∈ {5, 10, 20}`, all strategies, nominal and each failure condition, `R_c ∈ {4, 8, 16}`
 - [ ] Review replays together: claims and outbids, convergence time, lease renewal, re-auction after random, targeted and coordinator failure, behavior when the swarm splits into components
-- [ ] Recheck the previous incomplete case (N=5, seed 101, `R_c = 8`, targeted)
+- [ ] Recheck the previous incomplete case (N=5, seed 101, `R_c = 8`, targeted); the orbiting diagnosis suggests damping resolves it
 - [ ] Check: no collisions for all swarm sizes; all nominal missions complete; every failure trial is injected; no drone holds two tasks after quiescence
 
 ### Step 7: clean pilot and calibration
