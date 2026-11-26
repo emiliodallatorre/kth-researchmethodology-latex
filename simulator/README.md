@@ -19,6 +19,17 @@ uv sync --locked
 uv run pytest
 ```
 
+Run the full local check (the test suite, one trial per strategy, a small recorded batch with
+parallel workers, the analysis, and the replay and video exports) with:
+
+```sh
+uv run check
+```
+
+It prints a pass/fail summary and exits non-zero on any failure. `uv run check --tests-only`
+runs only the test suite. The ARTool and video steps are skipped when R with ARTool or FFmpeg
+is missing; the devcontainer has both. CI runs the same command.
+
 Numba compiles the distance and sensing kernels on first use and caches them,
 so the first run starts more slowly than later ones. NetworkX handles
 communication-graph semantics.
@@ -159,7 +170,8 @@ Each trial row records, among others:
 uv run python -m drone_swarm_sim.experiments.batch --config configs/reference.json --output results/reference
 ```
 
-A batch configuration lists seeds, swarm sizes, strategies, failure
+Add `--workers N` to run trials in `N` parallel processes (`--workers 0` uses every CPU
+core); the output is identical to a serial run. A batch configuration lists seeds, swarm sizes, strategies, failure
 conditions, communication radii and maximum steps per swarm size, and may set
 `failure_trigger` (`progress` or `step`, with `failure_steps` per size),
 `movement`, `damping_rate`, `sensing`, `heartbeat_steps`, `timeout_steps` and
