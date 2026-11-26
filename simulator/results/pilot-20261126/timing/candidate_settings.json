@@ -1,0 +1,13 @@
+{
+  "code_dirty": false,
+  "code_version": "f4d1af5bf55525f2f9732d6d83b0edf61f0879ed",
+  "d_max": 106.72132991525089,
+  "dt": 0.08,
+  "max_steps": {
+    "10": 1089,
+    "20": 1686,
+    "5": 690
+  },
+  "pilot_d_max": null,
+  "status": "ready_for_review"
+}

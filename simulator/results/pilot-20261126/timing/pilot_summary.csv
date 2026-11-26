@@ -1,0 +1,4 @@
+N,expected_trials,observed_trials,missing_trials,reached_one_third,completed_trials,median_one_third_step,candidate_max_steps,max_drone_distance,status
+5,25,25,0,25,25,115,690,30.771742190457328,ready_for_review
+10,25,25,0,25,25,105,1089,41.34528211173579,ready_for_review
+20,25,25,0,25,25,100,1686,53.360664957625445,ready_for_review

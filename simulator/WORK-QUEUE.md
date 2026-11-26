@@ -48,22 +48,20 @@ Findings from bounded diagnostic runs (seeds 100–101, all sizes, not pilot evi
 
 ### Step 6: behavior validation (with the user)
 
-- [ ] Record seeds 100–104 for `N ∈ {5, 10, 20}`, all strategies, nominal and each failure condition, `R_c ∈ {4, 8, 16}`
-- [ ] Review replays together: claims and outbids, convergence time, lease renewal, re-auction after random, targeted and coordinator failure, behavior when the swarm splits into components
-- [ ] Recheck the previous incomplete case (N=5, seed 101, `R_c = 8`, targeted); the orbiting diagnosis suggests damping resolves it
-- [ ] Check: no collisions for all swarm sizes; all nominal missions complete; every failure trial is injected; no drone holds two tasks after quiescence
+- [x] Clean pilot from commit `f4d1af5` (`results/pilot-20261126/`): 300 trials, no collisions, every applicable failure injected, every centralized and decentralized mission complete, no false re-auctions
+- [x] Recovery latency fixed during validation: it is now strategy-independent (time until the failed drone's task is assigned to another drone or completes) and uses the task held at injection
+- [x] Analysis no longer aborts when the R fallback is unavailable; affected models are marked `rank_fallback_unavailable`
+- [ ] Review recorded replays together (claims, outbids, lease renewal, recovery, component splits); record a few trials with `--record` for this
+- [ ] Verify the aligned-rank fallback on a machine with `Rscript` and `ARTool` (CRAN is blocked in the cloud environment)
 
-### Step 7: clean pilot and calibration
+### Step 7: decisions before freezing (user)
 
-- [ ] Commit all changes; run the pilot only from a clean, committed version
-- [ ] **Calibrate `d_max`:** run the nominal pilot with the battery term disabled (`d_max` effectively infinite), set `d_max` to twice the largest per-drone nominal distance, then rerun the nominal pilot with that value. This avoids calibrating `d_max` from runs it influenced
-- [ ] Tune movement weights, `R_s`, `σ`, `u*`, `h`, and `τ` only if Step 6 shows a need; record each change and its reason
-- [ ] Derive run limits with `drone_swarm_sim.experiments.pilot`
-- [ ] Run the failure pilot: random, targeted and coordinator, seeds 100–104, all strategies and ranges
-- [ ] Run `analysis --power-check` for `T_mission`, `C_fail` and `R_comp`; recompute the required seeds for `d = 0.5` (the provisional pilot suggested 34)
-- [ ] Time one `N = 20` trial per strategy, and estimate the main-batch wall-clock time
-- [ ] Record the commit, configuration, completion rates, injection rate and runtime in `results/pilot-<date>/README.md`
-- [ ] Check: the user approves the settings and the number of seeds
+- [ ] **Matched completion under failure:** non-cooperative never completes under random or targeted failure, so requiring all three strategies to complete leaves no seeds for `C_fail`. Proposed: compare `T_mission` and `C_fail` between centralized and decentralized only, and assess non-cooperative through `R_comp`
+- [ ] **Communication radii:** `R_c = 8` and `16` are indistinguishable because the swarm is fully connected at 8. Choose radii that span connectivity (for example 2, 4, 8) or keep the planned levels and report the saturation
+- [ ] **Seeds:** the standardized power check always gives 34 pairs for d = 0.5; an absolute smallest effect of interest (for example 0.5 s of mission time) would make the number data-driven. The pilot ran at about one second per trial, so 30–40 seeds (1,800–2,400 trials) take about 30–40 minutes
+- [ ] **Damping and battery:** approve `damping_rate = 1.0` and `d_max = 106.7` (the battery term then changes results very little)
+- [ ] **Failure severity:** one failure at one-third progress costs at most about 1.5 s; decide whether this is the intended stress level for RQ2
+- [ ] Run limits from the pilot: 690, 1089 and 1686 steps for N = 5, 10 and 20
 
 ### Step 8: freeze and run (next sessions)
 
