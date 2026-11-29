@@ -59,8 +59,21 @@ Design reference for the simulator and experiment behind the report: what was bu
 - Under drone failure, mission time and failure cost compare only centralized and decentralized
 - Numba compiles distance and sensing kernels; Taichi is not used. Continuous delivery from tagged versions is not implemented; every result row records its commit and configuration hash
 
+## Harsher-failure experiment (frozen 2026-11-29, before the main results)
+
+- **Why:** the first experiment favours the centralized strategy, whose station reaches every drone, and fails only one drone. This experiment tests the conditions in which H2 expects decentralization to help, without changing the frozen settings
+- **New factors:** the centralized station sits at the launch point (−10, 0) with range unlimited, 25, 20 or 15 (out-of-range drones keep their task, then work alone; the station falsely declares them failed and readmits them). A `multiple` condition fails 20% or 40% of the swarm (rounded up), drawn at random, at milestones spread from a sixth to two thirds of the targets
+- **Design (`configs/main-harsh.json`):** seeds 0–39, N ∈ {5, 10, 20}, conditions nominal, random, targeted, coordinator and multiple (0.2, 0.4); decentralized `R_c` ∈ {2, 4, 8}; 5,760 trials. Pilot: `results/pilot-harsh-20261129/`. Default settings reproduce the main batch exactly
+- **Planned analyses** (ARTool aligned-rank ANOVA with seed as a random effect; Holm-corrected paired t or Wilcoxon tests with effect sizes; decentralized at `R_c = 8`):
+  - A, station range (nominal `T_mission`): variant (centralized at four ranges, decentralized) × N; then each centralized range against decentralized within each N
+  - B, number of failures (`C_fail`, unlimited station): strategy (centralized, decentralized) × N × failures (one random drone, 20%, 40%); then centralized against decentralized within each cell. Non-cooperative completion is reported descriptively
+  - C, failures with a limited station (`T_mission` under 40% failures): each centralized range against decentralized within each N
+  - D, coordinator loss: centralized coordinator against nominal at each range and N
+- Results go to `results/main-harsh/`, whatever their direction; the report states which hypotheses they support
+
 ## Status and next steps
 
 - Done: the simulator and tests (`uv run check`), the main and sensitivity batches, the analysis, report figures with confidence intervals (`results/report-figures/`), and showcase videos
-- **Before the final report, make failures harsher** (agreed 2026-11-26; the draft uses the current results and should say this extension is planned). Candidates: several drones failing, earlier or repeated failures, a larger or sparser arena. Pilot the chosen variant, rerun the main batch with `--workers`, then update `RESULTS.md` and the report
+- **Harsher failures:** piloted and frozen (section above); run the main batch, analyze it as planned, then update the report and slides
+- **200-drone runs for the presentation:** the decentralized message exchange takes about 4 s per step at N = 200; profile and optimize it before deciding on external compute
 - Optional: review recorded replays together
