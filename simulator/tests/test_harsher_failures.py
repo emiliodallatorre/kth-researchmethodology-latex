@@ -167,3 +167,27 @@ def test_batch_keeps_earlier_specs_unchanged_without_the_new_fields():
 def test_batch_rejects_invalid_harsher_failure_settings(changes):
     with pytest.raises(ValueError):
         _config(**changes)
+
+
+def test_harsh_analysis_labels_variants_and_pairs_failure_cost(tmp_path):
+    from drone_swarm_sim.analysis.harsh import load
+    rows = []
+    for strategy, radius, station, condition, fraction, time in [
+        ("centralized", None, None, "nominal", None, 10.0),
+        ("centralized", None, None, "multiple", 0.2, 11.0),
+        ("centralized", None, 20.0, "nominal", None, 20.0),
+        ("centralized", None, 20.0, "multiple", 0.2, 25.0),
+        ("decentralized", 8.0, None, "nominal", None, 12.0),
+        ("decentralized", 8.0, None, "multiple", 0.2, 12.6),
+    ]:
+        rows.append({"seed": 0, "N": 10, "strategy": strategy, "R_c": radius, "station_range": station,
+                     "failure_condition": condition, "failure_fraction": fraction, "completed": True,
+                     "T_mission": time, "code_dirty": False, "code_version": "abc",
+                     "configuration_hash": f"{strategy}{station}{condition}"})
+    path = tmp_path / "trials.csv"
+    import pandas as pd
+    pd.DataFrame(rows).to_csv(path, index=False)
+    data = load(path).set_index(["variant", "level"])
+    assert data.loc[("centralized unlimited", "multiple 0.2"), "C_fail"] == pytest.approx(10.0)
+    assert data.loc[("centralized 20", "multiple 0.2"), "C_fail"] == pytest.approx(25.0)
+    assert data.loc[("decentralized 8", "multiple 0.2"), "C_fail"] == pytest.approx(5.0)
