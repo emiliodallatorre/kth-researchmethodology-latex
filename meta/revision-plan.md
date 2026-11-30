@@ -40,9 +40,10 @@ Actions from `self-assessment.md`, to be tackled one at a time. Tick an item whe
 - [ ] Rebalance: move parameter-level method detail to the appendix, give the space to the discussion
 - [ ] Use only the prescribed language prompt for AI feedback on our text
 - [ ] Update the AI-use section and add the appendix with the actual use of AI tools
-- [ ] Remove draft wording: "For the final version, we will run 200-drone simulations" (Section 4.4) and the yellow notes once settled
+- [x] Remove draft wording: "For the final version, we will run 200-drone simulations" (Section 4.4) and the yellow notes once settled (removed 30 November; the 200-drone decision above is still open)
 - [ ] Expand the conclusion (54 words) with what was established and why it matters
-- [ ] Resolve the placeholder "[URL to be added]" (Section 2.4) and the TODO on the Holm (1979) reference
+- [ ] Resolve the placeholder "[URL to be added]" (Section 2.4) and the TODO on the Holm (1979) reference (URL done 30 November: repository link; consider changing "We will publish" to past tense; Holm TODO still open)
+- [ ] Reword the sensitivity sentence in Section 3.3: it says the study "mostly confirmed" the main results, but its failure costs favour the decentralized auction in every variant (TODO comment in the source)
 
 ## 6. Ethics, societal aspects, and sustainability
 

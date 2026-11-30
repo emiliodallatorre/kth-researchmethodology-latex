@@ -271,10 +271,6 @@ In the random condition, one drone chosen from the seed fails. In the targeted c
 
 We developed the simulator test-first in Python 3.11 with NumPy, SciPy, and NetworkX. A continuous integration pipeline runs 188 automated tests on every commit, covering, for example, reproducibility for a given seed, conflict-free assignments, and failure injection. The distance and sensing kernels, which run at every step, are compiled with Numba (Table~\ref{tab:numba} in Appendix~\ref{app:supplementary}).
 
-\begin{postit}
-\textbf{Planned for the final presentation:} simulations with 200 drones and 200 targets. At this size the decentralized message exchange takes about 4 s per simulated step on our machine, so we will first optimize it; a GPU would not speed up this part.
-\end{postit}
-
 Before the main experiment, we ran two pilots with seeds 100 to 104 and all strategies, sizes, and failure conditions, to fix the run limits, the battery parameter \(d_{\max}\), the movement weights, the heartbeat and timeout, and the number of seeds. Because \(R_c = 8\) and 16 gave identical results in the first pilot, we tested the radii 2, 4, and 8.
 
 The main experiment used seeds 0 to 39 and the full factorial design: 40 seeds \(\times\) 3 swarm sizes \(\times\) 4 failure conditions \(\times\) 5 strategy variants (non-cooperative, centralized, and decentralized at three radii), which gives 2,400 trials. All trials were run from one clean version of the code, and each result row records the code version and a hash of its configuration. The batch took 27 minutes on one CPU core. We also ran a sensitivity study with \(N = 10\), seeds 200 to 209, and the nominal and targeted conditions, changing one parameter at a time: the sensing noise \(\sigma\) (0.4 and 0.6), the sensing radius (1.0 and 1.4), the failure timeout (10 and 25 steps), and the seek weight (0.75 and 1.25). Appendix~\ref{app:parameters} lists all settings.
@@ -295,7 +291,7 @@ We checked residual normality and homoscedasticity with Shapiro-Wilk and Levene 
 
 A power analysis on the pilot showed that 34 seed pairs detect an effect of Cohen's \(d = 0.5\) in a paired comparison (two-sided \(\alpha = 0.05\), power 0.80), so we used 40 seeds instead of the 30 planned.
 
-We reduced threats to validity by fixing the random seeds, using identical initial conditions and noise seeds for all strategies, and running the sensitivity study over the parameters chosen in the pilots. Before the analysis, our scripts check that every cell of the design is present, that all rows come from the same clean code version and settings, and that every planned failure was injected. We also inspected recorded replays of representative trials. We will publish the code, the configurations, the raw trial data, and the analysis outputs in a public repository [URL to be added], so that every result can be regenerated.
+We reduced threats to validity by fixing the random seeds, using identical initial conditions and noise seeds for all strategies, and running the sensitivity study over the parameters chosen in the pilots. Before the analysis, our scripts check that every cell of the design is present, that all rows come from the same clean code version and settings, and that every planned failure was injected. We also inspected recorded replays of representative trials. We will publish the code, the configurations, the raw trial data, and the analysis outputs in a public repository (\url{https://github.com/emiliodallatorre/kth-researchmethodology-latex}), so that every result can be regenerated.
 
 \subsection{Use of AI tools}
 
@@ -364,7 +360,13 @@ The coordinator condition tests the fallback of the centralized strategy. Losing
 
 \subsection{Communication overhead, communication range, and sensitivity}
 
-The centralized strategy transmitted 0.06, 0.12, and 0.27 MB per nominal mission with 5, 10, and 20 drones. The decentralized auction at \(R_c = 8\) transmitted 0.68, 5.45, and 35.2 MB counted as point-to-point messages, and 0.18, 0.66, and 2.68 MB counted as broadcasts (Figure~\ref{fig:comm} in Appendix~\ref{app:supplementary}). Its point-to-point traffic grew roughly with the square of \(N\), because every drone forwards table updates and lease renewals to every neighbor. At \(R_c = 2\), the swarm split, and disconnected drones looked failed to each other, which caused 15 to 80 false re-auctions per mission and missions about 1 s longer than at \(R_c = 4\) or 8 (Figure~\ref{fig:range}). The sensitivity study (Appendix~\ref{app:sensitivity}) mostly confirmed the main results; the gap between the cooperative strategies grew from about 1 s to 2.26 s only with a sensing radius of 1.0, with 10 seeds per variant.
+The centralized strategy transmitted 0.06, 0.12, and 0.27 MB per nominal mission with 5, 10, and 20 drones. The decentralized auction at \(R_c = 8\) transmitted 0.68, 5.45, and 35.2 MB counted as point-to-point messages, and 0.18, 0.66, and 2.68 MB counted as broadcasts (Figure~\ref{fig:comm} in Appendix~\ref{app:supplementary}). Its point-to-point traffic grew roughly with the square of \(N\), because every drone forwards table updates and lease renewals to every neighbor. At \(R_c = 2\), the swarm split, and disconnected drones looked failed to each other, which caused 15 to 80 false re-auctions per mission and missions about 1 s longer than at \(R_c = 4\) or 8 (Figure~\ref{fig:range}). % TODO (authors): the claim below does not match Table tab:sensitivity.
+% Mission times agree with the main experiment, but the failure cost is lower
+% for the decentralized auction in every variant (for example 0.0% against
+% 7.2% at baseline), the opposite of the main result (3.7% against 1.5%).
+% With 10 seeds the intervals are wide (up to +/-9.2%), so the failure-cost
+% comparison is inconclusive. Reword this sentence accordingly.
+The sensitivity study (Appendix~\ref{app:sensitivity}) mostly confirmed the main results; the gap between the cooperative strategies grew from about 1 s to 2.26 s only with a sensing radius of 1.0, with 10 seeds per variant.
 
 \subsection{Limited coordination and several failures (RQ2)}
 
@@ -382,10 +384,6 @@ With an unlimited station, more failures increased the failure cost of both coop
 \section{Discussion}
 
 \subsection{Interpretation and answers to the research questions}
-
-\begin{postit}
-\textbf{Note:} the 200-drone simulations planned for the final presentation may refine these answers.
-\end{postit}
 
 \textbf{RQ1:} Our results show that whether the drones cooperate matters much more than how the cooperation is organized. Both cooperative strategies were 1.3 to 2.6 times faster than the non-cooperative baseline, because a fixed split cannot use the drones that finish early. Between the two cooperative strategies, the differences were statistically clear but small, about 1 s, and their direction depended on the swarm size. H1 is therefore supported only with 10 drones. A likely reason for the decentralized advantage with 5 and 20 drones is that the station plans only every 0.4 s, while a decentralized drone bids immediately.
 
@@ -407,7 +405,7 @@ The study involved no human participants or personal data, and its footprint was
 
 \subsection{Implications and future work}
 
-For designers of small swarms, our results suggest that the main reason to choose decentralized allocation is the risk of losing the coordinator or its links, not the loss of individual drones. A coordinator that reliably reaches the swarm recovers from drone failures at least as well with much less communication; without one, a consensus-based auction keeps the mission running. For the final version, we will run 200-drone simulations after optimizing the decentralized message exchange. Later work should add lossy links, relaying, and several tasks per drone, and use hardware.
+For designers of small swarms, our results suggest that the main reason to choose decentralized allocation is the risk of losing the coordinator or its links, not the loss of individual drones. A coordinator that reliably reaches the swarm recovers from drone failures at least as well with much less communication; without one, a consensus-based auction keeps the mission running. Later work should add lossy links, relaying, and several tasks per drone, and use hardware.
 
 \section{Conclusion}
 
