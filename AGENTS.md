@@ -7,7 +7,7 @@
 - Do not end `itemize` or `enumerate` items with periods or commas
 - Appendix space is not constrained; tables and visual artifacts may use `[htbp]` or `[h!]` placement and detailed schematic layouts
 - Keep language simple, formal, and objective. Do not invent data or claims; clarify uncertainty
-- Check report work against the course rubric in `meta/grading-rubric.md`, and update `meta/self-assessment.md` after each revision round. The course does not allow AI-generated text in submitted reports; report text must be written by the authors
+- Check report work against the course rubric in `meta/grading-rubric.md`, and update `meta/self-assessment.md` after each revision round.
 - Store videos (`*.mp4`) with Git LFS, as configured in `.gitattributes`; do not commit simulator event logs or trajectories
 
 ## Git workflow

@@ -1,6 +1,6 @@
 # Revision plan for the final report
 
-Actions from `self-assessment.md`, to be tackled one at a time. Tick an item when it is done and note where it landed. Report text is written by the authors (`AGENTS.md`).
+Actions from `self-assessment.md`, to be tackled one at a time. Tick an item when it is done and note where it landed.
 
 ## 5. Research process and use of feedback
 

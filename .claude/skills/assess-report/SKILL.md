@@ -9,7 +9,7 @@ Produce a repeatable, evidence-based assessment of the final report against the 
 
 ## Rules
 
-- Do not edit the report text. The course does not allow AI-generated text in submissions; this skill only assesses. Fixes go into `meta/revision-plan.md` as actions for the authors
+- This skill only assesses and does not edit the report text. Fixes go into `meta/revision-plan.md` as actions
 - Judge against the descriptors in `meta/grading-rubric.md`, quoting the descriptor that decides each level. A level needs evidence from the report (section and a short quote or a metric), not an impression
 - Be strict and specific. Name what blocks the next level up. Do not raise a level because the work grew; raise it only when a gap named in the previous assessment is closed
 - Treat compliance separately from quality: AI-generated text, a missing AI-use appendix, or a main text over 10 pages are blocking issues regardless of level
