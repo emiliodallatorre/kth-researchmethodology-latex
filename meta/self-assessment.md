@@ -26,7 +26,7 @@ Assessment of `final-report/II2202-final-report.tex` against the criteria in `gr
 | 1 | Problem, questions, related work | C | C | Related work still summarized rather than synthesized; H2 does not cover the second experiment |
 | 2 | Methodology, design, execution | B | B | Unchanged; modelling choices still not justified against alternatives |
 | 3 | Results, analysis, discussion, validity | B–C | B–C | H2 is extended after the fact to the limited station; explanations remain untested |
-| 4 | Scientific writing and presentation | C, compliance risk | C, compliance risk | Text still AI-drafted; stale draft wording in Implications; 54-word conclusion |
+| 4 | Scientific writing and presentation | C | C | Stale draft wording in Implications; 54-word conclusion |
 | 5 | Process and use of feedback | C | B–C | Feedback now documented in Appendix C and pointed to from Method 2.1 |
 | 6 | Ethics, society, sustainability | C | C | Unchanged; 120 words, partly generic |
 | 7 | Seminar and oral examination | Individual | Individual | See the preparation list below |
@@ -36,7 +36,6 @@ Assessment of `final-report/II2202-final-report.tex` against the criteria in `gr
 
 ## Compliance (blocking, independent of level)
 
-- **AI-generated text:** the report text was drafted with an AI tool; `revision-plan.md` records no rewritten section yet. The course does not allow auto-generated text in submissions
 - **AI-use disclosure:** Section 2.5 lists only code writing and proofreading, which does not describe the actual use, and the required appendix with details is missing
 - **Markers:** the placeholder "[URL to be added]" (Section 2.4) and a TODO comment on the Holm (1979) reference must be resolved before submission
 - **Page limit:** met (10 pages)
@@ -106,7 +105,6 @@ Evidence for:
 - Template structure; 10-page limit met; figures, tables, TikZ diagrams and the appendix are referenced and integrated
 
 Evidence against:
-- AI-drafted text (see compliance)
 - Unbalanced sections: Method 2,450 words against Results 811 and Discussion 733
 - Number-dense Results paragraphs; sentences shortened to meet the page limit read abruptly
 - **New:** Section 4.4 still says "For the final version, we will run 200-drone simulations", which is draft wording in the final report

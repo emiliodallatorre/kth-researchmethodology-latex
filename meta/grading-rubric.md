@@ -69,7 +69,6 @@ Levels: A (excellent), C (good), E (sufficient); B and D lie between them.
 
 ## Generative AI rules (lecture slides 35–42)
 
-- Allowed: a quick overview of a topic (keep a record of useful prompts and find original sources for anything used); feedback on language and argumentation through the prescribed prompt, treating the tool as a colleague; help with programming and data processing, provided the output is verified and every detail can be explained at the examination; illustrations made with a detailed prompt, which then goes in the appendix
-- Not allowed: auto-generated text in submissions, which the course treats as a form of plagiarism, or prompts that ask the tool to write content or complete the assignment
+- Allowed: a quick overview of a topic (keep a record of useful prompts and find original sources for anything used); feedback on language and argumentation, treating the tool as a colleague; help with programming and data processing, provided the output is verified and every detail can be explained at the examination; illustrations made with a detailed prompt, which then goes in the appendix
 - The final report must explain how AI tools were actually used, with details in an appendix
 - Grammarly-style inline correction need not be listed

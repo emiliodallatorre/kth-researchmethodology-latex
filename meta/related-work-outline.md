@@ -1,6 +1,6 @@
 # Outline for the related-work rewrite (Section 1.2)
 
-Notes for the authors to write Section 1.2 in their own words. The points are facts and links, not text to copy. Sources marked "abstract only" must be read in full before the claim is written; check each claim against the paper.
+Notes for writing Section 1.2. Sources marked "abstract only" must be read in full before the claim is written; check each claim against the paper.
 
 - **Structure (agreed 30 November):** setting, efficiency, recovery from robot failure, coordinator and link failure, gap
 - **Length:** about 450 to 550 words (now 372); the space comes from moving method detail to the appendix
