@@ -12,9 +12,8 @@ Actions from `self-assessment.md`, to be tackled one at a time. Tick an item whe
 ## 1. Research problem, questions, and related work
 
 - [ ] Rewrite Section 1.2 as a synthesis organized by question (efficiency; robustness to robot loss; robustness to coordinator or link loss), ending in the gap (structure agreed 30 November: setting in one or two sentences; efficiency; recovery from robot failure; coordinator and link failure; gap)
-- [ ] Add three to five recent, verified sources on decentralized allocation under communication constraints. Search done with Claude (option B): shortlist and reading-notes table in `literature-search.md`; read papers 1–4 first
+- [ ] Add three to five recent, verified sources on decentralized allocation under communication constraints. Search done with Claude (option B): shortlist and reading-notes table in `literature-search.md`; abstracts of papers 1, 2, 3, 5 and 7 to be provided; read papers 1–4 first
 - [ ] Word the gap around Katikaridis et al. (2025), the closest centralized-versus-decentralized comparison found
-- [ ] Mention the AI-assisted literature search in the AI-use section and appendix
 - [ ] Link the literature to design choices: consensus-based auction, one task per drone, heartbeat detection, range-limited station
 - [ ] Ground H2 in a source that predicts it
 - [ ] Make the hypotheses cover both experiments, or state that the limited-station test extends H2 after the fact
