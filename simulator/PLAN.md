@@ -76,4 +76,5 @@ Design reference for the simulator and experiment behind the report: what was bu
 - Done: the simulator and tests (`uv run check`), the main and sensitivity batches, the analysis, report figures with confidence intervals (`results/report-figures/`), and showcase videos
 - **Harsher failures:** piloted and frozen (section above); run the main batch, analyze it as planned, then update the report and slides
 - **200-drone runs for the presentation:** the decentralized message exchange takes about 4 s per step at N = 200; profile and optimize it before deciding on external compute
+- **Seminar demonstration video:** `results/showcase-harsh/comparison-multiple40-n20-seed0-station20.mp4` (20 drones, 40% failing, station range 20); regenerate with the command in that folder's README
 - Optional: review recorded replays together
