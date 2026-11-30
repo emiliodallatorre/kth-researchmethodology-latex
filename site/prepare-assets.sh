@@ -13,7 +13,12 @@ mkdir -p "$site/figures" "$site/videos" "$site/documents"
 
 cp "$root"/simulator/results/report-figures/*.png "$site/figures/"
 
-for video in "$root"/simulator/results/showcase/*.mp4; do
+for video in "$root"/simulator/results/showcase/*.mp4 \
+  "$root"/simulator/results/showcase-harsh/comparison-multiple40-n20-seed0-station20.mp4; do
+  if [ ! -f "$video" ]; then
+    echo "error: $video is missing" >&2
+    exit 1
+  fi
   if head -c 100 "$video" | grep -q "git-lfs"; then
     echo "warning: $(basename "$video") is a Git LFS pointer; run git lfs pull" >&2
   else

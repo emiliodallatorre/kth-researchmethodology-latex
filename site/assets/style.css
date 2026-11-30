@@ -111,6 +111,11 @@ h2 {
   margin: 0 0 12px;
 }
 
+h3 {
+  font-size: 1.15rem;
+  margin: 28px 0 8px;
+}
+
 .note,
 figcaption,
 footer {

@@ -47,7 +47,18 @@ This text is from the first draft of the report and may change in the final vers
 
 ## Simulated trials
 
-Seed 0, ten drones, and a targeted failure of one drone after a third of the tasks, with the same settings as the main experiment. The comparison shows three strategies on a shared simulated clock.
+### Harsher failures
+
+Seed 0, twenty drones, and 8 of them (40%) failing at milestones from a sixth to two thirds of the targets. The centralized station sits at the launch point with a range of 20, and the decentralized auction uses communication radius 8. The three trials run on a shared simulated clock; in the centralized panel, the station's range is drawn and out-of-range drones are hollow dots.
+
+<figure class="wide">
+  <video controls preload="metadata" muted playsinline src="videos/comparison-multiple40-n20-seed0-station20.mp4"></video>
+  <figcaption><strong>Non-cooperative:</strong> 32 of 40 targets; the failed drones' targets are never reassigned. <strong>Centralized:</strong> complete in 24.9 s; the station falsely declared out-of-range drones failed 6 times. <strong>Decentralized:</strong> complete in 15.5 s</figcaption>
+</figure>
+
+### One drone failure
+
+Seed 0, ten drones, and a targeted failure of one drone after a third of the tasks, with the same settings as the first experiment. The comparison shows three strategies on a shared simulated clock.
 
 <figure class="wide">
   <video controls preload="metadata" muted playsinline src="videos/comparison-targeted-n10-seed0-rc8.mp4"></video>

@@ -15,6 +15,7 @@ on:
       - "quantitative-analysis/figures/**"
       - "simulator/results/report-figures/**"
       - "simulator/results/showcase/**"
+      - "simulator/results/showcase-harsh/**"
       - ".github/workflows/pages.yml"
   workflow_dispatch:
 
