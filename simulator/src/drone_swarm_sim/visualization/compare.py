@@ -10,6 +10,7 @@ from pathlib import Path
 
 import numpy as np
 
+from drone_swarm_sim.strategies.centralized import STATION_POSITION
 from drone_swarm_sim.visualization.replay import Replay, load_replay
 
 STRATEGY_COLORS = {
@@ -47,7 +48,14 @@ def _label(replay: Replay) -> str:
     name = strategy.replace("_", "-").capitalize()
     if strategy == "decentralized" and replay.metadata.get("R_c"):
         name += f" ($R_c$ = {float(replay.metadata['R_c']):g})"
+    if strategy == "centralized" and replay.metadata.get("station_range"):
+        name += f" (station range {float(replay.metadata['station_range']):g})"
     return name
+
+
+def _station_range(replay: Replay) -> float | None:
+    value = replay.metadata.get("station_range")
+    return float(value) if value else None
 
 
 def render_comparison(replays: list[Replay], output: Path, until: float) -> None:
@@ -77,7 +85,7 @@ def render_comparison(replays: list[Replay], output: Path, until: float) -> None
     all_points = np.concatenate([
         np.concatenate((positions[np.isfinite(positions).all(axis=2)], targets))
         for _, _, positions, targets, _, _ in data
-    ])
+    ] + [np.asarray([STATION_POSITION]) for replay in replays if _station_range(replay)])
     lo, hi = all_points.min(axis=0) - 1.5, all_points.max(axis=0) + 1.5
 
     output.parent.mkdir(parents=True, exist_ok=True)
@@ -85,15 +93,17 @@ def render_comparison(replays: list[Replay], output: Path, until: float) -> None
     fig.subplots_adjust(left=0.2, right=0.98, top=0.88, bottom=0.07, hspace=0.12)
     metadata = replays[0].metadata
     drones_count = len(data[0][2][0])
-    fig.suptitle(
-        f"Seed {metadata['seed']}, {drones_count} drones, "
-        f"{metadata['failure_condition']} failure after a third of the targets",
-        fontsize=17, fontweight="bold",
-    )
+    if metadata.get("failure_fraction"):
+        failure_text = (f"{float(metadata['failure_fraction']):.0%} of the drones fail "
+                        "during the mission")
+    else:
+        failure_text = f"{metadata['failure_condition']} failure after a third of the targets"
+    fig.suptitle(f"Seed {metadata['seed']}, {drones_count} drones, {failure_text}",
+                 fontsize=17, fontweight="bold")
     clock = fig.text(0.5, 0.915, "", ha="center", fontsize=13)
     fig.text(0.5, 0.03,
              "Dots: drones, lines: current assignment, x: target, square: localized target, "
-             "red ring: failed drone's unfinished target",
+             "red ring: failed drone's unfinished target, hollow dot: out of the station's range",
              ha="center", fontsize=10, color="#586174")
 
     panels = []
@@ -106,6 +116,15 @@ def render_comparison(replays: list[Replay], output: Path, until: float) -> None
         ax.text(-0.02, 0.62, _label(replay).replace(" (", "\n("), transform=ax.transAxes,
                 ha="right", va="center", fontsize=13, fontweight="bold", color=color)
         ax.scatter(*targets.T, marker="x", s=36, c="#a67a2e", zorder=2)
+        station_range = _station_range(replay)
+        if station_range:
+            ax.add_patch(plt.Circle(STATION_POSITION, station_range, fill=True, facecolor=color,
+                                    alpha=0.07, edgecolor=color, linestyle="--", linewidth=1.2,
+                                    zorder=1))
+            ax.scatter(*STATION_POSITION, marker="^", s=120, c=color, edgecolors="black",
+                       linewidths=0.8, zorder=6)
+            ax.text(STATION_POSITION[0], STATION_POSITION[1] - 1.3, "station", ha="center",
+                    va="top", fontsize=9, color=color)
         panels.append({
             "ax": ax,
             "color": color,
@@ -114,6 +133,9 @@ def render_comparison(replays: list[Replay], output: Path, until: float) -> None
                                    s=170, linewidths=1.6, zorder=4),
             "drones": ax.scatter([], [], s=42, c=color, edgecolors="white",
                                  linewidths=0.6, zorder=5),
+            "unreachable": ax.scatter([], [], s=42, facecolors="white", edgecolors=color,
+                                      linewidths=1.4, zorder=5),
+            "station_range": _station_range(replay),
             "failed": ax.scatter([], [], marker="X", s=110, c="#d14b32", zorder=6),
             "links": ax.add_collection(LineCollection([], linestyles="dashed",
                                                       linewidths=0.9, colors=color,
@@ -166,7 +188,16 @@ def render_comparison(replays: list[Replay], output: Path, until: float) -> None
                     active = [drone for drone in range(len(current))
                               if np.isfinite(current[drone]).all()
                               and drone not in state["failed"]]
-                    panel["drones"].set_offsets(current[active] if active else np.empty((0, 2)))
+                    reach = panel["station_range"]
+                    if reach:
+                        distance = np.linalg.norm(current - np.asarray(STATION_POSITION), axis=1)
+                        far = [drone for drone in active if distance[drone] > reach]
+                        active_near = [drone for drone in active if distance[drone] <= reach]
+                    else:
+                        far, active_near = [], active
+                    panel["drones"].set_offsets(current[active_near] if active_near
+                                                else np.empty((0, 2)))
+                    panel["unreachable"].set_offsets(current[far] if far else np.empty((0, 2)))
                     failed_points = [point for point in state["failed"].values()
                                      if point is not None]
                     panel["failed"].set_offsets(np.asarray(failed_points)

@@ -1,0 +1,43 @@
+{
+  "seeds": [
+    0
+  ],
+  "swarm_sizes": [
+    20
+  ],
+  "strategies": [
+    "non_cooperative",
+    "centralized",
+    "decentralized"
+  ],
+  "failure_conditions": [
+    "multiple"
+  ],
+  "communication_radii": [
+    8
+  ],
+  "max_steps": {
+    "20": 1686
+  },
+  "failure_trigger": "progress",
+  "movement": {
+    "seek_weight": 1.0,
+    "alignment_weight": 0.1,
+    "cohesion_weight": 0.05
+  },
+  "damping_rate": 1.0,
+  "d_max": 106.7,
+  "sensing": {
+    "radius": 1.2,
+    "sigma": 0.5,
+    "uncertainty": 0.1
+  },
+  "heartbeat_steps": 5,
+  "timeout_steps": 15,
+  "failure_fractions": [
+    0.4
+  ],
+  "station_ranges": [
+    20
+  ]
+}
