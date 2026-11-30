@@ -31,7 +31,7 @@ Bibliographic details are from Crossref and must still be checked against the pu
 | 4 | D. Katikaridis et al., "Experimental comparative analysis of centralized vs. decentralized coordination of aerial–ground robotic teams for agricultural operations," *Robotics*, vol. 14, no. 9, art. 119, 2025. doi:10.3390/robotics14090119 | 4 | 3 and gap | In Crossref: compares a centralized (FMIS) and a decentralized (MAVLink) communication architecture in 120 field trials, measuring reliability, latency, energy, and responsiveness |
 | 5 | J. Peng, H. Viswanath, A. Bera, "Graph-based decentralized task allocation for multi-robot target localization," *IEEE Robotics and Automation Letters*, vol. 9, no. 11, pp. 10676–10683, 2024. doi:10.1109/LRA.2024.3475013 | 22 | 1 or 2 | Provided; see below |
 | 6 | S. Yan, J. Feng, F. Pan, "A distributed task allocation method for multi-UAV systems in communication-constrained environments," *Drones*, vol. 8, no. 8, art. 342, 2024. doi:10.3390/drones8080342 | 36 | 3 (optional) | In Crossref: extends the performance impact algorithm with conflict resolution under communication constraints and local reassignment of unallocated tasks |
-| 7 | F. Zitouni, S. Harous, R. Maamri, "A distributed approach to the multi-robot task allocation problem using the consensus-based bundle algorithm and ant colony system," *IEEE Access*, vol. 8, pp. 27479–27494, 2020. doi:10.1109/ACCESS.2020.2971585 | 84 | 2 (optional) | Needed |
+| 7 | F. Zitouni, S. Harous, R. Maamri, "A distributed approach to the multi-robot task allocation problem using the consensus-based bundle algorithm and ant colony system," *IEEE Access*, vol. 8, pp. 27479–27494, 2020. doi:10.1109/ACCESS.2020.2971585 | 84 | 2 (optional) | Provided; see below |
 
 Suggested reading order: 1, 2, 3, 4, then 5; papers 6 and 7 only if a paragraph still lacks evidence.
 
@@ -106,6 +106,24 @@ Relevance to our report:
 - **Paragraph 1 or 2:** recent work on decentralized allocation for target localization, the same task class as ours, at a similar team size (2 to 12 robots against our 5 to 20)
 - **Paragraph 2 (robot failure), with care:** it claims that decentralization brings robustness to a changing number of robots. This is the common expectation that H2 builds on, so it can be cited as an example of that claim. Our results test it and partly contradict it: with a station that reaches every drone, the centralized strategy recovered from drone loss slightly better. Check in the paper whether the robustness is measured or only argued before writing this
 - **Gap:** it supports the point that decentralized methods are usually compared with other decentralized or learned baselines rather than with a centralized allocator under the same failures; confirm the baselines in the paper
+
+### 7. Zitouni, Harous, and Maamri (2020)
+
+Provided by the authors on 30 November 2026.
+
+> We propose a distributed approach to solve the multi-robot task allocation problem. This problem consists of two distinct sets: robots and tasks. The objective is to assign tasks to robots while optimizing a given criterion. This problem is known to be NP-hard even with small numbers of robots and tasks. The field of survivors' search and rescue is adopted: i.e. some Unmanned Aerial Vehicles are used to rescue a number of survivors. We choose this problem, given its importance in everyday life: (a) survivors are the tasks; (b) Unmanned Aerial Vehicles are the robots; and (c) the objective is to rescue the maximum number of survivors while minimizing the makespan (time elapsed between rescuing the first and last survivors) and traveled distances. The approach is composed of two phases: inclusion and consensus. During the inclusion phase, each Unmanned Aerial Vehicle builds a bundle of survivors using the Ant Colony System. During the consensus phase, Unmanned Aerial Vehicles resolve conflicts in their bundles of survivors (i.e. a survivor is being chosen by more than two Unmanned Aerial Vehicles), using an adequate coordination mechanism. The approach is implemented using Java programming language and JADE multi-agent Framework. The performance of our approach is compared to five state-of-the-art multi-robot task allocation solutions. Simulation results show that the proposed approach outperforms these solutions, in terms of: (i) makespans; (ii) traveled distances; and (iii) exchanged messages.
+
+What the abstract states:
+- Distributed task allocation for UAVs in search and rescue (survivors are tasks); the problem is NP-hard even for small numbers of robots and tasks
+- Two phases, as in CBBA: an inclusion phase in which each UAV builds a bundle of tasks with the Ant Colony System, and a consensus phase that resolves conflicting claims
+- Objectives: maximize rescued survivors while minimizing makespan and travelled distance
+- Simulation (Java, JADE), compared with five state-of-the-art solutions; better makespan, travelled distance, and number of exchanged messages
+- The abstract does not mention robot failures, and does not say whether a centralized allocator is among the five baselines
+
+Relevance to our report:
+- **Paragraph 1 (efficiency):** an example of a consensus-based UAV allocation method evaluated on makespan, travelled distance, and exchanged messages, the same three kinds of measures as our mission time, total distance, and communication overhead. This supports our choice of metrics
+- **Design choice (one task per drone):** it states that multi-task allocation is NP-hard and uses a heuristic (Ant Colony System) to build bundles. With one task per drone, our centralized strategy can solve each assignment exactly (linear assignment) and our auction follows the single-assignment consensus auction; this is a reason to cite for the simplification, and the bundle case belongs to future work
+- **Not for paragraph 2:** no basis for claims about robot failure
 
 ## Reading notes (to be filled in by the authors)
 
