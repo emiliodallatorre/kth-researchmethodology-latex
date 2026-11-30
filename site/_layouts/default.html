@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ site.title }}</title>
+  <meta name="description" content="{{ site.description | strip }}">
+  <link rel="stylesheet" href="{{ '/assets/style.css' | relative_url }}">
+</head>
+<body>
+  <header class="hero">
+    <div class="wrap">
+      <p class="eyebrow">{{ page.course }}</p>
+      <h1>{{ page.paper_title }}</h1>
+      <p class="authors">{{ page.authors | join: " and " }}</p>
+      <nav class="links">
+        {% for link in page.links %}
+        <a class="button{% if forloop.first %} primary{% endif %}" href="{{ link.url }}">{{ link.label }}</a>
+        {% endfor %}
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+{{ content }}
+  </main>
+
+  <footer class="wrap">
+    <p>{{ page.footer }}</p>
+  </footer>
+</body>
+</html>

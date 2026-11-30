@@ -1,0 +1,87 @@
+name: GitHub Pages
+
+# Builds the Jekyll site in site/ together with the compiled LaTeX documents,
+# the report figures and the showcase videos, and deploys it to GitHub Pages.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "site/**"
+      - "**.tex"
+      - "**.bib"
+      - "**.bst"
+      - "final-report-first-draft/figures/**"
+      - "final-seminar-slides/figures/**"
+      - "quantitative-analysis/figures/**"
+      - "simulator/results/report-figures/**"
+      - "simulator/results/showcase/**"
+      - "simulator/results/showcase-harsh/**"
+      - ".github/workflows/pages.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the repository with the LFS videos
+        uses: actions/checkout@v4
+        with:
+          lfs: true
+
+      - name: Compile the LaTeX documents
+        uses: xu-cheng/latex-action@v3
+        with:
+          root_file: |
+            research-proposal/II2202-proposal.tex
+            research-plan/II2202-research-plan.tex
+            quantitative-analysis/quantitative-analysis-report.tex
+            final-report-first-draft/II2202-report.tex
+            final-seminar-slides/II2202-seminar.tex
+          work_in_root_file_dir: true
+          latexmk_use_lualatex: true
+
+      - name: Collect the PDFs
+        run: |
+          mkdir -p pdfs
+          cp research-proposal/II2202-proposal.pdf pdfs/
+          cp research-plan/II2202-research-plan.pdf pdfs/
+          cp quantitative-analysis/quantitative-analysis-report.pdf pdfs/
+          cp final-report-first-draft/II2202-report.pdf pdfs/
+          cp final-seminar-slides/II2202-seminar.pdf pdfs/
+
+      - name: Copy the documents, figures and videos into the site
+        run: site/prepare-assets.sh pdfs
+
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Build the site with Jekyll
+        uses: actions/jekyll-build-pages@v1
+        with:
+          source: ./site
+          destination: ./_site
+
+      - name: Upload the site
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
