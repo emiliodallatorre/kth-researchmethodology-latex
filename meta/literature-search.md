@@ -26,7 +26,7 @@ Bibliographic details are from Crossref and must still be checked against the pu
 | # | Reference | Citations | Paragraph | Abstract |
 |---|---|---|---|---|
 | 1 | M. Otte, M. Kuhlman, D. Sofge, "Auctions for multi-robot task allocation in communication limited environments," *Autonomous Robots*, vol. 44, no. 3–4, pp. 547–584, 2020 (online 2019). doi:10.1007/s10514-019-09828-5 | 166 | 3 | Provided; see below |
-| 2 | S. Raja, G. Habibi, J. P. How, "Communication-aware consensus-based decentralized task allocation in communication constrained environments," *IEEE Access*, vol. 10, pp. 19753–19767, 2022. doi:10.1109/ACCESS.2021.3138857 | 37 | 3 | Needed |
+| 2 | S. Raja, G. Habibi, J. P. How, "Communication-aware consensus-based decentralized task allocation in communication constrained environments," *IEEE Access*, vol. 10, pp. 19753–19767, 2022. doi:10.1109/ACCESS.2021.3138857 | 37 | 3 | Provided; see below |
 | 3 | H. Chakraa, F. Guérin, E. Leclercq, D. Lefebvre, "Optimization techniques for multi-robot task allocation problems: Review on the state-of-the-art," *Robotics and Autonomous Systems*, vol. 168, art. 104492, 2023. doi:10.1016/j.robot.2023.104492 | 250 | 1 | Needed |
 | 4 | D. Katikaridis et al., "Experimental comparative analysis of centralized vs. decentralized coordination of aerial–ground robotic teams for agricultural operations," *Robotics*, vol. 14, no. 9, art. 119, 2025. doi:10.3390/robotics14090119 | 4 | 3 and gap | In Crossref: compares a centralized (FMIS) and a decentralized (MAVLink) communication architecture in 120 field trials, measuring reliability, latency, energy, and responsiveness |
 | 5 | J. Peng, H. Viswanath, A. Bera, "Graph-based decentralized task allocation for multi-robot target localization," *IEEE Robotics and Automation Letters*, vol. 9, no. 11, pp. 10676–10683, 2024. doi:10.1109/LRA.2024.3475013 | 22 | 1 or 2 | Needed |
@@ -54,6 +54,24 @@ Relevance to our report:
 - **Contrast with our design:** their auctions rely on an auctioneer, which is itself a central point; our consensus-based auction has none. This can motivate why we chose a consensus-based auction for the coordinator-loss conditions
 - **Limitation (Section 4.2):** they model message loss; we assume lossless messages and model only reach. Their result suggests that adding loss could change our ranking, which supports the future-work item on lossy links
 - **Design parallel:** rebroadcasting award information resembles our forwarding of table entries to neighbours; check the paper before claiming this
+
+### 2. Raja, Habibi, and How (2022)
+
+Provided by the authors on 30 November 2026.
+
+> Most of the consensus-based task allocation algorithms assume reliable and unlimited communication between the agents. However, this assumption can be easily violated in real environment with limited bandwidth and message collisions. This paper presents a deep reinforcement learning framework in which agents learn how to schedule and censor themselves amongst the other agents competing for access to a limited communication medium. In particular, the process learns to schedule the communication between agents to improve the performance of task allocation in environments with constrained communication in terms of limited bandwidth and message collision. The proposed approach, called Communication-Aware Consensus-Based Bundle Algorithm (CA-CBBA), extends the previous CBBA that the learned communication policy enables efficient utilization of the shared medium by prioritizing agents with messages that are important for the mission. Furthermore, agents in denser parts of the network are censored appropriately to alleviate the message collision and hidden node problems. We evaluate our approach in various task assignment scenarios, and the results show that CA-CBBA outperforms CBBA in terms of convergence time, rate of conflict resolution, and task allocation reward. Moreover, we show that CA-CBBA yields a policy that generalizes beyond the training set to handle larger team sizes. Finally, the results on time-critical problems, such as a search-and-rescue mission, show that CA-CBBA also outperforms the baselines considered (e.g., CBBA, MCDGA, and ACBBA) in terms of number of unassigned and conflicted tasks in most of the scenarios.
+
+What the abstract states:
+- Most consensus-based task allocation algorithms assume reliable and unlimited communication, which real environments with limited bandwidth and message collisions violate
+- CA-CBBA extends CBBA with a learned (deep reinforcement learning) policy that schedules and censors messages: it prioritizes agents with mission-critical messages and censors agents in dense parts of the network to reduce collisions and hidden-node problems
+- It outperforms CBBA in convergence time, conflict resolution, and allocation reward, generalizes to larger teams, and beats CBBA, MCDGA, and ACBBA on unassigned and conflicted tasks in most search-and-rescue scenarios
+- The abstract does not state whether the evaluation is in simulation or on hardware, and it does not address agent failures
+
+Relevance to our report:
+- **Paragraph 3 (link failure):** a direct source for the statement that consensus-based allocation usually assumes reliable, unlimited communication. Our model makes the same assumption (lossless, instant messages), so this also belongs in the limitations (Section 4.2)
+- **Communication cost (Section 4.1):** our auction sends 10 to 130 times more point-to-point data than the centralized strategy, and its traffic grows with network density. Raja et al. treat bandwidth and collisions in dense networks as a real constraint, which supports weighing our communication overhead against the robustness gain
+- **Future work (Section 4.4):** message scheduling and censoring is a concrete way to reduce our overhead; a possible mitigation to name
+- **Family link:** CBBA is the bundle extension of the consensus-based auction (CBAA) of Choi et al. that our strategy follows; check the paper for how they relate before writing this
 
 ## Reading notes (to be filled in by the authors)
 
