@@ -1,0 +1,5 @@
+# Copied in by prepare-assets.sh before the Jekyll build
+/documents/
+/figures/
+/videos/
+/_site/
