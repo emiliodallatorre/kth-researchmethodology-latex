@@ -11,12 +11,12 @@ Actions from `self-assessment.md`, to be tackled one at a time. Tick an item whe
 
 ## 1. Research problem, questions, and related work
 
-- [ ] Rewrite Section 1.2 as a synthesis organized by question (efficiency; robustness to robot loss; robustness to coordinator or link loss), ending in the gap (structure agreed 30 November: setting in one or two sentences; efficiency; recovery from robot failure; coordinator and link failure; gap)
+- [ ] Rewrite Section 1.2 from the outline in `related-work-outline.md`, as a synthesis organized by question (efficiency; robustness to robot loss; robustness to coordinator or link loss), ending in the gap (structure agreed 30 November: setting in one or two sentences; efficiency; recovery from robot failure; coordinator and link failure; gap)
 - [ ] Add three to five recent, verified sources on decentralized allocation under communication constraints. Search done with Claude (option B): shortlist and reading-notes table in `literature-search.md`; abstracts of papers 1, 2, 3, 5 and 7 to be provided; read papers 1–4 first
 - [ ] Word the gap around Katikaridis et al. (2025), the closest centralized-versus-decentralized comparison found
 - [ ] Link the literature to design choices: consensus-based auction, one task per drone, heartbeat detection, range-limited station
 - [ ] Ground H2 in a source that predicts it
-- [ ] Make the hypotheses cover both experiments, or state that the limited-station test extends H2 after the fact
+- [x] Decision (30 November): hypothesis 2 stays as written; the limited-station result is presented as a planned extension beyond it
 - [ ] Align the background with the scope: Section 1.1 calls FPV links lossy, the model assumes lossless messages
 
 ## 2. Methodology
@@ -31,7 +31,7 @@ Actions from `self-assessment.md`, to be tackled one at a time. Tick an item whe
 - [ ] Discuss whether the station-range result depends on the centralized fallback design, and what relaying would change
 - [ ] Weigh the communication cost against the robustness gain
 - [ ] Compare effect sizes with numbers from prior work where possible
-- [ ] State the H2 conclusion in proportion to what was pre-specified (Section 4.1, "supported for failures of coordination")
+- [ ] Reword Section 4.1: hypothesis 2 is supported for coordinator loss; the limited-station result goes beyond hypothesis 2 (replace "H2 is therefore supported for failures of coordination")
 
 ## 4. Scientific writing
 
