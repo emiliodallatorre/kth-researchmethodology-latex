@@ -371,3 +371,4 @@ Temporary Items
 # Figure PDFs are inputs to the LaTeX documents, not build output
 !final-report-first-draft/figures/*.pdf
 !final-seminar-slides/figures/*.pdf
+!final-report/figures/*.pdf
