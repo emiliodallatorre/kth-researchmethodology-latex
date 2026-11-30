@@ -1,0 +1,49 @@
+# Revision plan for the final report
+
+Actions from `self-assessment.md`, to be tackled one at a time. Tick an item when it is done and note where it landed. Report text is written by the authors (`AGENTS.md`).
+
+## 5. Research process and use of feedback
+
+- [ ] Collect all feedback received: proposal (Nadia, `Research proposal feedback.md`), research plan, video presentation, peer feedback, first draft, Andy's review of the draft
+- [ ] Add a short paragraph to Method 2.1 on how feedback and our own findings changed the design
+- [ ] Add an appendix table: source, feedback, our response, where it shows in the report; include suggestions we did not follow and why
+- [ ] Keep a running feedback log for the seminar and the self-reflection
+
+## 1. Research problem, questions, and related work
+
+- [ ] Rewrite Section 1.2 as a synthesis organized by question (efficiency; robustness to robot loss; robustness to coordinator or link loss), ending in the gap
+- [ ] Add three to five recent, verified sources on decentralized allocation under communication constraints
+- [ ] Link the literature to design choices: consensus-based auction, one task per drone, heartbeat detection, range-limited station
+- [ ] Ground H2 in a source that predicts it
+
+## 2. Methodology
+
+- [ ] Justify the communication and station model against alternatives (relaying, packet loss, task bundles)
+- [ ] Explain why the station ranges are realistic for FPV links
+- [ ] Decide on the 200-drone runs: optimize and run, or declare out of scope
+
+## 3. Results, analysis, and discussion
+
+- [ ] Check at least one stated explanation with existing data (planning interval, idle time per drone, targeted versus random failure)
+- [ ] Discuss whether the station-range result depends on the centralized fallback design, and what relaying would change
+- [ ] Weigh the communication cost against the robustness gain
+- [ ] Compare effect sizes with numbers from prior work where possible
+
+## 4. Scientific writing
+
+- [ ] Rewrite every section in our own words (blocking: required by the course AI rules)
+- [ ] Rebalance: move parameter-level method detail to the appendix, give the space to the discussion
+- [ ] Use only the prescribed language prompt for AI feedback on our text
+- [ ] Update the AI-use section and add the appendix with the actual use of AI tools
+
+## 6. Ethics, societal aspects, and sustainability
+
+- [ ] Connect dual use to the main finding: robustness to a lost coordinator also makes swarms harder to stop
+- [ ] Discuss mitigation and the decision to publish the code
+- [ ] Add the energy and spectrum cost of decentralized communication as a sustainability trade-off
+
+## 7 and 8. Seminar, oral examination, and opposition
+
+- [ ] Both authors can explain the simulator, the auction, the station model, the failure schedule, and the statistics without notes
+- [ ] Prepare answers to likely hard questions (see `self-assessment.md`)
+- [ ] Update the slides once the report is rewritten
