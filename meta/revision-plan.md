@@ -15,6 +15,8 @@ Actions from `self-assessment.md`, to be tackled one at a time. Tick an item whe
 - [ ] Add three to five recent, verified sources on decentralized allocation under communication constraints
 - [ ] Link the literature to design choices: consensus-based auction, one task per drone, heartbeat detection, range-limited station
 - [ ] Ground H2 in a source that predicts it
+- [ ] Make the hypotheses cover both experiments, or state that the limited-station test extends H2 after the fact
+- [ ] Align the background with the scope: Section 1.1 calls FPV links lossy, the model assumes lossless messages
 
 ## 2. Methodology
 
@@ -28,6 +30,7 @@ Actions from `self-assessment.md`, to be tackled one at a time. Tick an item whe
 - [ ] Discuss whether the station-range result depends on the centralized fallback design, and what relaying would change
 - [ ] Weigh the communication cost against the robustness gain
 - [ ] Compare effect sizes with numbers from prior work where possible
+- [ ] State the H2 conclusion in proportion to what was pre-specified (Section 4.1, "supported for failures of coordination")
 
 ## 4. Scientific writing
 
@@ -35,6 +38,9 @@ Actions from `self-assessment.md`, to be tackled one at a time. Tick an item whe
 - [ ] Rebalance: move parameter-level method detail to the appendix, give the space to the discussion
 - [ ] Use only the prescribed language prompt for AI feedback on our text
 - [ ] Update the AI-use section and add the appendix with the actual use of AI tools
+- [ ] Remove draft wording: "For the final version, we will run 200-drone simulations" (Section 4.4) and the yellow notes once settled
+- [ ] Expand the conclusion (54 words) with what was established and why it matters
+- [ ] Resolve the placeholder "[URL to be added]" (Section 2.4) and the TODO on the Holm (1979) reference
 
 ## 6. Ethics, societal aspects, and sustainability
 
