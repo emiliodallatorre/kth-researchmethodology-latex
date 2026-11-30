@@ -4,9 +4,9 @@ Actions from `self-assessment.md`, to be tackled one at a time. Tick an item whe
 
 ## 5. Research process and use of feedback
 
-- [ ] Collect all feedback received: proposal (Nadia, `Research proposal feedback.md`), research plan, video presentation, peer feedback, first draft, Andy's review of the draft
-- [ ] Add a short paragraph to Method 2.1 on how feedback and our own findings changed the design
-- [ ] Add an appendix table: source, feedback, our response, where it shows in the report; include suggestions we did not follow and why
+- [ ] Collect all feedback received: proposal (Nadia, `Research proposal feedback.md`), research plan, video presentation, peer feedback, first draft, Andy's review of the draft. Partly done: proposal feedback, Andy's review and our own design decisions are in; the Canvas feedback is still missing
+- [x] Point from Method 2.1 to the appendix, in one sentence (kept short by choice)
+- [x] Appendix C table: source, feedback, our response, section (10 entries). Add Canvas feedback, and any suggestion we did not follow with the reason, when available
 - [ ] Keep a running feedback log for the seminar and the self-reflection
 
 ## 1. Research problem, questions, and related work

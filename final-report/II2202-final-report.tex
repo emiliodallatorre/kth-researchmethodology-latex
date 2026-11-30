@@ -133,7 +133,7 @@ We evaluated three coordination strategies in a paired experimental setup:
     \item \textbf{Decentralized consensus-based auction:} drones bid for tasks and agree on the winners through consensus over ad-hoc communication links, and take over the tasks of failed drones without a coordinator
 \end{enumerate}
 
-We ran two experiments with the same scenario and strategies: a main experiment with a station that reaches every drone and a single failure, and a second experiment with a station of limited range and several failures. In every seed we evaluated all strategies with identical initial positions, target layouts, and noise seeds, and with the same drone failing at the same mission milestone, which supports internal validity. The final design differs from our research plan in several points, which we list in Appendix~\ref{app:deviations}. The most important are that we built on an existing open-source simulator, that the decentralized strategy is a consensus-based auction rather than an announce, bid, and award protocol, that failures are triggered by mission progress rather than at a fixed time,\footnote{We force the failure at a chosen mission milestone, after a third of the targets are localized, instead of at a random moment. At that point most of the mission is still ahead and the drones are busy, so the failure always interrupts work in progress and its effect is as visible as possible. A random failure time could fall near the end of a mission, when losing a drone has almost no effect, and would hit the strategies at different stages of their missions.} and that we added the coordinator failure as its own condition and the second experiment.
+We ran two experiments with the same scenario and strategies: a main experiment with a station that reaches every drone and a single failure, and a second experiment with a station of limited range and several failures. In every seed we evaluated all strategies with identical initial positions, target layouts, and noise seeds, and with the same drone failing at the same mission milestone, which supports internal validity. The final design differs from our research plan in several points, which we list in Appendix~\ref{app:deviations}. The most important are that we built on an existing open-source simulator, that the decentralized strategy is a consensus-based auction rather than an announce, bid, and award protocol, that failures are triggered by mission progress rather than at a fixed time,\footnote{We force the failure at a chosen mission milestone, after a third of the targets are localized, instead of at a random moment. At that point most of the mission is still ahead and the drones are busy, so the failure always interrupts work in progress and its effect is as visible as possible. A random failure time could fall near the end of a mission, when losing a drone has almost no effect, and would hit the strategies at different stages of their missions.} and that we added the coordinator failure as its own condition and the second experiment. Appendix~\ref{app:feedback} lists the feedback we received and how it changed the design.
 
 \subsection{Simulation model and experimental variables}
 
@@ -597,6 +597,33 @@ Software & Python 3.11, NumPy, SciPy, NetworkX, Numba; R 4.3.3 with ARTool 0.11.
     \item Numba compiles the distance and sensing kernels; Taichi was not used. Instead of a continuous delivery pipeline building results from tagged versions, every result row records its code version and configuration hash
 \end{itemize}
 
+\section{Feedback received and our response}
+\label{app:feedback}
+
+\begin{table}[h!]
+\centering
+\small
+\caption{Feedback and findings that changed the study, and where each change appears}
+\label{tab:feedback}
+\renewcommand{\arraystretch}{1.2}
+\begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}p{0.16\linewidth} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}p{0.1\linewidth}}
+\toprule
+Source & Feedback or finding & Our response & Section \\
+\midrule
+Mentor, proposal & Research questions 2 to 5 only operationalize the first; use fewer, focused questions and treat the measures as metrics & Reduced to two questions, RQ1 (efficiency) and RQ2 (resilience); completion time, workload, failure cost, and communication became metrics & 1.3, 2.4 \\
+Mentor, proposal & Pairwise tests averaged over conditions can hide interactions between strategy, swarm size, and failure condition & Factorial ANOVA with all interactions and the seed as a block; pairwise tests only within cells after a significant interaction, with Holm correction & 2.4 \\
+Mentor, proposal & The choice of 30 seeds is not justified & Pilot power analysis: 34 seed pairs needed for \(d = 0.5\); 40 seeds used & 2.4 \\
+Internal review, first draft & A failure hits all strategies at the same mission milestone, not at the same time & Wording corrected & 2.1, 2.3 \\
+Internal review, first draft & Strategies share noise seeds, not identical observations & Wording corrected, with an explanation & 2.1, 2.2 \\
+Internal review, first draft & Drone loss compares the strategies, while coordinator loss only tests the centralized fallback & RQ2 results and discussion separated into drone and coordinator failure & 2.3, 3.2, 4.1 \\
+Internal review, first draft & ``At most about 7\%'' describes a mean as a cap; the sensitivity conclusion is too strong & Reported as the largest mean increase; sensitivity gap of 2.26 s reported and conclusion toned down & 3.2, 3.3 \\
+Own finding, pilot & \(R_c = 8\) and \(R_c = 16\) gave identical results, because the swarm is fully connected at 8 & Radii changed to 2, 4, and 8 & 2.3 \\
+Own finding, first experiment & The design favoured the centralized strategy: its station reached every drone, and only one drone failed & Second experiment with a range-limited station and several failures, its analyses fixed before it ran & 2.3, 3.4 \\
+Own decision, second experiment & Reporting one chosen station range could bias the comparison & All four ranges kept and reported & 2.3, 3.4 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
 \section{Supplementary results}
 \label{app:supplementary}
 
@@ -682,6 +709,7 @@ Targeted & 5 & 4.2 \(\pm\) 2.7 & 5.6 \(\pm\) 1.8 & 4.9 \(\pm\) 1.4 & 5.0 \(\pm\)
 \label{fig:range}
 \end{figure}
 
+\clearpage
 \section{Sensitivity study}
 \label{app:sensitivity}
 
