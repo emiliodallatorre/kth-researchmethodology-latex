@@ -27,7 +27,7 @@ Bibliographic details are from Crossref and must still be checked against the pu
 |---|---|---|---|---|
 | 1 | M. Otte, M. Kuhlman, D. Sofge, "Auctions for multi-robot task allocation in communication limited environments," *Autonomous Robots*, vol. 44, no. 3–4, pp. 547–584, 2020 (online 2019). doi:10.1007/s10514-019-09828-5 | 166 | 3 | Provided; see below |
 | 2 | S. Raja, G. Habibi, J. P. How, "Communication-aware consensus-based decentralized task allocation in communication constrained environments," *IEEE Access*, vol. 10, pp. 19753–19767, 2022. doi:10.1109/ACCESS.2021.3138857 | 37 | 3 | Provided; see below |
-| 3 | H. Chakraa, F. Guérin, E. Leclercq, D. Lefebvre, "Optimization techniques for multi-robot task allocation problems: Review on the state-of-the-art," *Robotics and Autonomous Systems*, vol. 168, art. 104492, 2023. doi:10.1016/j.robot.2023.104492 | 250 | 1 | Needed |
+| 3 | H. Chakraa, F. Guérin, E. Leclercq, D. Lefebvre, "Optimization techniques for multi-robot task allocation problems: Review on the state-of-the-art," *Robotics and Autonomous Systems*, vol. 168, art. 104492, 2023. doi:10.1016/j.robot.2023.104492 | 250 | 1 | Provided; see below |
 | 4 | D. Katikaridis et al., "Experimental comparative analysis of centralized vs. decentralized coordination of aerial–ground robotic teams for agricultural operations," *Robotics*, vol. 14, no. 9, art. 119, 2025. doi:10.3390/robotics14090119 | 4 | 3 and gap | In Crossref: compares a centralized (FMIS) and a decentralized (MAVLink) communication architecture in 120 field trials, measuring reliability, latency, energy, and responsiveness |
 | 5 | J. Peng, H. Viswanath, A. Bera, "Graph-based decentralized task allocation for multi-robot target localization," *IEEE Robotics and Automation Letters*, vol. 9, no. 11, pp. 10676–10683, 2024. doi:10.1109/LRA.2024.3475013 | 22 | 1 or 2 | Needed |
 | 6 | S. Yan, J. Feng, F. Pan, "A distributed task allocation method for multi-UAV systems in communication-constrained environments," *Drones*, vol. 8, no. 8, art. 342, 2024. doi:10.3390/drones8080342 | 36 | 3 (optional) | In Crossref: extends the performance impact algorithm with conflict resolution under communication constraints and local reassignment of unallocated tasks |
@@ -72,6 +72,23 @@ Relevance to our report:
 - **Communication cost (Section 4.1):** our auction sends 10 to 130 times more point-to-point data than the centralized strategy, and its traffic grows with network density. Raja et al. treat bandwidth and collisions in dense networks as a real constraint, which supports weighing our communication overhead against the robustness gain
 - **Future work (Section 4.4):** message scheduling and censoring is a concrete way to reduce our overhead; a possible mitigation to name
 - **Family link:** CBBA is the bundle extension of the consensus-based auction (CBAA) of Choi et al. that our strategy follows; check the paper for how they relate before writing this
+
+### 3. Chakraa, Guérin, Leclercq, and Lefebvre (2023)
+
+Provided by the authors on 30 November 2026.
+
+> In the last years, Multi-Robot Systems (MRS) have experienced considerable recognition due to various possible real-world applications. Multi-Robot Task Allocation (MRTA) is among the most interesting MRS problems. This problem concerns the situation when a set of given tasks must be performed by a team of mobile robots with the intention of optimizing an objective function (e.g., minimizing the mission time). This paper aims to present MRTA applications and categorizes methods into market-based, behavior-based, and optimization-based approaches. The paper focus on the latter and review several works in order to point out their advantages and limitations and to identify possible future research opportunities. Furthermore, a statistical analysis is provided to identify the most used methods and the evolution of the topic over the years.
+
+What the abstract states:
+- MRTA: a set of tasks performed by a team of mobile robots while optimizing an objective function, for example minimizing the mission time
+- Methods are categorized into market-based, behavior-based, and optimization-based approaches; the review focuses on optimization-based methods, their advantages, limitations, and research opportunities
+- It includes a statistical analysis of the most used methods and of the topic's evolution
+- The abstract says nothing about robustness to robot or coordinator failure
+
+Relevance to our report:
+- **Paragraph 1 (efficiency):** a recent, well-cited review (250 citations in Crossref) that gives the three-way categorization. It maps onto our study: the centralized strategy solves an optimization problem (linear assignment), the decentralized strategy is market-based (a consensus auction), and ALLIANCE in our related work is behavior-based. It can complement or update Aziz et al. (2022) and Dias et al. (2006)
+- **Metric choice (Section 2.4):** it names minimizing the mission time as a typical MRTA objective, which supports mission time as our primary efficiency metric
+- **Not for paragraphs 2 and 3:** the abstract gives no basis for claims about failure or communication; check the full review for a section on robustness before citing it there
 
 ## Reading notes (to be filled in by the authors)
 
