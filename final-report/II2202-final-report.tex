@@ -94,13 +94,20 @@ Small FPV swarms are limited in payload and computing power, and their communica
 
 \subsection{Theory and related work}
 
-Flocking models let neighboring aircraft keep their distance and match each other's velocity. Reynolds introduced decentralized behavioral rules showing how complex group motion emerges from purely local interactions \cite{reynolds1987}, Olfati-Saber formalized these dynamics for networked multi-agent systems \cite{olfatisaber2006}, and V{\'a}s{\'a}rhelyi et al.\ demonstrated stable flocking in outdoor drone swarms without central control \cite{vasarhelyi2018}. Cooperative localization lets robots estimate the state of a target by fusing noisy observations from different vantage points \cite{roumeliotis2002}. In our work, flocking and cooperative localization only provide the scenario and the sensing setup in which the coordination takes place; they are not our object of study.
+% TODO: DRAFT WRITTEN WITH AN AI TOOL (30 November 2026). The authors must
+% rewrite this subsection in their own words before submission, and check
+% every claim against the full papers (several were checked against the
+% abstracts only; see meta/literature-search.md).
 
-The problem we examine is multi-robot task allocation (MRTA) under vehicle failure. Gerkey and Matari{\'c} proposed a formal taxonomy of MRTA problems based on single versus multi-robot tasks, single versus multi-task robots, and instantaneous versus time-extended assignments \cite{gerkey2004}. In a recent survey, Aziz et al.\ contrasted centralized MRTA methods, which optimize a global objective but have a single point of failure and high communication demands, with decentralized heuristics designed for distributed systems \cite{aziz2022}.
+Our scenario builds on flocking models, in which neighboring aircraft keep their distance and match their velocities through local rules \cite{reynolds1987,olfatisaber2006,vasarhelyi2018}, and on cooperative localization, in which robots fuse noisy observations of a target \cite{roumeliotis2002}. These provide the setting of our study, not its object.
 
-Early work on fault tolerance in multi-robot systems used behavior-based architectures. Parker's ALLIANCE relies on the motivations of impatience and acquiescence to redistribute tasks when an assigned robot fails or stalls, without a central coordinator \cite{parker1998}. Market-based methods instead treat task distribution as an auction. The Contract Net Protocol by Smith defines the negotiation sequence of announcement, bidding, award, and execution \cite{smith1980}. Gerkey and Matari{\'c} implemented it in MURDOCH, which uses first-price auctions and periodic contract monitoring to recover from failures online \cite{gerkey2002murdoch}. Surveys find that market-based approaches are a good compromise between computational cost and communication cost \cite{dias2006}. Choi, Brunet, and How combined auctions with consensus on the winning bids, so that the robots agree on a conflict-free assignment without a central auctioneer, even when the network is not fully connected \cite{choi2009}, and later work applied decentralized market-based allocation to fleets of industrial mobile robots \cite{tavares2023}.
+The problem we study is multi-robot task allocation (MRTA). In the taxonomy of Gerkey and Matari{\'c}, our case has single-task robots and single-robot tasks, with assignments repeated as tasks are completed \cite{gerkey2004}. MRTA methods are commonly grouped into optimization-based, market-based, and behavior-based approaches \cite{chakraa2023}. Our centralized strategy is optimization-based, as it solves an assignment problem, and our decentralized strategy is market-based, while the non-cooperative baseline serves as a reference without coordination. The literature describes a trade-off between the first two: centralized optimization uses a global view to find good assignments, but depends on a single coordinator and on communication with every robot \cite{aziz2022}, whereas market-based methods give up some solution quality for lower computation and communication costs \cite{dias2006}. Assigning several tasks to each robot is NP-hard and is usually solved with heuristics \cite{zitouni2020}. We therefore let each drone hold one task at a time, so that the centralized strategy can solve each assignment exactly. Following common evaluations \cite{chakraa2023,zitouni2020}, we measure mission time, travelled distance, and communication.
 
-These studies mostly evaluate one family of methods, or compare methods under nominal conditions. We found little evidence on how a consensus-based auction compares with a centralized assignment and with no coordination under the same scenario and failures, including the loss of the coordinator itself.
+Recovery from robot failure has been addressed in all three families. In the behavior-based ALLIANCE architecture, robots take over the tasks of a failed or stalled teammate through motivations of impatience and acquiescence, without a coordinator \cite{parker1998}. Market-based methods build on the Contract Net Protocol \cite{smith1980}, and MURDOCH added contract monitoring so that the tasks of failed robots are auctioned again \cite{gerkey2002murdoch}; our heartbeat and lease mechanisms follow this idea. Consensus-based auctions let robots agree on the winners without an auctioneer, even in networks that are not fully connected \cite{choi2009}, and our decentralized strategy follows this design. Robustness to a changing number of robots is often presented as a benefit of decentralization \cite{peng2024}, but we found few studies that measure it against a centralized allocator facing the same failure. It therefore remains open whether decentralization recovers faster from the loss of a robot, or mainly avoids depending on a coordinator.
+
+The failure of coordination raises a different question. A centralized allocator has a single point of failure \cite{aziz2022}, while most consensus-based algorithms assume reliable and unlimited communication, an assumption that limited bandwidth and message collisions violate in practice \cite{raja2022}. Communication quality also changes which method performs best: auctions that perform alike with perfect communication degrade in different ways as messages are lost, both in simulation and on real quadrotors \cite{otte2020}. These auctions still rely on an auctioneer, which the consensus-based design removes; this is why we use a consensus-based auction where the coordinator can be lost or out of reach. Decentralization also has a cost in messages, and dense networks suffer from message collisions \cite{raja2022}, so we record the communication overhead and vary the communication radius. Direct comparisons of centralized and decentralized architectures exist, such as a field study of aerial and ground robots \cite{katikaridis2025}, but they compare communication reliability, latency, and energy rather than task allocation under failure.
+
+Existing studies therefore tend to evaluate one family of methods, to compare methods without failures, or to compare communication architectures rather than allocation. We found few comparisons of non-cooperative, centralized, and decentralized allocation under the same scenario and failure schedule that include the loss of the coordinator itself.
 
 \subsection{Research problem, aim, and research questions}
 
@@ -262,13 +269,13 @@ In the random condition, one drone chosen from the seed fails. In the targeted c
 \label{fig:recovery}
 \end{figure}
 
-We developed the simulator test-first in Python 3.11 with NumPy, SciPy, and NetworkX. A continuous integration pipeline runs 188 automated tests on every commit, covering, for example, reproducibility for a given seed, conflict-free assignments, and failure injection. We compile the two kernels that run at every step with Numba: the pairwise distances between drones, which build the communication graph and check separation, and the check of which drones are within sensing range of which targets. Their cost grows with the square of \(N\). Compiled, they run 25 to 430 times faster than the same loops interpreted by Python for 5 to 20 drones, and 560 to 640 times faster for 200 drones (Table~\ref{tab:numba} in Appendix~\ref{app:supplementary}).
+We developed the simulator test-first in Python 3.11 with NumPy, SciPy, and NetworkX. A continuous integration pipeline runs 188 automated tests on every commit, covering, for example, reproducibility for a given seed, conflict-free assignments, and failure injection. The distance and sensing kernels, which run at every step, are compiled with Numba (Table~\ref{tab:numba} in Appendix~\ref{app:supplementary}).
 
 \begin{postit}
 \textbf{Planned for the final presentation:} simulations with 200 drones and 200 targets. At this size the decentralized message exchange takes about 4 s per simulated step on our machine, so we will first optimize it; a GPU would not speed up this part.
 \end{postit}
 
-Before the main experiment, we ran two pilots with seeds 100 to 104 and all strategies, sizes, and failure conditions, to fix the run limits, the battery parameter \(d_{\max}\), the movement weights, the heartbeat and timeout, and the number of seeds. The first pilot also showed that \(R_c = 8\) and \(R_c = 16\) give identical results, because the swarm is already fully connected at 8, so we tested the radii 2, 4, and 8 instead.
+Before the main experiment, we ran two pilots with seeds 100 to 104 and all strategies, sizes, and failure conditions, to fix the run limits, the battery parameter \(d_{\max}\), the movement weights, the heartbeat and timeout, and the number of seeds. Because \(R_c = 8\) and 16 gave identical results in the first pilot, we tested the radii 2, 4, and 8.
 
 The main experiment used seeds 0 to 39 and the full factorial design: 40 seeds \(\times\) 3 swarm sizes \(\times\) 4 failure conditions \(\times\) 5 strategy variants (non-cooperative, centralized, and decentralized at three radii), which gives 2,400 trials. All trials were run from one clean version of the code, and each result row records the code version and a hash of its configuration. The batch took 27 minutes on one CPU core. We also ran a sensitivity study with \(N = 10\), seeds 200 to 209, and the nominal and targeted conditions, changing one parameter at a time: the sensing noise \(\sigma\) (0.4 and 0.6), the sensing radius (1.0 and 1.4), the failure timeout (10 and 25 steps), and the seek weight (0.75 and 1.25). Appendix~\ref{app:parameters} lists all settings.
 
@@ -277,26 +284,16 @@ The main experiment favours the centralized strategy in two ways: its station re
 \subsection{Data analysis and quality assurance}
 \label{sec:analysis}
 
-We used the metrics of our research plan, adding recovery latency and measuring coordinator failure through \(\Tm\):
-\begin{itemize}
-    \item \textbf{Task-completion rate (\(\Rcomp\)):} proportion of targets localized to the required precision within the run limit
-    \item \textbf{Mission-completion time (\(\Tm\)):} simulated time until all targets are localized
-    \item \textbf{Total distance traveled (\(\Dt\)):} sum of the distances flown by all drones, used as a proxy for energy use
-    \item \textbf{Workload balance (CV):} coefficient of variation of the number of completed tasks per drone
-    \item \textbf{Failure cost (\(\Cf\)):} relative increase in completion time due to drone loss, computed per seed against the paired nominal run:
-    \[
-    \Cf = \frac{T_{\mathrm{failure}} - T_{\mathrm{nominal}}}{T_{\mathrm{nominal}}}
-    \]
-    \item \textbf{Communication overhead (\(\Mc\)):} total bytes transmitted per mission, as point-to-point messages and as broadcasts
-    \item \textbf{Localization error (RMSE):} root mean square error between the fused estimates and the true target positions
-    \item \textbf{Recovery latency:} time from a drone failure until another drone is assigned its task or the task is completed
-\end{itemize}
+We used the metrics of our research plan, adding recovery latency. The task-completion rate \(\Rcomp\) is the share of targets localized within the run limit; the mission time \(\Tm\) is the simulated time until all targets are localized; the total distance \(\Dt\), the sum of the distances flown, is a proxy for energy use; workload balance is the coefficient of variation (CV) of completed tasks per drone; the communication overhead \(\Mc\) is the number of bytes sent per mission, as point-to-point messages and as broadcasts; the localization error is the root mean square error (RMSE) of the fused estimates; and the recovery latency is the time from a drone failure until another drone holds its task or the task is complete. The failure cost compares each failure run with the paired nominal run of the same seed:
+\[
+\Cf = \frac{T_{\mathrm{failure}} - T_{\mathrm{nominal}}}{T_{\mathrm{nominal}}}.
+\]
 
 For RQ1 we used the nominal data with a two-way factorial ANOVA, with strategy and \(N\) as factors and the seed as a blocking factor. For RQ2 we used the random and targeted failure data with a three-way factorial ANOVA, with strategy, \(N\), and failure type as factors and the seed as a blocking factor. In both models, we fixed the communication range of the decentralized strategy at the reference level \(R_c = 8\), and we analyzed the effect of \(R_c\) separately within the decentralized strategy. A non-cooperative swarm cannot finish its mission after losing a drone, because no other drone takes over the lost targets, so its mission time and failure cost are undefined. The failure cost model therefore compares the centralized and decentralized strategies, and the non-cooperative strategy enters RQ2 through \(\Rcomp\). We compared the coordinator condition with the paired nominal runs of the centralized strategy for each swarm size. We fixed the analyses of the second experiment before running it: nominal mission time against the station range, with an aligned rank ANOVA of the variant (centralized at each range, and decentralized) and \(N\), followed by comparisons of each range with the decentralized auction; the failure cost against the number of failures with an unlimited station; mission time with 40\% of the drones failing at each range; and the effect of coordinator loss at each range.
 
 We checked residual normality and homoscedasticity with Shapiro-Wilk and Levene tests and residual plots. Most models failed these checks even after a log transformation, so we used the aligned rank transform ANOVA \cite{wobbrock2011}, through the R package ARTool, with the seed as a random effect. We examined significant interactions through pairwise comparisons of the strategies within each swarm size and failure type, using paired Student's \(t\)-tests when the differences were normally distributed and Wilcoxon signed-rank tests otherwise, with Holm correction \cite{holm1979}. We report partial \(\eta^2\) for the ANOVA terms, and Cohen's \(d\) or the rank-biserial correlation \(r\), with 95\% confidence intervals, for the pairwise comparisons. Descriptive results are means with 95\% confidence half-widths over the seeds.
 
-In our plan, 30 seeds was the initial choice, to be checked against pilot data. A power analysis on the pilot showed that 34 seed pairs are needed to detect an effect of Cohen's \(d = 0.5\) in a paired comparison with a two-sided significance level of 0.05 and a power of 0.80. We therefore used 40 seeds.
+A power analysis on the pilot showed that 34 seed pairs detect an effect of Cohen's \(d = 0.5\) in a paired comparison (two-sided \(\alpha = 0.05\), power 0.80), so we used 40 seeds instead of the 30 planned.
 
 We reduced threats to validity by fixing the random seeds, using identical initial conditions and noise seeds for all strategies, and running the sensitivity study over the parameters chosen in the pilots. Before the analysis, our scripts check that every cell of the design is present, that all rows come from the same clean code version and settings, and that every planned failure was injected. We also inspected recorded replays of representative trials. We will publish the code, the configurations, the raw trial data, and the analysis outputs in a public repository [URL to be added], so that every result can be regenerated.
 
@@ -461,6 +458,14 @@ vol. 23, no. 9, pp. 939--954, 2004.
 Available:
 \url{https://doi.org/10.1177/0278364904045564}
 
+\bibitem{chakraa2023}
+H. Chakraa, F. Gu{\'e}rin, E. Leclercq, and D. Lefebvre,
+``Optimization techniques for multi-robot task allocation problems: Review on the state-of-the-art,''
+\textit{Robotics and Autonomous Systems},
+vol. 168, article 104492, 2023.
+Available:
+\url{https://doi.org/10.1016/j.robot.2023.104492}
+
 \bibitem{aziz2022}
 H. Aziz, A. Pal, A. Pourmiri, F. Ramezani, and B. Sims,
 ``Task allocation using a team of robots,''
@@ -468,6 +473,22 @@ H. Aziz, A. Pal, A. Pourmiri, F. Ramezani, and B. Sims,
 vol. 3, no. 4, pp. 227--238, 2022.
 Available:
 \url{https://doi.org/10.1007/s43154-022-00087-4}
+
+\bibitem{dias2006}
+M. B. Dias, R. Zlot, N. Kalra, and A. Stentz,
+``Market-based multirobot coordination: A survey and analysis,''
+\textit{Proceedings of the IEEE},
+vol. 94, no. 7, pp. 1257--1270, 2006.
+Available:
+\url{https://doi.org/10.1109/JPROC.2006.876939}
+
+\bibitem{zitouni2020}
+F. Zitouni, S. Harous, and R. Maamri,
+``A distributed approach to the multi-robot task allocation problem using the consensus-based bundle algorithm and ant colony system,''
+\textit{IEEE Access},
+vol. 8, pp. 27479--27494, 2020.
+Available:
+\url{https://doi.org/10.1109/ACCESS.2020.2971585}
 
 \bibitem{parker1998}
 L. E. Parker,
@@ -493,14 +514,6 @@ vol. 18, no. 5, pp. 758--768, 2002.
 Available:
 \url{https://doi.org/10.1109/TRA.2002.803462}
 
-\bibitem{dias2006}
-M. B. Dias, R. Zlot, N. Kalra, and A. Stentz,
-``Market-based multirobot coordination: A survey and analysis,''
-\textit{Proceedings of the IEEE},
-vol. 94, no. 7, pp. 1257--1270, 2006.
-Available:
-\url{https://doi.org/10.1109/JPROC.2006.876939}
-
 \bibitem{choi2009}
 H.-L. Choi, L. Brunet, and J. P. How,
 ``Consensus-based decentralized auctions for robust task allocation,''
@@ -509,13 +522,37 @@ vol. 25, no. 4, pp. 912--926, 2009.
 Available:
 \url{https://doi.org/10.1109/TRO.2009.2022423}
 
-\bibitem{tavares2023}
-J. Tavares, A. Vale, and R. Ventura,
-``Decentralized market-based task allocation algorithm for a fleet of industrial mobile robots,''
-in \textit{2023 European Conference on Mobile Robots (ECMR)},
-2023, pp. 1--6.
+\bibitem{peng2024}
+J. Peng, H. Viswanath, and A. Bera,
+``Graph-based decentralized task allocation for multi-robot target localization,''
+\textit{IEEE Robotics and Automation Letters},
+vol. 9, no. 11, pp. 10676--10683, 2024.
 Available:
-\url{https://doi.org/10.1109/ECMR59166.2023.10256388}
+\url{https://doi.org/10.1109/LRA.2024.3475013}
+
+\bibitem{raja2022}
+S. Raja, G. Habibi, and J. How,
+``Communication-aware consensus-based decentralized task allocation in communication constrained environments,''
+\textit{IEEE Access},
+vol. 10, pp. 19753--19767, 2022.
+Available:
+\url{https://doi.org/10.1109/ACCESS.2021.3138857}
+
+\bibitem{otte2020}
+M. Otte, M. Kuhlman, and D. Sofge,
+``Auctions for multi-robot task allocation in communication limited environments,''
+\textit{Autonomous Robots},
+vol. 44, no. 3--4, pp. 547--584, 2020.
+Available:
+\url{https://doi.org/10.1007/s10514-019-09828-5}
+
+\bibitem{katikaridis2025}
+D. Katikaridis, L. Benos, P. Busato, D. Kateris, E. Papageorgiou, G. Karras, and D. Bochtis,
+``Experimental comparative analysis of centralized vs. decentralized coordination of aerial--ground robotic teams for agricultural operations,''
+\textit{Robotics},
+vol. 14, no. 9, article 119, 2025.
+Available:
+\url{https://doi.org/10.3390/robotics14090119}
 
 \bibitem{calikswarm}
 E. {\c{C}}al{\i}k,
@@ -532,7 +569,6 @@ in \textit{Proceedings of the SIGCHI Conference on Human Factors in Computing Sy
 Available:
 \url{https://doi.org/10.1145/1978942.1978963}
 
-% TODO: Holm (1979) has no DOI in Crossref; check the details on JSTOR
 \bibitem{holm1979}
 S. Holm,
 ``A simple sequentially rejective multiple test procedure,''
@@ -626,6 +662,8 @@ Own decision, second experiment & Reporting one chosen station range could bias 
 
 \section{Supplementary results}
 \label{app:supplementary}
+
+The two kernels that run at every step are compiled with Numba: the pairwise distances between drones, which build the communication graph and check separation, and the check of which drones are within sensing range of which targets. Their cost grows with the square of \(N\). Table~\ref{tab:numba} compares them with the same loops interpreted by Python.
 
 \begin{table}[h!]
 \centering

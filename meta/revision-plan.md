@@ -11,8 +11,9 @@ Actions from `self-assessment.md`, to be tackled one at a time. Tick an item whe
 
 ## 1. Research problem, questions, and related work
 
-- [ ] Rewrite Section 1.2 from the outline in `related-work-outline.md`, as a synthesis organized by question (efficiency; robustness to robot loss; robustness to coordinator or link loss), ending in the gap (structure agreed 30 November: setting in one or two sentences; efficiency; recovery from robot failure; coordinator and link failure; gap)
-- [ ] Add three to five recent, verified sources on decentralized allocation under communication constraints. Search done with Claude (option B): shortlist and reading-notes table in `literature-search.md`; abstracts of papers 1, 2, 3, 5 and 7 to be provided; read papers 1–4 first
+- [ ] Rewrite Section 1.2 from the outline in `related-work-outline.md`, as a synthesis organized by question
+  - 30 November: an AI-written draft of Section 1.2 is in the report (marked with a TODO comment); the authors must rewrite it in their own words and check its claims against the full papers (efficiency; robustness to robot loss; robustness to coordinator or link loss), ending in the gap (structure agreed 30 November: setting in one or two sentences; efficiency; recovery from robot failure; coordinator and link failure; gap)
+- [x] Add three to five recent, verified sources on decentralized allocation under communication constraints (six added: Chakraa 2023, Zitouni 2020, Peng 2024, Raja 2022, Otte 2020, Katikaridis 2025; Tavares 2023 dropped). Search done with Claude (option B): shortlist and reading-notes table in `literature-search.md`; abstracts of papers 1, 2, 3, 5 and 7 to be provided; read papers 1–4 first
 - [ ] Word the gap around Katikaridis et al. (2025), the closest centralized-versus-decentralized comparison found
 - [ ] Link the literature to design choices: consensus-based auction, one task per drone, heartbeat detection, range-limited station
 - [ ] Ground H2 in a source that predicts it
