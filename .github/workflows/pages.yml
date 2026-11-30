@@ -10,7 +10,7 @@ on:
       - "**.tex"
       - "**.bib"
       - "**.bst"
-      - "final-report-first-draft/figures/**"
+      - "final-report/figures/**"
       - "final-seminar-slides/figures/**"
       - "quantitative-analysis/figures/**"
       - "simulator/results/report-figures/**"
@@ -44,7 +44,7 @@ jobs:
             research-proposal/II2202-proposal.tex
             research-plan/II2202-research-plan.tex
             quantitative-analysis/quantitative-analysis-report.tex
-            final-report-first-draft/II2202-report.tex
+            final-report/II2202-final-report.tex
             final-seminar-slides/II2202-seminar.tex
           work_in_root_file_dir: true
           latexmk_use_lualatex: true
@@ -55,7 +55,7 @@ jobs:
           cp research-proposal/II2202-proposal.pdf pdfs/
           cp research-plan/II2202-research-plan.pdf pdfs/
           cp quantitative-analysis/quantitative-analysis-report.pdf pdfs/
-          cp final-report-first-draft/II2202-report.pdf pdfs/
+          cp final-report/II2202-final-report.pdf pdfs/
           cp final-seminar-slides/II2202-seminar.pdf pdfs/
 
       - name: Copy the documents, figures and videos into the site

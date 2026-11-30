@@ -9,7 +9,6 @@ on:
       - "**.tex"
       - "**.bib"
       - "**.bst"
-      - "final-report-first-draft/figures/**"
       - "final-report/figures/**"
       - "final-seminar-slides/figures/**"
       - "quantitative-analysis/figures/**"
@@ -37,7 +36,6 @@ jobs:
             research-proposal/II2202-proposal.tex
             research-plan/II2202-research-plan.tex
             quantitative-analysis/quantitative-analysis-report.tex
-            final-report-first-draft/II2202-report.tex
             final-report/II2202-final-report.tex
             final-seminar-slides/II2202-seminar.tex
           work_in_root_file_dir: true
@@ -49,7 +47,6 @@ jobs:
           cp research-proposal/II2202-proposal.pdf dist/
           cp research-plan/II2202-research-plan.pdf dist/
           cp quantitative-analysis/quantitative-analysis-report.pdf dist/
-          cp final-report-first-draft/II2202-report.pdf dist/
           cp final-report/II2202-final-report.pdf dist/
           cp final-seminar-slides/II2202-seminar.pdf dist/
           ls -l dist
