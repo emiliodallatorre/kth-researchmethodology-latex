@@ -3,11 +3,11 @@ layout: default
 course: II2202 Research Methodology and Scientific Writing · KTH · Autumn 2026
 paper_title: Decentralized auction-based task allocation and resilience to drone failure in FPV swarms
 authors:
-  - Andy Duly
   - Emilio Dalla Torre
+  - Andy Duly
 links:
-  - label: Report (first draft)
-    url: documents/II2202-report.pdf
+  - label: Final report
+    url: documents/II2202-final-report.pdf
   - label: Seminar slides
     url: documents/II2202-seminar.pdf
   - label: Source code
@@ -42,7 +42,7 @@ Under nominal conditions, both cooperative strategies completed their missions i
 
 Our results show that the main benefit of decentralized allocation is its robustness to failures of coordination, a lost or out-of-range coordinator, rather than a faster recovery from the loss of individual drones.
 
-This text is from the first draft of the report and may change in the final version.
+This text is from the final report, which is still being completed.
 {: .note}
 
 ## Simulated trials
@@ -106,7 +106,7 @@ Compiled from the LaTeX sources in the repository on every deployment.
 | [Research proposal](documents/II2202-proposal.pdf) | 16 September 2026 |
 | [Research plan](documents/II2202-research-plan.pdf) | 1 October 2026 |
 | [Quantitative analysis assignment](documents/quantitative-analysis-report.pdf) | Sailing performance analysis |
-| [Final report, first draft](documents/II2202-report.pdf) | 26 November 2026 |
+| [Final report](documents/II2202-final-report.pdf) | In progress |
 | [Final seminar slides](documents/II2202-seminar.pdf) | Draft |
 
 ## Reproduce the results
