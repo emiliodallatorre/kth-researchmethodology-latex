@@ -118,15 +118,16 @@
 
 % ---------------------------------------------------------------------------
 \begin{frame}{Experiment and analysis}
+  \small
   \begin{columns}[T]
     \begin{column}{0.5\textwidth}
       \textbf{Design}
       \begin{itemize}
         \item 3 strategies, decentralized at \(R_c \in \{2, 4, 8\}\)
         \item \(N \in \{5, 10, 20\}\)
-        \item 4 failure conditions
-        \item 40 seeds, from a pilot power analysis
-        \item \(\Rightarrow\) 2,400 paired trials, 27 min on one core
+        \item 4 failure conditions, 40 seeds
+        \item Main experiment: 2,400 paired trials
+        \item Second experiment: station range limited to 25, 20, or 15 units, and 20\% or 40\% of the drones failing: 5,760 trials
       \end{itemize}
     \end{column}
     \begin{column}{0.5\textwidth}
@@ -134,13 +135,12 @@
       \begin{itemize}
         \item Factorial aligned rank transform ANOVA, seed as a random effect
         \item Holm-corrected paired tests with effect sizes
-        \item Sensitivity study on four parameters
-        \item Test-first code, 169 tests in CI, Numba kernels
+        \item Second-experiment analyses fixed before running it
+        \item Test-first code, 188 tests in CI, Numba kernels
       \end{itemize}
     \end{column}
   \end{columns}
-  \vspace{0.8em}
-  \planned{\textbf{Planned for the final presentation:} large-scale simulations with 200 drones and 200 targets, probably using GPU computing}
+  \planned{\textbf{Planned for the final presentation:} 200 drones and 200 targets, after optimizing the decentralized message exchange (about 4 s per step today)}
 \end{frame}
 
 % ---------------------------------------------------------------------------
@@ -183,6 +183,25 @@
 \end{frame}
 
 % ---------------------------------------------------------------------------
+\begin{frame}{RQ2: when the station cannot reach the drones}
+  \begin{columns}[c]
+    \begin{column}{0.68\textwidth}
+      \centering
+      \includegraphics[width=\linewidth,height=0.8\textheight,keepaspectratio]{figures/harsh_station_range.pdf}
+    \end{column}
+    \begin{column}{0.31\textwidth}
+      \footnotesize
+      \begin{itemize}
+        \item Range 25 covers the targets: as good as unlimited
+        \item Range 20 or 15: decentralized faster at every size, by up to 11 s, or 23 s with 40\% failing
+        \item Decentralized stays at 12.9--16.3 s in every condition; centralized spans 13.5--39.1 s
+        \item More drone failures alone do not favour decentralization
+      \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ---------------------------------------------------------------------------
 \begin{frame}{The price of decentralization: communication}
   \centering
   \includegraphics[width=0.82\linewidth]{figures/communication.pdf}
@@ -198,11 +217,11 @@
 \begin{frame}{Answers to the research questions}
   \begin{itemize}
     \item \textbf{RQ1:} H1 is supported only with 10 drones; both cooperative strategies are 1.3 to 2.6 times faster than non-cooperative allocation
-    \item \textbf{RQ2, drone loss:} H2 is not supported against centralized allocation, which recovers slightly better; completion is higher only against non-cooperative allocation
-    \item \textbf{RQ2, coordinator loss:} this is where decentralization pays off
+    \item \textbf{RQ2, drone loss:} H2 is not supported against centralized allocation, even with 40\% of the drones failing; completion is higher only against non-cooperative allocation
+    \item \textbf{RQ2, coordination failures:} H2 is supported: when the coordinator is lost or out of range, decentralization pays off
   \end{itemize}
   \vspace{0.6em}
-  \planned{\textbf{Note for this draft:} these answers may change once we run the large-scale simulations and the harsher failure scenarios}
+  \planned{\textbf{Note for this draft:} the 200-drone simulations may refine these answers}
 \end{frame}
 
 % ---------------------------------------------------------------------------
@@ -212,7 +231,7 @@
       \textbf{Validity and limitations}
       \begin{itemize}
         \item Fair paired comparison, but results depend on our implementation choices
-        \item 2D, small arena, lossless messages, one mild failure
+        \item 2D, small arena, lossless messages, no relaying to the station
         \item Sensitivity: gap grows to 2.26 s with a smaller sensing radius; 10 seeds only
       \end{itemize}
     \end{column}
@@ -230,13 +249,13 @@
 % ---------------------------------------------------------------------------
 \begin{frame}{Conclusion and next steps}
   \begin{block}{Main finding}
-    For single failures in small, well-connected swarms, the benefit of decentralized allocation is its independence from a coordinator, not a faster recovery from drone loss
+    The benefit of decentralized allocation is its robustness to a lost or out-of-range coordinator, not a faster recovery from drone loss
   \end{block}
   \vspace{0.6em}
   \textbf{Next steps for the final version}
   \begin{itemize}
-    \item Harsher failures: several drones, earlier or repeated failures, larger and sparser arena
     \item Large-scale runs with 200 drones and 200 targets
+    \item Later: lossy links, relaying to the station, several tasks per drone
   \end{itemize}
 \end{frame}
 
