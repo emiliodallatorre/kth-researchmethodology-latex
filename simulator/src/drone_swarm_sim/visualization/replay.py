@@ -83,6 +83,10 @@ def load_replay(batch: Path, trial: int) -> Replay:
               for frame, mask in zip(positions, present)]
     events = _load_events(_recording_path(batch, row["event_file"]), int(steps[-1]))
     metadata = {key: row[key] for key in ("seed", "strategy", "failure_condition", "R_c")}
+    # Present only in batches that use a limited station or multiple failures.
+    for key in ("station_range", "failure_fraction"):
+        if row.get(key):
+            metadata[key] = row[key]
     return Replay(trial, metadata, steps.tolist(), times.tolist(), frames, targets.tolist(), events)
 
 

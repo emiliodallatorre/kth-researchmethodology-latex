@@ -1,0 +1,8 @@
+{
+  "code_version": "5087bc9c19cb751f83b349cfcbbcd2bdc8545e1f",
+  "trials": 5760,
+  "collisions": 0,
+  "drone_failures_injected": true,
+  "all_scheduled_drones_failed": true,
+  "coordinator_failures_injected": true
+}

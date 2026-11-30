@@ -18,13 +18,13 @@ from typing import Any
 from swarm_sim.config import SimulationConfig
 
 from drone_swarm_sim.sim.costs import validate_d_max
-from drone_swarm_sim.sim.failures import FailureConfig, progress_threshold
+from drone_swarm_sim.sim.failures import FailureConfig, failure_count, progress_schedule, progress_threshold
 from drone_swarm_sim.sim.recording import JsonlEvents, Trajectory
 from drone_swarm_sim.sim.sensing import SensingConfig
 from drone_swarm_sim.sim.trial import TrialResult, run_trial
 
 STRATEGIES = ("non_cooperative", "centralized", "decentralized")
-FAILURES = ("nominal", "random", "targeted", "coordinator")
+FAILURES = ("nominal", "random", "targeted", "coordinator", "multiple")
 TRIGGERS = ("progress", "step")
 # Planned decentralized communication radii; the middle level is the reference for the RQ models.
 COMMUNICATION_RADII = (2.0, 4.0, 8.0)
@@ -74,6 +74,10 @@ class BatchConfig:
     timeout_steps: int
     d_max: float | None
     damping_rate: float = 0.0
+    # Ranges of the centralized station; None means the station reaches every drone.
+    station_ranges: tuple[float | None, ...] = (None,)
+    # Fractions of the swarm that fail in the "multiple" condition.
+    failure_fractions: tuple[float, ...] = ()
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> "BatchConfig":
@@ -81,7 +85,7 @@ class BatchConfig:
             raise ValueError("configuration must be a JSON object")
         allowed = {"seeds", "swarm_sizes", "strategies", "failure_conditions", "communication_radii",
                    "max_steps", "failure_trigger", "failure_steps", "sensing", "movement", "heartbeat_steps", "timeout_steps",
-                   "d_max", "damping_rate"}
+                   "d_max", "damping_rate", "station_ranges", "failure_fractions"}
         unknown = set(data) - allowed
         if unknown:
             raise ValueError(f"unknown configuration fields: {sorted(unknown)}")
@@ -140,9 +144,26 @@ class BatchConfig:
         damping = data.get("damping_rate", 0.0)
         if type(damping) not in (int, float) or not math.isfinite(damping) or damping < 0:
             raise ValueError("damping_rate must be a finite non-negative number")
+        raw_ranges = data.get("station_ranges", [None])
+        if (not isinstance(raw_ranges, list) or not raw_ranges
+                or any(item is not None and (type(item) not in (int, float) or not math.isfinite(item)
+                                             or item <= 0) for item in raw_ranges)
+                or len(set(raw_ranges)) != len(raw_ranges)):
+            raise ValueError("station_ranges must contain distinct positive numbers or null")
+        raw_fractions = data.get("failure_fractions", [])
+        if (not isinstance(raw_fractions, list)
+                or any(type(item) not in (int, float) or not 0 < item < 1 for item in raw_fractions)
+                or len(set(raw_fractions)) != len(raw_fractions)):
+            raise ValueError("failure_fractions must contain distinct numbers between 0 and 1")
+        if ("multiple" in failures) != bool(raw_fractions):
+            raise ValueError("the multiple condition requires failure_fractions, and only it uses them")
+        if "multiple" in failures and trigger != "progress":
+            raise ValueError("multiple failures require the progress trigger")
         return cls(seeds, sizes, strategies, failures, tuple(float(r) for r in raw_radii),
                    max_steps, trigger, failure_steps, sensing, movement, heartbeat, timeout,
-                   None if d_max is None else float(d_max), float(damping))
+                   None if d_max is None else float(d_max), float(damping),
+                   tuple(None if item is None else float(item) for item in raw_ranges),
+                   tuple(float(item) for item in raw_fractions))
 
 
 @dataclass(frozen=True)
@@ -162,22 +183,38 @@ def code_version() -> CodeVersion:
 
 
 def trial_configs(config: BatchConfig):
+    """Trial specifications in batch order.
+
+    The station range and failure fraction keys appear only when a batch uses them, so that
+    the configuration hashes of earlier batches are unchanged.
+    """
+    limited_station = config.station_ranges != (None,)
     for seed, size, strategy, condition in product(
         config.seeds, config.swarm_sizes, config.strategies, config.failure_conditions
     ):
         radii = config.communication_radii if strategy == "decentralized" else (None,)
-        for radius in radii:
+        ranges = config.station_ranges if strategy == "centralized" else (None,)
+        fractions = config.failure_fractions if condition == "multiple" else (None,)
+        for radius, station_range, fraction in product(radii, ranges, fractions):
+            schedule = (progress_schedule(2 * size, failure_count(size, fraction))
+                        if fraction is not None else None)
             spec = {
                 "seed": seed, "N": size, "strategy": strategy, "R_c": radius,
                 "failure_condition": condition,
                 "failure_trigger": None if condition == "nominal" else config.failure_trigger,
-                "failure_threshold": _failure_threshold(config, condition, size),
+                "failure_threshold": (schedule[0] if schedule
+                                      else _failure_threshold(config, condition, size)),
                 "max_steps": config.max_steps[size], "sensing": asdict(config.sensing),
                 "movement": asdict(config.movement), "damping_rate": config.damping_rate,
                 "heartbeat_steps": config.heartbeat_steps,
                 "timeout_steps": config.timeout_steps,
                 "d_max": config.d_max,
             }
+            if limited_station:
+                spec["station_range"] = station_range
+            if schedule is not None:
+                spec["failure_fraction"] = fraction
+                spec["failure_schedule"] = list(schedule)
             yield spec
 
 
@@ -195,6 +232,10 @@ def failure_config(spec: dict[str, Any]) -> FailureConfig:
         return FailureConfig(spec["failure_condition"])
     if spec["failure_trigger"] == "step":
         return FailureConfig(spec["failure_condition"], step=spec["failure_threshold"])
+    schedule = spec.get("failure_schedule")
+    if schedule:
+        return FailureConfig(spec["failure_condition"], after_completions=schedule[0],
+                             later_completions=tuple(schedule[1:]))
     return FailureConfig(spec["failure_condition"], after_completions=spec["failure_threshold"])
 
 
@@ -235,6 +276,12 @@ def result_row(spec: dict[str, Any], result: TrialResult, version: CodeVersion, 
         "detection_latency": result.detection_latency, "failed_task": result.failed_task,
         "recovery_latency": result.recovery_latency,
         "steps": result.steps,
+        "station_range": spec.get("station_range"),
+        "failure_fraction": spec.get("failure_fraction"),
+        "failures_injected": result.failures_injected,
+        "failed_drone_ids": json.dumps(result.failed_drone_ids),
+        "false_detections": result.false_detections,
+        "disconnected_steps": result.disconnected_steps,
         "completed_targets": result.completed_targets, "total_targets": result.total_targets,
         "event_file": event_file, "trajectory_file": trajectory_file,
     }
@@ -375,6 +422,7 @@ def _trial_kwargs(config: BatchConfig, spec: dict[str, Any]) -> dict[str, Any]:
         "damping_rate": config.damping_rate,
         "heartbeat_steps": config.heartbeat_steps, "timeout_steps": config.timeout_steps,
         "d_max": config.d_max,
+        "station_range": spec.get("station_range"),
         "communication_radius": spec["R_c"] if spec["R_c"] is not None else 8.0,
     }
 

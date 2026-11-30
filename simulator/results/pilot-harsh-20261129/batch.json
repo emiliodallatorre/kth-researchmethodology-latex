@@ -1,0 +1,77 @@
+{
+  "code_dirty": false,
+  "code_version": "7091b9a29fb110f5f9d0300906a8717e8445386d",
+  "configuration": {
+    "communication_radii": [
+      4.0,
+      8.0
+    ],
+    "d_max": 106.7,
+    "damping_rate": 1.0,
+    "failure_conditions": [
+      "nominal",
+      "random",
+      "coordinator",
+      "multiple"
+    ],
+    "failure_fractions": [
+      0.1,
+      0.3
+    ],
+    "failure_steps": {},
+    "failure_trigger": "progress",
+    "heartbeat_steps": 5,
+    "max_steps": {
+      "10": 1089,
+      "20": 1686
+    },
+    "movement": {
+      "alignment_weight": 0.1,
+      "cohesion_weight": 0.05,
+      "collision_radius": 0.25,
+      "dt": 0.08,
+      "formation_weight": 2.3,
+      "max_acceleration": 30.0,
+      "max_speed": 2.5,
+      "migration_weight": 0.28,
+      "neighbor_radius": 4.0,
+      "obstacle_clearance": 0.08,
+      "obstacle_influence": 6.5,
+      "obstacle_weight": 30.0,
+      "safety_radius": 1.2,
+      "seek_weight": 1.0,
+      "separation_radius": 2.0,
+      "separation_weight": 7.0
+    },
+    "seeds": [
+      100,
+      101,
+      102,
+      103,
+      104
+    ],
+    "sensing": {
+      "radius": 1.2,
+      "sigma": 0.5,
+      "uncertainty": 0.1
+    },
+    "station_ranges": [
+      null,
+      15.0,
+      20.0,
+      25.0
+    ],
+    "strategies": [
+      "non_cooperative",
+      "centralized",
+      "decentralized"
+    ],
+    "swarm_sizes": [
+      10,
+      20
+    ],
+    "timeout_steps": 15
+  },
+  "record": false,
+  "schema": 2
+}
