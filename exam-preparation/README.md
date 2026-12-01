@@ -9,3 +9,4 @@ This folder collects information related to the II2202 exam, as provided by the 
 - [Oral opposition questions](oral-opposition-questions.md): individual assignment to prepare two seminar questions with motivations and follow-ups, submitted with the opposition report for grading
 - [Final report submission](final-report-submission.md): final report requirements (10-page limit, 11 pt text) and the mandatory statement on how feedback was addressed
 - [Common comments on drafts](common-comments-on-drafts.md): checklist of frequent teacher comments on draft reports and slides
+- [Common writing mistakes](common-writing-mistakes.md): general writing guidance on dates, lists, acronyms, capitalization, and LaTeX/BibTeX quoting
