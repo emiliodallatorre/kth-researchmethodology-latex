@@ -1,12 +1,12 @@
 # Peer feedback on the research plan presentation (ethics and sustainability)
 
-**From:** two peer reviewers on Canvas (the first reviewer's name was not included in the pasted text; the second is Gabriele Bandino)
+**From:** two peer reviewers on Canvas, Giorgio Barocco and Gabriele Bandino
 
 **On:** research plan presentation, including the ethics and sustainability slides (see [the transcribed slides](../exam-preparation/research-plan-presentation.md))
 
 ---
 
-## Reviewer 1 (name not given)
+## Reviewer 1: Giorgio Barocco
 
 ### Presentation quality
 
