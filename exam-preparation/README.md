@@ -15,3 +15,4 @@ This folder collects information related to the II2202 exam, as provided by the 
 - [Lecture: writing the method section](lecture-writing-the-method-section.md): transcription of Maguire's slides on the method section
 - [Lecture: writing the results section](lecture-writing-the-results-section.md): transcription of Maguire's slides on the results section
 - [Lecture: writing the discussion section](lecture-writing-the-discussion-section.md): transcription of Maguire's slides on the discussion section
+- [Example of a good written opposition](example-good-written-opposition.md): transcription of an example opposition report (2017 template), with the reviewer's annotations and the annotated draft report
