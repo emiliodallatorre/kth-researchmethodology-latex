@@ -5,3 +5,4 @@ This folder collects information related to the II2202 exam, as provided by the 
 ## Contents
 
 - [Final seminar instructions](final-seminar-instructions.md): format of the final seminar, suggested slide structure, and oral opposition guidelines
+- [Written opposition report](written-opposition-report.md): individual graded assignment to review another group's final report, with template and oral opposition guidelines (due 15 Dec 2026)
