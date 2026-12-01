@@ -11,3 +11,7 @@ This folder collects information related to the II2202 exam, as provided by the 
 - [Common comments on drafts](common-comments-on-drafts.md): checklist of frequent teacher comments on draft reports and slides
 - [Common writing mistakes](common-writing-mistakes.md): general writing guidance on dates, lists, acronyms, capitalization, and LaTeX/BibTeX quoting
 - [Common comments on plans and slides](common-comments-on-plans-and-slides.md): frequent teacher comments on project plans, research plans, and slides (no KTH logo or template, citation placement, access dates)
+- [Lecture: writing an abstract with keywords](lecture-writing-an-abstract-with-keywords.md): transcription of Maguire's slides on abstracts and keyword selection
+- [Lecture: writing the method section](lecture-writing-the-method-section.md): transcription of Maguire's slides on the method section
+- [Lecture: writing the results section](lecture-writing-the-results-section.md): transcription of Maguire's slides on the results section
+- [Lecture: writing the discussion section](lecture-writing-the-discussion-section.md): transcription of Maguire's slides on the discussion section
