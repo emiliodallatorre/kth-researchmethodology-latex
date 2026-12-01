@@ -9,6 +9,7 @@
 - Keep language simple, formal, and objective. Do not invent data or claims; clarify uncertainty
 - Check report work against the course rubric in `meta/grading-rubric.md`, and update `meta/self-assessment.md` after each revision round.
 - Also check report, slide, and opposition work against the course guidance in `exam-preparation/` (assignment instructions, common teacher comments, and writing lectures); add new course material there as Markdown transcriptions
+- Store feedback received on the project (teachers, peers, partners) in `feedback/` as Markdown, one file per piece of feedback
 - Store videos (`*.mp4`) with Git LFS, as configured in `.gitattributes`; do not commit simulator event logs or trajectories
 
 ## Git workflow

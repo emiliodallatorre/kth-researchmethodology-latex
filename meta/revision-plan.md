@@ -17,7 +17,7 @@ Estimate now C (C1 B–C, C2 B, C3 B–C, C4 C, C5 B–C, C6 C). A B needs crite
 
 ## 5. Research process and use of feedback
 
-- [ ] Collect all feedback received: proposal (Nadia, `Research proposal feedback.md`), research plan, video presentation, peer feedback, first draft, Andy's review of the draft. Partly done: proposal feedback, Andy's review and our own design decisions are in; the Canvas feedback is still missing
+- [ ] Collect all feedback received: proposal (Nadia, `feedback/research-proposal-nadia-bekkali.md`), research plan, video presentation, peer feedback, first draft, Andy's review of the draft. Partly done: proposal feedback, Andy's review and our own design decisions are in; the Canvas feedback is still missing
 - [x] Point from Method 2.1 to the appendix, in one sentence (kept short by choice)
 - [x] Appendix C table: source, feedback, our response, section (10 entries). Add Canvas feedback, and any suggestion we did not follow with the reason, when available
 - [ ] Add the second revision round to Appendix C: related-work rewrite after the self-assessment, and the decision to keep hypothesis 2 as written (a reasoned non-change)
