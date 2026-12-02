@@ -19,7 +19,6 @@
 \usepackage{longtable}
 \usepackage{tikz}
 \usepackage{xcolor}
-\usepackage{mdframed}
 \usetikzlibrary{arrows.meta}
 \usepackage[hidelinks]{hyperref}
 
@@ -47,13 +46,6 @@
 \newcommand{\reporttitle}[1]{%
   {\fontsize{16}{19}\selectfont\bfseries #1\par}\vspace{12pt}%
 }
-
-% Yellow note for planned extensions
-\newenvironment{postit}
-  {\begin{mdframed}[backgroundcolor=yellow!30,linecolor=yellow!60!black,linewidth=0.5pt,
-    innerleftmargin=6pt,innerrightmargin=6pt,innertopmargin=4pt,innerbottommargin=4pt,
-    skipabove=4pt,skipbelow=4pt]\small}
-  {\end{mdframed}}
 
 % Notation used throughout the report
 \newcommand{\Tm}{T_{\mathrm{mission}}}
