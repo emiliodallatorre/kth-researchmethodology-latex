@@ -45,7 +45,7 @@ Estimate now C (C1 B–C, C2 B, C3 B–C, C4 C, C5 B–C, C6 C). A B needs crite
 
 ## 3. Results, analysis, and discussion
 
-- [ ] Reword the sensitivity sentence in Section 3.3: mission times agree with the main experiment, but the failure-cost ranking is reversed in every variant and inconclusive with 10 seeds (TODO comment in the source)
+- [x] Reword the sensitivity sentence in Section 3.3: mission times agree with the main experiment, but the failure-cost ranking is reversed in every variant and inconclusive with 10 seeds (TODO comment in the source) (landed 2 December: centralized faster in every variant; failure-cost ranking reversed but inconclusive)
 - [ ] Check at least one stated explanation with existing data. Candidates: planning interval (time from a completion to the next assignment, from `completion_steps` and the event logs); targeted versus random at \(R_c = 2\) or 4, where the swarm is not fully connected (already in `main/trials.csv`)
 - [ ] Discuss whether the station-range result depends on the centralized fallback design, and what relaying would change
 - [ ] Weigh the communication cost against the robustness gain (for example seconds saved per MB at each range)
