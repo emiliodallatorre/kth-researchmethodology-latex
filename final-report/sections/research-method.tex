@@ -1,0 +1,191 @@
+\section{Research method}
+
+\subsection{Research design and methodological rationale}
+
+We used a quantitative, simulation-based experimental design. We chose simulation because we had no drones available, and because physical tests would have brought no benefit for our question: testing a distributed allocation algorithm under failures would have meant losing many working drones, while the algorithm itself does not depend on the hardware. Simulation also gave us precise control over initial positions, observation noise, and failure injection, so we can attribute differences in performance to the coordination algorithm. An analytical model was not an alternative, because the outcome depends on how motion, sensing, communication, and allocation interact over time.
+
+We evaluated three coordination strategies in a paired experimental setup:
+\begin{enumerate}
+    \item \textbf{Non-cooperative baseline:} drones execute fixed target assignments determined at mission start, with no inter-agent task negotiation or failure recovery
+    \item \textbf{Centralized baseline:} a central station receives periodic state reports from all drones, solves a global assignment problem, and reassigns tasks when it detects drone silence
+    \item \textbf{Decentralized consensus-based auction:} drones bid for tasks and agree on the winners through consensus over ad-hoc communication links, and take over the tasks of failed drones without a coordinator
+\end{enumerate}
+
+We ran two experiments with the same scenario and strategies: a main experiment with a station that reaches every drone and a single failure, and a second experiment with a station of limited range and several failures. In every seed we evaluated all strategies with identical initial positions, target layouts, and noise seeds, and with the same drone failing at the same mission milestone, which supports internal validity. The final design differs from our research plan in several points, which we list in Appendix~\ref{app:deviations}. The most important are that we built on an existing open-source simulator, that the decentralized strategy is a consensus-based auction rather than an announce, bid, and award protocol, that failures are triggered by mission progress rather than at a fixed time,\footnote{We force the failure at a chosen mission milestone, after a third of the targets are localized, instead of at a random moment. At that point most of the mission is still ahead and the drones are busy, so the failure always interrupts work in progress and its effect is as visible as possible. A random failure time could fall near the end of a mission, when losing a drone has almost no effect, and would hit the strategies at different stages of their missions.} and that we added the coordinator failure as its own condition and the second experiment. Appendix~\ref{app:feedback} lists the feedback we received and how it changed the design.
+
+\subsection{Simulation model and experimental variables}
+
+We generated all data synthetically, so no human participants or external datasets were involved. We built our simulator on the open-source package swarm-drone-sim \cite{calikswarm}, which we pinned to commit \texttt{f15e73d} and did not modify. In simplified form, drone movement follows discrete-time point-mass dynamics with time step \(\Delta t = 0.08\) s and maximum speed \(v_{\max} = 2.5\) units/s:
+\[
+v_i(t+1) = \operatorname{clip}\left(e^{-\lambda \Delta t}\, v_i(t) + a_i(t)\Delta t, \, v_{\max}\right), \quad p_i(t+1) = p_i(t) + v_i(t+1)\Delta t,
+\]
+where the acceleration combines target seeking with Reynolds separation, alignment, and cohesion:
+\[
+a_i(t) = w_t a_i^{\mathrm{task}} + w_s a_i^{\mathrm{sep}} + w_a a_i^{\mathrm{align}} + w_c a_i^{\mathrm{cohesion}}.
+\]
+A collision safety layer from the package keeps the drones apart. We added the damping factor \(e^{-\lambda \Delta t}\), with \(\lambda = 1\), because the seek term of the package acts as an undamped spring and makes the drones orbit their targets.
+
+Each mission has \(N\) drones (\(N \in \{5, 10, 20\}\)), placed on a jittered lattice that depends on the seed, and \(K = 2N\) stationary targets on a grid 20 units away. An active drone flies toward its current target, and an idle drone holds its position. When a drone is within the sensing radius \(R_s = 1.2\) of target \(k\), it acquires one noisy position observation per step:
+\[
+z_{ik} = x_k + \varepsilon_{ik}, \quad \varepsilon_{ik} \sim \mathcal{N}(0, \sigma^2 I), \quad \sigma = 0.5.
+\]
+The noise is drawn from a generator seeded by the seed, the drone, the target, and the step, so every strategy uses the same noise seeds: a drone observing the same target at the same step gets the same error. The observations themselves still differ between strategies, because each strategy sends its drones to different targets at different times. The observations are fused into an estimate with uncertainty \(\sigma / \sqrt{n}\) after \(n\) observations, and a task is complete when the uncertainty reaches 0.1, which takes 25 observations.
+
+Drones within the communication radius \(R_c\) of each other are linked, and messages are delivered instantly and without loss. We measured message sizes as compact JSON and counted the traffic in two ways: as point-to-point messages, one per sender and receiver, and as broadcast transmissions, one per sender and round.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[x=0.36cm,y=0.36cm,
+  drone/.style={black!75},
+  target/.style={draw=black!75,fill=white,line width=0.5pt},
+  rc/.style={black!45,dashed,line width=0.5pt}]
+  \begin{scope}
+  \clip (-16,-5.2) rectangle (17,5.2);
+  \draw[rc] (-8.44,0.19) circle (2);
+  \draw[rc] (-8.44,0.19) circle (4);
+  \draw[rc] (-8.44,0.19) circle (8);
+  \end{scope}
+  \draw[black!75,line width=0.6pt] (-8.44,0.19) circle (1.2);
+  \fill[drone] (-12.54,-1.7) circle (0.32);
+  \fill[drone] (-10.8,-1.81) circle (0.32);
+  \fill[drone] (-8.46,-1.42) circle (0.32);
+  \fill[drone] (-6.55,-1.5) circle (0.32);
+  \fill[drone] (-12.58,0.59) circle (0.32);
+  \fill[drone] (-10.46,0.18) circle (0.32);
+  \fill[drone] (-8.44,0.19) circle (0.32);
+  \fill[drone] (-6.5,0.26) circle (0.32);
+  \fill[drone] (-12.44,2.42) circle (0.32);
+  \fill[drone] (-10.69,2.37) circle (0.32);
+  \draw[target] (5.319999999999999,-3.58) rectangle (5.88,-3.0199999999999996);
+  \draw[target] (7.52,-3.58) rectangle (8.08,-3.0199999999999996);
+  \draw[target] (9.72,-3.58) rectangle (10.28,-3.0199999999999996);
+  \draw[target] (11.92,-3.58) rectangle (12.479999999999999,-3.0199999999999996);
+  \draw[target] (14.120000000000001,-3.58) rectangle (14.68,-3.0199999999999996);
+  \draw[target] (5.319999999999999,-1.3800000000000001) rectangle (5.88,-0.8200000000000001);
+  \draw[target] (7.52,-1.3800000000000001) rectangle (8.08,-0.8200000000000001);
+  \draw[target] (9.72,-1.3800000000000001) rectangle (10.28,-0.8200000000000001);
+  \draw[target] (11.92,-1.3800000000000001) rectangle (12.479999999999999,-0.8200000000000001);
+  \draw[target] (14.120000000000001,-1.3800000000000001) rectangle (14.68,-0.8200000000000001);
+  \draw[target] (5.319999999999999,0.8200000000000001) rectangle (5.88,1.3800000000000001);
+  \draw[target] (7.52,0.8200000000000001) rectangle (8.08,1.3800000000000001);
+  \draw[target] (9.72,0.8200000000000001) rectangle (10.28,1.3800000000000001);
+  \draw[target] (11.92,0.8200000000000001) rectangle (12.479999999999999,1.3800000000000001);
+  \draw[target] (14.120000000000001,0.8200000000000001) rectangle (14.68,1.3800000000000001);
+  \draw[target] (5.319999999999999,3.0199999999999996) rectangle (5.88,3.58);
+  \draw[target] (7.52,3.0199999999999996) rectangle (8.08,3.58);
+  \draw[target] (9.72,3.0199999999999996) rectangle (10.28,3.58);
+  \draw[target] (11.92,3.0199999999999996) rectangle (12.479999999999999,3.58);
+  \draw[target] (14.120000000000001,3.0199999999999996) rectangle (14.68,3.58);
+  \tikzset{lab/.style={font=\scriptsize,fill=white,inner sep=1pt}}
+  \node[lab,text=black!60] at (-7.44,1.92) {\(R_c = 2\)};
+  \node[lab,text=black!60] at (-5.61,3.02) {\(R_c = 4\)};
+  \node[lab,text=black!60] at (-1.5,4.2) {\(R_c = 8\)};
+  \node[lab] at (-8.44,-1.25) {\(R_s\)};
+  \draw[{Latex[length=4pt]}-{Latex[length=4pt]},black!60] (-9.6,-4.6) -- node[fill=white,font=\scriptsize,inner sep=1pt] {20 units} (10,-4.6);
+  \node[lab,anchor=west] at (-15.8,-3.5) {\(N = 10\) drones};
+  \node[font=\scriptsize,anchor=south] at (10,4.0) {\(K = 20\) targets};
+\end{tikzpicture}
+\caption{Scenario for seed 0 with \(N = 10\), to scale. Drones (dots) start on a jittered lattice, and the targets (squares) lie on a grid with spacing 2.2. Around one drone, the solid circle is the sensing radius \(R_s = 1.2\), and the dashed circles are the three communication radii}
+\label{fig:scenario}
+\end{figure}
+
+Figure~\ref{fig:scenario} shows the scenario. We systematically varied the following independent variables:
+\begin{itemize}
+    \item coordination strategy (non-cooperative, centralized, decentralized consensus-based auction)
+    \item swarm size (\(N \in \{5, 10, 20\}\) drones)
+    \item communication range of the decentralized strategy (\(R_c \in \{2, 4, 8\}\)); at \(R_c = 8\) the initial swarm is always connected, and at \(R_c = 2\) it is often split
+    \item failure condition (nominal operation, random drone failure, targeted failure of the most connected drone, and failure of the centralized coordinator)
+\end{itemize}
+
+\subsection{Work procedure and data collection}
+\label{sec:procedure}
+
+Both cooperative strategies assign at most one task per drone and use the same task cost, the distance to the target weighted by the battery already used:
+\[
+c_{ik} = \frac{\lVert p_i - x_k \rVert}{\max\left(1 - d_i / d_{\max}, \, 0.05\right)},
+\]
+where \(d_i\) is the distance flown by drone \(i\) and \(d_{\max} = 106.7\) units, twice the longest per-drone distance in the pilot. The strategies work as follows:
+\begin{itemize}
+    \item \textbf{Non-cooperative:} targets are split evenly among the drones at the start, and each drone visits its own targets in nearest-next order. There are no messages and no recovery
+    \item \textbf{Centralized:} every 5 steps (0.4 s), each drone sends its position, flown distance, and observations to a station that reaches all drones. The station fuses the observations and assigns idle drones to pending targets by solving a linear assignment problem. If a drone is silent for 15 steps (1.2 s), the station declares it failed and reassigns its task. If the station itself fails, each drone fuses its own observations and pursues the nearest target that it does not know to be complete
+    \item \textbf{Decentralized consensus-based auction:} each drone keeps a table with the status, owner, winning bid, epoch, and lease of every task. An idle drone bids on its cheapest task that is pending or held with a worse bid. In each step, drones send their neighbors the table entries that the neighbors are not known to hold, and the receivers keep the entry with the higher priority, so that all connected drones agree on one winner per task, in the spirit of Choi et al.\ \cite{choi2009}. A drone that is outbid drops its task. Owners renew their leases every 5 steps, and a lease that is 15 steps old reopens the task. Observations are shared as source-tagged summaries, so that no observation is counted twice. A drone only uses information it has received, so a disconnected drone looks like a failed one, and its task may be re-auctioned
+\end{itemize}
+
+In the random condition, one drone chosen from the seed fails. In the targeted condition, the drone with the highest degree in the initial communication graph at radius 8 fails, with ties broken by the smallest sum of distances to the other drones and then by identifier. Every drone failure happens at the step after \(\lceil K/3 \rceil\) targets have been localized, so that all strategies are hit at the same mission milestone, although not necessarily at the same time, and the failed drone stops moving, sensing, and communicating at once. In the coordinator condition, the centralized station fails at the same milestone. This condition does not compare the strategies: it tests the fallback of the centralized strategy, while the other strategies, which have no station, run unchanged as controls. Figure~\ref{fig:recovery} shows how each cooperative strategy recovers its task.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[x=6.2cm,y=1cm,font=\scriptsize]
+  \fill[black!8] (0.8,-0.05) rectangle (1.2,1.95);
+  \node[anchor=south,align=center] at (1.0,1.95) {timeout or lease expiry};
+  \foreach \t in {0,0.4,0.8,1.2,1.6} {
+    \draw[black!30] (\t,-0.05) -- (\t,-0.15);
+    \node[anchor=north] at (\t,-0.15) {\t};
+  }
+  \draw[black!50] (0,-0.05) -- (1.6,-0.05);
+  \node[anchor=north] at (0.8,-0.45) {Time after the drone failure (s)};
+  \draw[very thick,red!70!black] (0,-0.05) -- (0,1.95);
+  \node[anchor=south,red!70!black] at (0,1.95) {failure};
+  \node[anchor=east] at (-0.03,1.35) {Centralized};
+  \fill[orange!40] (1.06,1.15) rectangle (1.46,1.55);
+  \draw[orange!80!black] (1.06,1.15) rectangle (1.46,1.55);
+  \draw[very thick] (1.12,1.05) -- (1.12,1.65);
+  \node[anchor=east] at (1.05,1.35) {station detects the silence (mean 1.12 s)};
+  \node[anchor=east,align=right] at (-0.03,0.45) {Decentralized\\(\(R_c = 8\))};
+  \fill[teal!40] (0.66,0.25) rectangle (1.48,0.65);
+  \draw[teal!70!black] (0.66,0.25) rectangle (1.48,0.65);
+  \node at (1.07,0.45) {survivors outbid before expiry};
+\end{tikzpicture}
+\caption{Recovery after a drone failure. The bars span the mean recovery latency for the different swarm sizes and failure types, measured until another drone holds the task or the task is complete. The grey band is when the 15-step timeout or lease ends, which depends on when the failed drone last reported, at most 0.4 s before failing}
+\label{fig:recovery}
+\end{figure}
+
+We developed the simulator test-first in Python 3.11 with NumPy, SciPy, and NetworkX. A continuous integration pipeline runs 188 automated tests on every commit, covering, for example, reproducibility for a given seed, conflict-free assignments, and failure injection. The distance and sensing kernels, which run at every step, are compiled with Numba (Table~\ref{tab:numba} in Appendix~\ref{app:supplementary}).
+
+Before the main experiment, we ran two pilots with seeds 100 to 104 and all strategies, sizes, and failure conditions, to fix the run limits, the battery parameter \(d_{\max}\), the movement weights, the heartbeat and timeout, and the number of seeds. Because \(R_c = 8\) and 16 gave identical results in the first pilot, we tested the radii 2, 4, and 8.
+
+The main experiment used seeds 0 to 39 and the full factorial design: 40 seeds \(\times\) 3 swarm sizes \(\times\) 4 failure conditions \(\times\) 5 strategy variants (non-cooperative, centralized, and decentralized at three radii), which gives 2,400 trials. All trials were run from one clean version of the code, and each result row records the code version and a hash of its configuration. The batch took 27 minutes on one CPU core. We also ran a sensitivity study with \(N = 10\), seeds 200 to 209, and the nominal and targeted conditions, changing one parameter at a time: the sensing noise \(\sigma\) (0.4 and 0.6), the sensing radius (1.0 and 1.4), the failure timeout (10 and 25 steps), and the seek weight (0.75 and 1.25). Appendix~\ref{app:parameters} lists all settings.
+
+The main experiment favours the centralized strategy in two ways: its station reaches every drone, and only one drone fails. In the second experiment, we therefore placed the station at the launch point, \((-10, 0)\), and limited its range to 25, 20, or 15 units, besides the unlimited case; the targets lie 14 to 27 units from the launch point. A drone out of range keeps its last task and then works on its own observations, as after a station loss, and the station declares it failed after the timeout and readmits it when it reports again. We also added a multiple-failure condition, in which 20\% or 40\% of the drones, rounded up and drawn from the seed, fail at milestones spread from a sixth to two thirds of the targets. Crossing these factors with all strategies, sizes, and earlier conditions over seeds 0 to 39 gave 5,760 trials, run in 12 minutes on four cores; with an unlimited station and a single failure, the trials reproduce the main experiment exactly. A pilot with seeds 100 to 104 guided the choice of levels, and we kept all four station ranges in the analysis instead of choosing one.
+
+\subsection{Data analysis and quality assurance}
+\label{sec:analysis}
+
+We used the metrics of our research plan, adding recovery latency. The task-completion rate \(\Rcomp\) is the share of targets localized within the run limit; the mission time \(\Tm\) is the simulated time until all targets are localized; the total distance \(\Dt\), the sum of the distances flown, is a proxy for energy use; workload balance is the coefficient of variation (CV) of completed tasks per drone; the communication overhead \(\Mc\) is the number of bytes sent per mission, as point-to-point messages and as broadcasts; the localization error is the root mean square error (RMSE) of the fused estimates; and the recovery latency is the time from a drone failure until another drone holds its task or the task is complete. The failure cost compares each failure run with the paired nominal run of the same seed:
+\[
+\Cf = \frac{T_{\mathrm{failure}} - T_{\mathrm{nominal}}}{T_{\mathrm{nominal}}}.
+\]
+
+For RQ1 we used the nominal data with a two-way factorial ANOVA, with strategy and \(N\) as factors and the seed as a blocking factor. For RQ2 we used the random and targeted failure data with a three-way factorial ANOVA, with strategy, \(N\), and failure type as factors and the seed as a blocking factor. In both models, we fixed the communication range of the decentralized strategy at the reference level \(R_c = 8\), and we analyzed the effect of \(R_c\) separately within the decentralized strategy. A non-cooperative swarm cannot finish its mission after losing a drone, because no other drone takes over the lost targets, so its mission time and failure cost are undefined. The failure cost model therefore compares the centralized and decentralized strategies, and the non-cooperative strategy enters RQ2 through \(\Rcomp\). We compared the coordinator condition with the paired nominal runs of the centralized strategy for each swarm size. We fixed the analyses of the second experiment before running it: nominal mission time against the station range, with an aligned rank ANOVA of the variant (centralized at each range, and decentralized) and \(N\), followed by comparisons of each range with the decentralized auction; the failure cost against the number of failures with an unlimited station; mission time with 40\% of the drones failing at each range; and the effect of coordinator loss at each range.
+
+We checked residual normality and homoscedasticity with Shapiro-Wilk and Levene tests and residual plots. Most models failed these checks even after a log transformation, so we used the aligned rank transform ANOVA \cite{wobbrock2011}, through the R package ARTool, with the seed as a random effect. We examined significant interactions through pairwise comparisons of the strategies within each swarm size and failure type, using paired Student's \(t\)-tests when the differences were normally distributed and Wilcoxon signed-rank tests otherwise, with Holm correction \cite{holm1979}. We report partial \(\eta^2\) for the ANOVA terms, and Cohen's \(d\) or the rank-biserial correlation \(r\), with 95\% confidence intervals, for the pairwise comparisons. Descriptive results are means with 95\% confidence half-widths over the seeds.
+
+A power analysis on the pilot showed that 34 seed pairs detect an effect of Cohen's \(d = 0.5\) in a paired comparison (two-sided \(\alpha = 0.05\), power 0.80), so we used 40 seeds instead of the 30 planned.
+
+We reduced threats to validity by fixing the random seeds, using identical initial conditions and noise seeds for all strategies, and running the sensitivity study over the parameters chosen in the pilots. Before the analysis, our scripts check that every cell of the design is present, that all rows come from the same clean code version and settings, and that every planned failure was injected. We also inspected recorded replays of representative trials. We will publish the code, the configurations, the raw trial data, and the analysis outputs in a public repository (\url{https://github.com/emiliodallatorre/kth-researchmethodology-latex}), so that every result can be regenerated.
+
+\subsection{Use of AI tools}
+
+We used AI tools in two ways, summarized in Table~\ref{tab:ai}. We used Claude mainly through the Claude Code agent; the design, the analysis, and the interpretation of the results remain our own work.
+
+\renewcommand{\arraystretch}{1.3}
+{\small
+\begin{longtable}{|*{2}{>{\raggedright\arraybackslash}p{0.44\textwidth}|}}
+\caption{Use of AI tools and retention of responsibility}\label{tab:ai}\\
+\hline
+\textbf{Code writing (Claude and GitHub Copilot)} &
+\textbf{Proofreading of the report (Claude)} \\
+\hline
+\endfirsthead
+\hline
+\textbf{Code writing (Claude and GitHub Copilot)} &
+\textbf{Proofreading of the report (Claude)} \\
+\hline
+\endhead
+A continuous integration pipeline of automated tests, which we built first to keep the AI-generated code from going off track, together with pilot runs, replays of individual trials, consistency checks in the analysis, and human re-reading of the code &
+Human check of the text after proofreading \\
+\hline
+\end{longtable}
+}
+\renewcommand{\arraystretch}{1}
+

@@ -1,0 +1,207 @@
+\newpage
+
+\appendix
+
+\unnumberedheading{Appendices}
+
+\section{Simulation and experiment parameters}
+\label{app:parameters}
+
+\begin{table}[h!]
+\centering
+\small
+\caption{Frozen settings of the two experiments}
+\label{tab:parameters}
+\begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}p{0.36\linewidth} X}
+\toprule
+Parameter & Value \\
+\midrule
+Seeds & 0--39 (both experiments), 100--104 (pilots), 200--209 (sensitivity) \\
+Swarm size \(N\), targets \(K\) & 5, 10, 20 drones; \(K = 2N\) \\
+Time step, maximum speed & 0.08 s, 2.5 units/s \\
+Movement weights & seek 1.0, alignment 0.1, cohesion 0.05; velocity damping rate 1.0 \\
+Target layout & grid with spacing 2.2, centered 20 units from the swarm \\
+Sensing & radius 1.2, noise \(\sigma = 0.5\), completion at uncertainty 0.1 (25 observations) \\
+Communication radius \(R_c\) & 2, 4, 8 (decentralized); reference 8 \\
+Heartbeat and timeout & 5 steps (0.4 s) and 15 steps (1.2 s) \\
+Task cost & \(d / \max(1 - d_{\mathrm{flown}}/d_{\max}, 0.05)\), \(d_{\max} = 106.7\) \\
+Failure trigger & step after \(\lceil K/3 \rceil\) completions \\
+Targeted victim & highest degree in the initial graph at radius 8, then smallest distance sum, then identifier \\
+Run limits & 690, 1089, 1686 steps for \(N\) = 5, 10, 20 \\
+Trials & 40 seeds \(\times\) 3 sizes \(\times\) 4 conditions \(\times\) 5 strategy variants = 2,400 \\
+Second experiment & station at \((-10, 0)\) with range unlimited, 25, 20, or 15; 20\% or 40\% of the drones failing, spread from \(\lceil K/6 \rceil\) to \(\lceil 2K/3 \rceil\) completions; 5,760 trials \\
+Software & Python 3.11, NumPy, SciPy, NetworkX, Numba; R 4.3.3 with ARTool 0.11.2 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Deviations from the research plan}
+\label{app:deviations}
+
+\begin{itemize}
+    \item The simulator builds on an existing open-source package instead of being written from scratch, and velocity damping was added to its movement model
+    \item Messages have no loss or latency; in the main experiment, the centralized station reaches every drone regardless of distance
+    \item The decentralized strategy is a consensus-based auction with one task per drone, instead of an announce, bid, and award protocol; this keeps it comparable with the centralized strategy, which also assigns one task per drone
+    \item Decentralized fusion exchanges source-tagged observation summaries instead of running linear consensus on the estimates
+    \item Failures are triggered by mission progress instead of at a fixed time, so that every strategy is hit at the same point of the mission
+    \item The targeted failure selects the drone with the highest initial degree instead of the highest workload, because workload differs between strategies and would give each strategy a different victim
+    \item The coordinator failure is analyzed as a separate condition
+    \item A second experiment, not in the plan, limits the range of the centralized station and fails several drones, to test the conditions in which H2 expects decentralization to help
+    \item The battery only weights the task cost; drones never stop because of the battery
+    \item The communication radii are 2, 4, and 8 instead of reaching 16, because the swarm is already fully connected at 8
+    \item 40 seeds were used instead of 30, following the pilot power analysis
+    \item Under drone failure, mission time and failure cost compare only the centralized and decentralized strategies, because non-cooperative missions cannot complete
+    \item Numba compiles the distance and sensing kernels; Taichi was not used. Instead of a continuous delivery pipeline building results from tagged versions, every result row records its code version and configuration hash
+\end{itemize}
+
+\section{Feedback received and our response}
+\label{app:feedback}
+
+\begin{table}[h!]
+\centering
+\small
+\caption{Feedback and findings that changed the study, and where each change appears}
+\label{tab:feedback}
+\renewcommand{\arraystretch}{1.2}
+\begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}p{0.16\linewidth} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}p{0.1\linewidth}}
+\toprule
+Source & Feedback or finding & Our response & Section \\
+\midrule
+Mentor, proposal & Research questions 2 to 5 only operationalize the first; use fewer, focused questions and treat the measures as metrics & Reduced to two questions, RQ1 (efficiency) and RQ2 (resilience); completion time, workload, failure cost, and communication became metrics & 1.3, 2.4 \\
+Mentor, proposal & Pairwise tests averaged over conditions can hide interactions between strategy, swarm size, and failure condition & Factorial ANOVA with all interactions and the seed as a block; pairwise tests only within cells after a significant interaction, with Holm correction & 2.4 \\
+Mentor, proposal & The choice of 30 seeds is not justified & Pilot power analysis: 34 seed pairs needed for \(d = 0.5\); 40 seeds used & 2.4 \\
+Internal review, first draft & A failure hits all strategies at the same mission milestone, not at the same time & Wording corrected & 2.1, 2.3 \\
+Internal review, first draft & Strategies share noise seeds, not identical observations & Wording corrected, with an explanation & 2.1, 2.2 \\
+Internal review, first draft & Drone loss compares the strategies, while coordinator loss only tests the centralized fallback & RQ2 results and discussion separated into drone and coordinator failure & 2.3, 3.2, 4.1 \\
+Internal review, first draft & ``At most about 7\%'' describes a mean as a cap; the sensitivity conclusion is too strong & Reported as the largest mean increase; sensitivity gap of 2.26 s reported and conclusion toned down & 3.2, 3.3 \\
+Own finding, pilot & \(R_c = 8\) and \(R_c = 16\) gave identical results, because the swarm is fully connected at 8 & Radii changed to 2, 4, and 8 & 2.3 \\
+Own finding, first experiment & The design favoured the centralized strategy: its station reached every drone, and only one drone failed & Second experiment with a range-limited station and several failures, its analyses fixed before it ran & 2.3, 3.4 \\
+Own decision, second experiment & Reporting one chosen station range could bias the comparison & All four ranges kept and reported & 2.3, 3.4 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Supplementary results}
+\label{app:supplementary}
+
+The two kernels that run at every step are compiled with Numba: the pairwise distances between drones, which build the communication graph and check separation, and the check of which drones are within sensing range of which targets. Their cost grows with the square of \(N\). Table~\ref{tab:numba} compares them with the same loops interpreted by Python.
+
+\begin{table}[h!]
+\centering
+\small
+\caption{Time per call of the Numba kernels and of the same loops interpreted by Python (\(\mu\)s, best of five runs), and the resulting speedup. Measured with Python 3.11, Numba 0.61, and NumPy 2.2 on one x86-64 core}
+\label{tab:numba}
+\begin{tabular}{rrrrrrrr}
+\toprule
+& & \multicolumn{3}{c}{Pairwise distances} & \multicolumn{3}{c}{Sensing range} \\
+\cmidrule(lr){3-5}\cmidrule(lr){6-8}
+Drones & Targets & Numba & Python & Speedup & Numba & Python & Speedup \\
+\midrule
+5 & 10 & 0.6 & 15.6 & 25 & 0.9 & 70.7 & 81 \\
+10 & 20 & 0.7 & 61.2 & 92 & 1.2 & 275.7 & 229 \\
+20 & 40 & 1.1 & 253.1 & 240 & 2.5 & 1,093 & 434 \\
+200 & 400 & 47.2 & 26,229 & 556 & 168.4 & 108,401 & 644 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[h!]
+\centering
+\includegraphics[width=\linewidth]{figures/rq1_efficiency.pdf}
+\caption{Nominal mission time and total distance against swarm size. Error bars are 95\% confidence intervals over 40 seeds}
+\label{fig:rq1}
+\end{figure}
+
+\begin{table}[h!]
+\centering
+\small
+\caption{Failure cost \(\Cf\) (\% increase in mission time over the paired nominal run), mean \(\pm\) 95\% confidence half-width over 40 seeds}
+\label{tab:rq2}
+\begin{tabular}{llcccc}
+\toprule
+& & & \multicolumn{3}{c}{Decentralized} \\
+\cmidrule(lr){4-6}
+Failure & \(N\) & Centralized & \(R_c = 2\) & \(R_c = 4\) & \(R_c = 8\) \\
+\midrule
+Random & 5 & 5.5 \(\pm\) 2.7 & 4.2 \(\pm\) 1.6 & 7.2 \(\pm\) 1.5 & 7.3 \(\pm\) 1.5 \\
+& 10 & 0.7 \(\pm\) 2.4 & 5.3 \(\pm\) 2.1 & 2.8 \(\pm\) 2.0 & 2.9 \(\pm\) 1.9 \\
+& 20 & \(-2.3\) \(\pm\) 3.3 & 1.0 \(\pm\) 1.2 & 1.4 \(\pm\) 1.7 & 1.3 \(\pm\) 2.0 \\
+Targeted & 5 & 4.2 \(\pm\) 2.7 & 5.6 \(\pm\) 1.8 & 4.9 \(\pm\) 1.4 & 5.0 \(\pm\) 1.4 \\
+& 10 & 1.5 \(\pm\) 2.3 & 4.2 \(\pm\) 1.7 & 3.1 \(\pm\) 2.1 & 2.3 \(\pm\) 2.3 \\
+& 20 & \(-0.7\) \(\pm\) 4.0 & 1.9 \(\pm\) 1.2 & 3.3 \(\pm\) 2.2 & 3.2 \(\pm\) 1.6 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[h!]
+\centering
+\includegraphics[width=\linewidth]{figures/rq2_failure_cost.pdf}
+\caption{Failure cost of the cooperative strategies under random and targeted drone failure. Error bars are 95\% confidence intervals over 40 seeds}
+\label{fig:costapp}
+\end{figure}
+
+\begin{figure}[h!]
+\centering
+\includegraphics[width=0.55\linewidth]{figures/rq2_coordinator.pdf}
+\caption{Mission time of the centralized strategy with and without its station, compared with the decentralized strategy, which has no station. Error bars are 95\% confidence intervals over 40 seeds}
+\label{fig:coordinator}
+\end{figure}
+
+\begin{figure}[h!]
+\centering
+\includegraphics[width=\linewidth]{figures/harsh_failures.pdf}
+\caption{Second experiment: failure cost of the cooperative strategies against the number of failed drones, with an unlimited station. Error bars are 95\% confidence intervals over 40 seeds}
+\label{fig:harshfail}
+\end{figure}
+
+\begin{figure}[h!]
+\centering
+\includegraphics[width=\linewidth]{figures/communication.pdf}
+\caption{Data per nominal mission against swarm size, counted as point-to-point messages (left) and as broadcast transmissions (right), on a logarithmic scale}
+\label{fig:comm}
+\end{figure}
+
+\begin{figure}[h!]
+\centering
+\includegraphics[width=\linewidth]{figures/communication_range.pdf}
+\caption{Decentralized mission time and false re-auctions for each communication radius, nominal conditions}
+\label{fig:range}
+\end{figure}
+
+\clearpage
+\section{Sensitivity study}
+\label{app:sensitivity}
+
+Each variant changes one parameter from the frozen settings, with \(N = 10\), seeds 200--209, and decentralized allocation at \(R_c = 8\). Means \(\pm\) 95\% confidence half-widths over 10 seeds. Non-cooperative missions took 23.5 to 27.8 s, and their completion under targeted failure stayed between 92.5\% and 94\%.
+
+\begin{table}[h!]
+\centering
+\small
+\caption{Nominal mission time and targeted failure cost in the sensitivity variants}
+\label{tab:sensitivity}
+\begin{tabular}{lcccc}
+\toprule
+& \multicolumn{2}{c}{Mission time (s)} & \multicolumn{2}{c}{Failure cost (\%)} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}
+Variant & Centralized & Decentralized & Centralized & Decentralized \\
+\midrule
+Baseline & 13.24 \(\pm\) 0.48 & 14.10 \(\pm\) 0.38 & 7.2 \(\pm\) 9.2 & 0.0 \(\pm\) 3.1 \\
+Seek weight 0.75 & 13.96 \(\pm\) 0.58 & 14.37 \(\pm\) 0.32 & 1.3 \(\pm\) 4.6 & \(-0.6\) \(\pm\) 3.5 \\
+Seek weight 1.25 & 13.64 \(\pm\) 1.25 & 14.02 \(\pm\) 0.28 & 3.4 \(\pm\) 5.0 & 1.2 \(\pm\) 3.8 \\
+Sensing radius 1.0 & 15.04 \(\pm\) 0.64 & 17.30 \(\pm\) 1.20 & \(-1.6\) \(\pm\) 5.5 & \(-4.4\) \(\pm\) 5.7 \\
+Sensing radius 1.4 & 12.72 \(\pm\) 0.58 & 12.94 \(\pm\) 0.27 & 1.2 \(\pm\) 5.1 & 0.5 \(\pm\) 2.1 \\
+\(\sigma = 0.4\) & 11.64 \(\pm\) 0.28 & 12.68 \(\pm\) 0.36 & 2.3 \(\pm\) 4.1 & \(-1.8\) \(\pm\) 3.3 \\
+\(\sigma = 0.6\) & 15.72 \(\pm\) 1.21 & 16.72 \(\pm\) 0.45 & 9.4 \(\pm\) 8.3 & 1.1 \(\pm\) 3.6 \\
+Timeout 10 steps & 13.24 \(\pm\) 0.48 & 14.10 \(\pm\) 0.38 & 7.8 \(\pm\) 8.1 & 0.0 \(\pm\) 3.1 \\
+Timeout 25 steps & 13.24 \(\pm\) 0.48 & 14.10 \(\pm\) 0.38 & 4.2 \(\pm\) 7.0 & 0.0 \(\pm\) 3.1 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[h!]
+\centering
+\includegraphics[width=\linewidth]{figures/sensitivity.pdf}
+\caption{Nominal mission time and targeted failure cost for each sensitivity variant}
+\label{fig:sensitivity}
+\end{figure}
+

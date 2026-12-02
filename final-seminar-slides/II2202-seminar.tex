@@ -10,20 +10,12 @@
 \usetikzlibrary{arrows.meta}
 
 \definecolor{kthblue}{HTML}{004791}
-\definecolor{noteyellow}{HTML}{FFF4B3}
 \setbeamercolor{frametitle}{bg=kthblue}
 \setbeamercolor{progress bar}{fg=kthblue!60}
 \setbeamercolor{title separator}{fg=kthblue}
 \setbeamercolor{block title}{bg=kthblue!12}
 \setbeamercolor{block body}{bg=kthblue!4}
 \setbeamertemplate{itemize items}{\textbullet}
-
-% Yellow note for planned extensions
-\newcommand{\planned}[1]{%
-  \begin{tikzpicture}
-    \node[fill=noteyellow,draw=yellow!60!black,line width=0.4pt,inner sep=5pt,
-          text width=0.9\linewidth,font=\small,align=left] {#1};
-  \end{tikzpicture}}
 
 \title{Decentralized auction-based task allocation and resilience to drone failure in FPV swarms}
 \subtitle{II2202 final seminar}
@@ -140,7 +132,6 @@
       \end{itemize}
     \end{column}
   \end{columns}
-  \planned{\textbf{Planned for the final presentation:} 200 drones and 200 targets, after optimizing the decentralized message exchange (about 4 s per step today)}
 \end{frame}
 
 % ---------------------------------------------------------------------------
@@ -220,8 +211,6 @@
     \item \textbf{RQ2, drone loss:} H2 is not supported against centralized allocation, even with 40\% of the drones failing; completion is higher only against non-cooperative allocation
     \item \textbf{RQ2, coordination failures:} H2 is supported: when the coordinator is lost or out of range, decentralization pays off
   \end{itemize}
-  \vspace{0.6em}
-  \planned{\textbf{Note for this draft:} the 200-drone simulations may refine these answers}
 \end{frame}
 
 % ---------------------------------------------------------------------------
@@ -232,7 +221,7 @@
       \begin{itemize}
         \item Fair paired comparison, but results depend on our implementation choices
         \item 2D, small arena, lossless messages, no relaying to the station
-        \item Sensitivity: gap grows to 2.26 s with a smaller sensing radius; 10 seeds only
+        \item Sensitivity (10 seeds): centralized faster in every variant; failure-cost ranking opposite to the main experiment but inconclusive
       \end{itemize}
     \end{column}
     \begin{column}{0.5\textwidth}
@@ -247,15 +236,16 @@
 \end{frame}
 
 % ---------------------------------------------------------------------------
-\begin{frame}{Conclusion and next steps}
+\begin{frame}{Conclusion and future work}
   \begin{block}{Main finding}
     The benefit of decentralized allocation is its robustness to a lost or out-of-range coordinator, not a faster recovery from drone loss
   \end{block}
   \vspace{0.6em}
-  \textbf{Next steps for the final version}
+  \textbf{Future work}
   \begin{itemize}
-    \item Large-scale runs with 200 drones and 200 targets
-    \item Later: lossy links, relaying to the station, several tasks per drone
+    \item Lossy links and relaying to the station
+    \item Several tasks per drone
+    \item Experiments on hardware
   \end{itemize}
 \end{frame}
 

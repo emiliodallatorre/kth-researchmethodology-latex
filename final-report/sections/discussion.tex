@@ -1,0 +1,26 @@
+\section{Discussion}
+
+\subsection{Interpretation and answers to the research questions}
+
+\textbf{RQ1:} Our results show that whether the drones cooperate matters much more than how the cooperation is organized. Both cooperative strategies were 1.3 to 2.6 times faster than the non-cooperative baseline, because a fixed split cannot use the drones that finish early. Between the two cooperative strategies, the differences were statistically clear but small, about 1 s, and their direction depended on the swarm size. H1 is therefore supported only with 10 drones. A likely reason for the decentralized advantage with 5 and 20 drones is that the station plans only every 0.4 s, while a decentralized drone bids immediately.
+
+\textbf{RQ2, drone failures:} For the loss of drones, H2 is not supported against the centralized baseline, even with 40\% of the swarm failing. Both cooperative strategies completed every mission and lost only a few percent of mission time, and the centralized strategy lost slightly less. The station reassigns all idle drones jointly, while the decentralized survivors reassign quickly but greedily. The completion part of H2 is supported only against the non-cooperative baseline. Targeted failures were not worse than random ones, probably because the swarm is fully connected at \(R_c = 8\).
+
+\textbf{RQ2, coordination failures:} The coordinator failure and the limited station answer a different question, since they only affect the centralized strategy. When the station is lost, or cannot reach the area where the drones work, the centralized missions become up to 40\% or, with a short range, more than twice as long, while the decentralized auction keeps nearly the same mission time in every condition. H2 is therefore supported for failures of coordination, but not for the loss of individual drones: the benefit of decentralization lies in its robustness to a lost or out-of-range coordinator, not in a faster recovery from drone loss.
+
+This robustness costs 10 to 130 times more point-to-point data, and, contrary to our expectation in the research plan, the overhead was not bounded by the neighbor degree. It also goes against the view that centralized approaches have high communication demands \cite{dias2006}: our station only collects reports and sends assignments, while each decentralized drone forwards tables and leases to every neighbor.
+
+\subsection{Validity, limitations, and generalizability}
+
+The paired design, the shared noise seeds, and the same failed drone at the same mission milestone make the comparison fair within the simulation, but the results depend on our implementation choices, such as the heartbeat period, the lease length, and the centralized fallback. Distance is only a proxy for energy, and message volume is JSON size, not air time. Regarding statistical conclusion validity, we used rank-based ANOVA and Holm correction because most residuals were not normal. The small effects of the strategy on the failure cost (partial \(\eta^2 \leq 0.03\)) should not be over-interpreted. The main limitation concerns external validity. Our model is simplified: two-dimensional point masses, a small arena, instant and lossless messages, and one task per drone. The station range is a modelling choice, which is why we report four ranges; in our model, drones do not relay messages to the station, and relaying would extend its reach. With lossy links or relaying, the differences between the strategies could change in either direction.
+
+\subsection{Ethics, societal aspects, and sustainability}
+
+FPV drone swarms are a dual-use technology. They serve civilian missions such as inspection, environmental monitoring, and search and rescue, but FPV drones are also used in armed conflict, where resilience to drone loss is directly valuable. We limited the study to abstract coordination with civilian inspection-style tasks and did not model weapons or countermeasures; the targeted failure models the loss of an important drone, not an attack. We judge the risk of military transfer to be low, because the strategies are well known and the simulator lacks operational realism.
+
+The study involved no human participants or personal data, and its footprint was small: both experiments together took under an hour of computing, and no drones were flown or destroyed.
+
+\subsection{Implications and future work}
+
+For designers of small swarms, our results suggest that the main reason to choose decentralized allocation is the risk of losing the coordinator or its links, not the loss of individual drones. A coordinator that reliably reaches the swarm recovers from drone failures at least as well with much less communication; without one, a consensus-based auction keeps the mission running. Later work should add lossy links, relaying, and several tasks per drone, and use hardware.
+

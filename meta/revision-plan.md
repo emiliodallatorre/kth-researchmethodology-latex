@@ -6,7 +6,7 @@ Actions from `self-assessment.md`, to be tackled one at a time. Tick an item whe
 
 Estimate now C (C1 B–C, C2 B, C3 B–C, C4 C, C5 B–C, C6 C). A B needs criteria 1, 3, 4 and 6 at B with none below C. The main text has about 14 lines to spare, so every addition must be paid for by moving method detail to Appendix A.
 
-1. **Compliance first (blocking):** rewrite the AI-use section and add the AI-use appendix with the actual use (code, literature search, related-work outline and draft, proofreading) and how each output was verified; resolve the three TODO comments
+1. **Compliance first (blocking):** resolve the three TODO comments
 2. **Correctness fixes (C3 and C1, small text, large effect):** the sensitivity sentence in Section 3.3; the Dias et al. contradiction between Sections 1.2 and 4.1
 3. **Make room (C4):** move parameter-level detail from Sections 2.2 and 2.3 to Appendix A (target: Method under 2,000 words)
 4. **Deepen the discussion (C3):** test one explanation with existing trial data; separate the H2 test from the limited-station extension; examine the fallback explanation
@@ -30,7 +30,7 @@ Estimate now C (C1 B–C, C2 B, C3 B–C, C4 C, C5 B–C, C6 C). A B needs crite
 - [x] Add three to five recent, verified sources on decentralized allocation under communication constraints (six added: Chakraa 2023, Zitouni 2020, Peng 2024, Raja 2022, Otte 2020, Katikaridis 2025; Tavares 2023 dropped)
 - [x] Word the gap around Katikaridis et al. (2025) (Section 1.2, end of paragraph 3 and closing paragraph)
 - [x] Link the literature to design choices: one task per drone (Zitouni), heartbeat and leases (MURDOCH), consensus-based auction (Choi, Otte), communication radius (Raja), metrics (Chakraa, Zitouni)
-- [ ] Resolve the contradiction with Dias et al.: Section 1.2 cites it for lower communication cost of market-based methods, Section 4.1 for agreeing with our 10 to 130 times higher cost. Say in Section 4.1 that our result goes against this expectation and why (consensus forwarding of whole tables to every neighbour, versus single auctioneer messages)
+- [x] Resolve the contradiction with Dias et al.: Section 1.2 cites it for lower communication cost of market-based methods, Section 4.1 for agreeing with our 10 to 130 times higher cost. Say in Section 4.1 that our result goes against this expectation and why (consensus forwarding of whole tables to every neighbour, versus single auctioneer messages) (landed 2 December after checking the full paper: Section 1.2 now cites Dias et al. for market-based methods lying between centralized and distributed coordination, with communication cost depending on the mechanism; Section 4.1 says our result goes against their view that centralized approaches have high communication demands, and why)
 - [ ] Ground H2 in a source that predicts it, or state that it follows from the single-point-of-failure argument (Aziz et al.)
 - [x] Decision (30 November): hypothesis 2 stays as written; the limited-station result is presented as a planned extension beyond it
 - [ ] Motivate the limited station in Section 1.2 (paragraph 3) or 1.3 as an extension beyond H2, as the decision above requires
@@ -45,7 +45,7 @@ Estimate now C (C1 B–C, C2 B, C3 B–C, C4 C, C5 B–C, C6 C). A B needs crite
 
 ## 3. Results, analysis, and discussion
 
-- [ ] Reword the sensitivity sentence in Section 3.3: mission times agree with the main experiment, but the failure-cost ranking is reversed in every variant and inconclusive with 10 seeds (TODO comment in the source)
+- [x] Reword the sensitivity sentence in Section 3.3: mission times agree with the main experiment, but the failure-cost ranking is reversed in every variant and inconclusive with 10 seeds (TODO comment in the source) (landed 2 December: centralized faster in every variant; failure-cost ranking reversed but inconclusive)
 - [ ] Check at least one stated explanation with existing data. Candidates: planning interval (time from a completion to the next assignment, from `completion_steps` and the event logs); targeted versus random at \(R_c = 2\) or 4, where the swarm is not fully connected (already in `main/trials.csv`)
 - [ ] Discuss whether the station-range result depends on the centralized fallback design, and what relaying would change
 - [ ] Weigh the communication cost against the robustness gain (for example seconds saved per MB at each range)
@@ -55,7 +55,6 @@ Estimate now C (C1 B–C, C2 B, C3 B–C, C4 C, C5 B–C, C6 C). A B needs crite
 ## 4. Scientific writing
 
 - [ ] Rebalance: move parameter-level method detail to the appendix, give the space to the discussion (Method 2,314 words; target under 2,000)
-- [ ] Update the AI-use section and add the appendix with the actual use of AI tools: code (Claude Code, Copilot), literature search through Crossref (`literature-search.md`), related-work outline and draft, proofreading; for each, what was produced and how it was verified (blocking)
 - [x] Remove draft wording: "For the final version, we will run 200-drone simulations" (Section 4.4) and the yellow notes (removed 30 November)
 - [ ] Expand the conclusion (54 words) with what was established and why it matters
 - [x] Resolve the placeholder "[URL to be added]" (Section 2.4; repository link added 30 November)

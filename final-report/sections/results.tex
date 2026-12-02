@@ -1,0 +1,57 @@
+\section{Results}
+
+Sections 3.1 to 3.3 report the 2,400 trials of the main experiment, and Section 3.4 the 5,760 trials of the second experiment. In both, every planned failure was injected, and no drones collided. The localization error was about 0.14 units in every condition.
+
+\subsection{Efficiency under nominal conditions (RQ1)}
+
+Table~\ref{tab:rq1} shows the nominal mission times, and Figure~\ref{fig:rq1} in Appendix~\ref{app:supplementary} also shows the distances. The strategy, the swarm size, and their interaction all had a significant effect on mission time (strategy \(\times\) \(N\): \(F(4, 312) = 343\), \(p < 10^{-100}\), partial \(\eta^2 = 0.81\)). The non-cooperative strategy was the slowest at every swarm size (all Holm-corrected \(p < 10^{-6}\), with \(d \geq 2.4\) or \(r = 1\)), and its disadvantage grew with \(N\): with 20 drones it needed 38 s, against 15 to 16 s for the cooperative strategies.
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{Nominal mission time (s), mean \(\pm\) 95\% confidence half-width over 40 seeds}
+\label{tab:rq1}
+\begin{tabular}{lccccc}
+\toprule
+& & & \multicolumn{3}{c}{Decentralized} \\
+\cmidrule(lr){4-6}
+\(N\) & Non-cooperative & Centralized & \(R_c = 2\) & \(R_c = 4\) & \(R_c = 8\) \\
+\midrule
+5 & 17.57 \(\pm\) 0.32 & 13.79 \(\pm\) 0.33 & 14.45 \(\pm\) 0.23 & 12.91 \(\pm\) 0.20 & 12.91 \(\pm\) 0.19 \\
+10 & 24.50 \(\pm\) 0.89 & 13.45 \(\pm\) 0.24 & 14.90 \(\pm\) 0.21 & 14.06 \(\pm\) 0.17 & 14.06 \(\pm\) 0.17 \\
+20 & 37.93 \(\pm\) 2.25 & 15.81 \(\pm\) 0.72 & 15.45 \(\pm\) 0.17 & 14.68 \(\pm\) 0.23 & 14.62 \(\pm\) 0.19 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The comparison between the two cooperative strategies depended on the swarm size. The decentralized auction (\(R_c = 8\)) was faster with 5 drones (\(d = 0.79\), 95\% CI [0.51, 1.17], \(p_{\mathrm{Holm}} < 0.001\)) and with 20 drones (\(r = 0.47\), [0.17, 0.75], \(p_{\mathrm{Holm}} = 0.009\)), while the centralized strategy was faster with 10 drones (\(d = -0.55\), [\(-1.01\), \(-0.23\)], \(p_{\mathrm{Holm}} = 0.002\)). In absolute terms, these differences were at most about 1.2 s. The total distance followed the same pattern: with 20 drones, the decentralized swarm flew 512 units, the centralized swarm 539 units, and the non-cooperative swarm 833 units.
+
+The workload was less even under the decentralized auction (coefficient of variation 0.82 to 1.18, against 0.06 to 0.13 for the centralized strategy).
+
+\subsection{Resilience to drone and coordinator failure (RQ2)}
+
+Under random and targeted failures, both cooperative strategies localized every target in every trial. The non-cooperative strategy localized 85.5\% to 87.3\% of the targets with 5 drones, 93.0\% to 93.5\% with 10 drones, and 96.2\% to 96.9\% with 20 drones, because the remaining targets of the failed drone were never reassigned.
+
+Table~\ref{tab:rq2} in Appendix~\ref{app:supplementary} shows the failure costs of the cooperative strategies. Losing one drone after a third of the tasks increased the mission time by a few percent, with the largest mean increase being 7.3\%, and the cost decreased as the swarm grew (\(N\): \(F(2, 429) = 25.1\), \(p < 10^{-10}\), partial \(\eta^2 = 0.10\)). The strategy had a small but significant effect (\(F(1, 429) = 10.9\), \(p = 0.001\), partial \(\eta^2 = 0.025\)): the mean failure cost was 1.5\% for the centralized strategy and 3.7\% for the decentralized auction. Random and targeted failures did not differ (\(F(1, 429) = 0.11\), \(p = 0.75\)), and no interaction involving the strategy was significant (all \(p \geq 0.51\)).
+
+Recovery took 1.06 to 1.46 s in the centralized strategy and 0.66 to 1.48 s in the decentralized auction (Figure~\ref{fig:recovery}).
+
+The coordinator condition tests the fallback of the centralized strategy. Losing the coordinator slowed the centralized missions by 7\%, 30\%, and 33\% with 5, 10, and 20 drones (Figure~\ref{fig:coordinator} in Appendix~\ref{app:supplementary}): they took 14.81, 17.52, and 21.10 s, against 13.79, 13.45, and 15.81 s in the nominal runs (Holm-corrected \(p \leq 0.008\); \(r = 0.61\), \(r = 0.99\), and \(d = 1.11\)). All centralized missions still completed, because the drones continued with their own observations. The decentralized and non-cooperative strategies have no coordinator; as expected, these control runs were identical to their nominal runs.
+
+\subsection{Communication overhead, communication range, and sensitivity}
+
+The centralized strategy transmitted 0.06, 0.12, and 0.27 MB per nominal mission with 5, 10, and 20 drones. The decentralized auction at \(R_c = 8\) transmitted 0.68, 5.45, and 35.2 MB counted as point-to-point messages, and 0.18, 0.66, and 2.68 MB counted as broadcasts (Figure~\ref{fig:comm} in Appendix~\ref{app:supplementary}). Its point-to-point traffic grew roughly with the square of \(N\), because every drone forwards table updates and lease renewals to every neighbor. At \(R_c = 2\), the swarm split, and disconnected drones looked failed to each other, a known false positive of heartbeat monitoring \cite{dias2006}, which caused 15 to 80 false re-auctions per mission and missions about 1 s longer than at \(R_c = 4\) or 8 (Figure~\ref{fig:range}). In the sensitivity study (Appendix~\ref{app:sensitivity}, \(N = 10\), 10 seeds per variant), the centralized strategy was faster in every variant, as in the main experiment, by 0.2 to 1.0 s, or 2.26 s with a sensing radius of 1.0. The failure cost, however, was lower for the decentralized auction in every variant, the opposite of the main result; with intervals of up to \(\pm 9.2\)\% that overlap, this comparison is inconclusive.
+
+\subsection{Limited coordination and several failures (RQ2)}
+
+Figure~\ref{fig:harsh} shows the second experiment. With a station range of 25 units, which covers most of the target field, the centralized strategy performed as with an unlimited station. With a range of 20 or 15 units, the decentralized auction was faster at every swarm size (Holm-corrected \(p < 10^{-6}\); \(d = 1.45\) to 2.95, or \(r = 1\)): at range 20, by 3.1, 4.4, and 11.1 s with 5, 10, and 20 drones, so the gap grew with the swarm (variant \(\times\) \(N\): \(F(8, 546) = 65.2\), \(p < 10^{-70}\), partial \(\eta^2 = 0.49\)). With 40\% of the drones failing, the decentralized auction was 4.7 to 22.8 s faster than a station of range 20 or 15, while an unlimited station was about 0.6 s faster than the auction with 10 and 20 drones (\(p_{\mathrm{Holm}} \leq 0.022\)). Losing the station slowed the centralized missions by 7\% to 40\% at unlimited range or 25, and had no significant effect at 20 or 15.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.66\linewidth]{figures/harsh_station_range.pdf}
+\caption{Mission time against the range of the centralized station, without failures (top) and with 40\% of the drones failing (bottom). The dashed line and band show the decentralized auction (\(R_c = 8\)), which has no station. Error bars and band are 95\% confidence intervals over 40 seeds}
+\label{fig:harsh}
+\end{figure}
+
+With an unlimited station, more failures increased the failure cost of both cooperative strategies (\(F(2, 663) = 54.4\), \(p < 10^{-20}\), partial \(\eta^2 = 0.14\)), and the strategy did not change this trend (strategy \(\times\) failures: \(p = 0.57\)). The centralized strategy kept a small overall advantage (partial \(\eta^2 = 0.03\)), significant only with 20 drones and 40\% failing: 1.1\% against 11.7\% (\(p_{\mathrm{Holm}} = 0.003\); Figure~\ref{fig:harshfail} in Appendix~\ref{app:supplementary}). Both cooperative strategies completed every mission, against 78\% to 89\% of the targets for the non-cooperative strategy. Across all conditions of this experiment, the mission time of the decentralized auction stayed between 12.9 and 16.3 s, whereas that of the centralized strategy ranged from 13.5 to 39.1 s.
+

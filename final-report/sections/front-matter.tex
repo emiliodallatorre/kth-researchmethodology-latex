@@ -1,0 +1,12 @@
+\reporttitle{Decentralized auction-based task allocation and resilience to drone failure in FPV swarms}
+\unnumberedheading{Authors}
+Emilio Dalla Torre <emiliodt@kth.se>\par
+Andy Duly <duly@kth.se>\par
+\vspace{2pt}
+
+\unnumberedheading{Abstract}
+
+Small FPV drone swarms must keep completing their missions when drones fail. We used a test-driven Python simulation to compare non-cooperative, centralized, and decentralized auction-based task allocation in terms of mission efficiency (RQ1) and resilience to random, targeted, and coordinator failures (RQ2). In each mission, 5, 10, or 20 drones localize twice as many stationary targets with noisy sensing. We varied the strategy, the swarm size, the communication range, and the failure condition over 40 seeds, giving 2,400 paired trials, and ran a second experiment of 5,760 trials in which the centralized station had a limited range and up to 40\% of the drones failed. We analyzed the results with factorial aligned rank transform ANOVAs followed by Holm-corrected paired tests. Under nominal conditions, both cooperative strategies completed their missions in 13 to 16 s, against 18 to 38 s for the non-cooperative baseline, and centralized allocation was the fastest only with 10 drones. When one drone failed after a third of the tasks, both cooperative strategies still completed every mission, with the largest mean failure cost being 7.3\%, and the centralized strategy recovered slightly better (1.5\% against 3.7\% on average). When the coordinator failed, centralized missions took 7 to 33\% longer, while the decentralized auction, which has no coordinator, was unaffected. When the station could not reach the target field, the decentralized auction was faster at every swarm size, by up to 11 s without failures and up to 23 s with 40\% of the drones failing, while losing more drones alone did not favour it. In exchange, the decentralized auction transmitted 10 to 130 times more data. Our results show that the main benefit of decentralized allocation is its robustness to failures of coordination, a lost or out-of-range coordinator, rather than a faster recovery from the loss of individual drones.
+
+\newpage
+

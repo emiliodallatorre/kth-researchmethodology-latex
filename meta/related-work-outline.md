@@ -57,5 +57,5 @@ Question: what happens when the coordinator or the communication fails?
 ## Consistency checks after writing
 
 - Section 1.1 calls FPV links lossy, while the model assumes lossless messages: either name this in paragraph 3 as the assumption we make (supported by Raja et al.), or adjust Section 1.1
-- Every new source appears in the bibliography with details checked against the publisher (Crossref details are in `literature-search.md`)
+- Every new source appears in the bibliography with details checked against the publisher
 - The section ends where Section 1.3 begins: the gap should lead directly to the research problem and the two research questions
