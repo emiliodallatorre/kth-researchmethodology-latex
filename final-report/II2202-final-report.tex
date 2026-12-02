@@ -94,10 +94,6 @@ Small FPV swarms are limited in payload and computing power, and their communica
 
 \subsection{Theory and related work}
 
-% TODO: DRAFT WRITTEN WITH AN AI TOOL (30 November 2026). Before submission,
-% check every claim against the full papers (several were checked against the
-% abstracts only; see meta/literature-search.md).
-
 Our scenario builds on flocking models, in which neighboring aircraft keep their distance and match their velocities through local rules \cite{reynolds1987,olfatisaber2006,vasarhelyi2018}, and on cooperative localization, in which robots fuse noisy observations of a target \cite{roumeliotis2002}. These provide the setting of our study, not its object.
 
 The problem we study is multi-robot task allocation (MRTA). In the taxonomy of Gerkey and Matari{\'c}, our case has single-task robots and single-robot tasks, with assignments repeated as tasks are completed \cite{gerkey2004}. MRTA methods are commonly grouped into optimization-based, market-based, and behavior-based approaches \cite{chakraa2023}. Our centralized strategy is optimization-based, as it solves an assignment problem, and our decentralized strategy is market-based, while the non-cooperative baseline serves as a reference without coordination. The literature describes a trade-off between the first two: centralized optimization uses a global view to find good assignments, but depends on a single coordinator and on communication with every robot \cite{aziz2022}, whereas market-based methods give up some solution quality for lower computation and communication costs \cite{dias2006}. Assigning several tasks to each robot is NP-hard and is usually solved with heuristics \cite{zitouni2020}. We therefore let each drone hold one task at a time, so that the centralized strategy can solve each assignment exactly. Following common evaluations \cite{chakraa2023,zitouni2020}, we measure mission time, travelled distance, and communication.
