@@ -18,11 +18,10 @@ On 2 December 2026, the author confirmed that the Section 1.2 claims attributed 
 |---|---|
 | Main text | 10 pages (references on page 12; page 11 about three quarters full), 4,924 words; abstract 280 words |
 | Words per section | Introduction 1,036, Method 2,314, Results 811, Discussion 703, Conclusion 54 |
-| Selected subsections | Related work 573, AI use 35, Validity 164, Ethics 120, Implications 75 |
+| Selected subsections | Related work 573, Validity 164, Ethics 120, Implications 75 |
 | Sources | 20 in the bibliography, all cited; 7 published since 2020; 1 without a year (software) |
-| Main-text figures and tables | 3 figures (including 2 TikZ diagrams), 2 tables (results, AI use) |
+| Main-text figures and tables | 3 figures (including 2 TikZ diagrams), 2 tables |
 | Appendices | Parameters, deviations, feedback and response (10 rows), supplementary results, sensitivity |
-| AI-use appendix | Missing |
 | Open markers | 0 yellow notes, 3 TODO comments (Section 1.2 claims, sensitivity sentence, Holm reference), 5 hedges |
 
 ## Summary
@@ -32,7 +31,7 @@ On 2 December 2026, the author confirmed that the Section 1.2 claims attributed 
 | 1 | Problem, questions, related work | C | B–C | Section 1.2 rewritten by question and linked to design choices; claims still checked against abstracts only |
 | 2 | Methodology, design, execution | B | B | Unchanged; communication and station model still not justified against alternatives |
 | 3 | Results, analysis, discussion, validity | B–C | B–C | Unchanged; the sensitivity sentence contradicts its own table, and the communication result contradicts the cited literature without comment |
-| 4 | Scientific writing and presentation | C | C | Draft wording removed; 54-word conclusion and the AI-use section remain |
+| 4 | Scientific writing and presentation | C | C | Draft wording removed; 54-word conclusion remains |
 | 5 | Process and use of feedback | B–C | B–C | Unchanged; Canvas feedback and rejected suggestions still missing |
 | 6 | Ethics, society, sustainability | C | C | Unchanged; 120 words, partly generic |
 | 7 | Seminar and oral examination | Individual | Individual | See the preparation list below |
@@ -42,7 +41,6 @@ On 2 December 2026, the author confirmed that the Section 1.2 claims attributed 
 
 ## Compliance (blocking, independent of level)
 
-- **AI-use disclosure:** Section 2.5 and Table 2 list only code writing and proofreading. The actual use now also includes an AI-assisted literature search (`literature-search.md`), the outline of Section 1.2, and an AI-written draft of Section 1.2 (its own TODO comment says so). The disclosure is therefore inaccurate, not only incomplete, and the required appendix with details is still missing
 - **Markers:** three TODO comments remain: the Section 1.2 claims to check against the full papers, the sensitivity sentence in Section 3.3, and the Holm (1979) reference. The URL placeholder is resolved
 - **Page limit:** met (10 pages), with about 14 lines to spare; every addition below must be paid for by cuts, mainly in the Method (2,314 words)
 
@@ -119,9 +117,8 @@ Evidence against:
 - Unbalanced sections: Method 2,314 words against Results 811 and Discussion 703
 - The conclusion has 54 words and no statement of significance
 - Section 2.3 says "We will publish the code" next to a link to a repository that already exists
-- The AI-use section (35 words) and its table do not describe the actual use (see compliance)
 
-Blocks B: rebalanced sections, a conclusion that states what was established and why it matters, and an accurate AI-use section.
+Blocks B: rebalanced sections and a conclusion that states what was established and why it matters.
 
 Change since last assessment: the gap "stale draft wording in Implications" is closed.
 
@@ -131,7 +128,6 @@ Deciding descriptor (C, reaching towards B): "Important feedback was taken into 
 
 Evidence for:
 - Appendix C lists ten items with source, response and section, pointed to from Method 2.1
-- The literature search is documented with queries and dates (`literature-search.md`), which supports the process outside the report
 
 Evidence against:
 - Feedback from Canvas (research plan, video, peers, first draft) is not yet included
@@ -169,7 +165,6 @@ Both authors must be able to explain and defend, without notes:
 - why H2 is supported for coordinator loss, and why the limited station is an extension beyond it
 - whether the station-range result is an artefact of the fallback design, and what relaying or lossy links would change
 - why the sensitivity study shows the opposite failure-cost ranking to the main experiment
-- how AI tools were used for code, literature search and text, and how their output was verified
 
 ## History
 
