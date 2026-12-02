@@ -9,3 +9,7 @@ Page limit: The main report should be at most 10 pages, excluding the cover page
 Note: At this deadline, it is common that groups are not finished with generating and analyzing their results. Hence, the most important component of this first draft is the Method description (including theory, discussion about the choice of method, selection of participants, or other sources of data).
 
 In addition to submitting your report draft, you should also prepare a first draft of your presentation slides to the final seminar. See the assignment Final seminar for the suggested template. There is no need to record a video at this stage, but just attach your slides to get feedback on them from the mentor teacher.
+
+## LaTeX source
+
+The main file is `II2202-final-report.tex`, and the bibliography database is `references.bib`. Build from the `final-report` directory with LuaLaTeX, run BibTeX on the main file's auxiliary output, then run LuaLaTeX twice more to resolve references and citations.

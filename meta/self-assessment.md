@@ -4,6 +4,8 @@ Assessment of `final-report/II2202-final-report.tex` against the criteria in `gr
 
 The report source was split into separate files on 2 December 2026 without changing its content. This structural revision does not address the rubric issues below; pagination has not been rechecked.
 
+On 2 December 2026, the bibliography was migrated to BibTeX using the same sources and citation keys. The assessment and page metrics below predate that change; pagination has not been rechecked.
+
 - **Date:** 30 November 2026
 - **Commit:** `8e8d757` on branch `fix/grading-fixes`
 - **Previous assessment:** 30 November 2026, commit `1467962`
