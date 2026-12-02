@@ -2,6 +2,8 @@
 
 Assessment of `final-report/II2202-final-report.tex` against the criteria in `grading-rubric.md`, made with the `assess-report` skill. The levels are our own estimates to guide revision, not predicted grades; the mentor grades.
 
+The report source was split into separate files on 2 December 2026 without changing its content. This structural revision does not address the rubric issues below; pagination has not been rechecked.
+
 - **Date:** 30 November 2026
 - **Commit:** `8e8d757` on branch `fix/grading-fixes`
 - **Previous assessment:** 30 November 2026, commit `1467962`
