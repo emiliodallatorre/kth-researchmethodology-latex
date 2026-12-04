@@ -26,7 +26,18 @@
 
 \begin{document}
 
-\maketitle
+% Title slide background: photo darkened toward the left (where the text sits) so the title
+% stays readable. Source: https://miro.medium.com/v2/1*weOPRHBEWQczCSvbtVUUpA.png
+{
+  \usebackgroundtemplate{\includegraphics[width=\paperwidth,height=\paperheight]{figures/title-background.jpg}}
+  \setbeamercolor{title}{fg=white}
+  \setbeamercolor{subtitle}{fg=white!85!kthblue}
+  \setbeamercolor{author}{fg=white}
+  \setbeamercolor{date}{fg=white}
+  \setbeamercolor{institute}{fg=white!80}
+  \setbeamercolor{title separator}{fg=white!70}
+  \maketitle
+}
 
 % ---------------------------------------------------------------------------
 \begin{frame}{Problem: why it matters}
