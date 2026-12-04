@@ -4,6 +4,7 @@
 \usetheme[progressbar=frametitle,numbering=fraction]{metropolis}
 \usepackage[default]{sourcesanspro}
 \usepackage{amsmath}
+\usepackage{appendixnumberbeamer}
 \usepackage{booktabs}
 \usepackage{graphicx}
 \usepackage{tikz}
@@ -64,19 +65,19 @@
 \end{frame}
 
 % ---------------------------------------------------------------------------
-\section{Method}
-
-\begin{frame}{A controlled, paired simulation experiment}
+\begin{frame}{Method: setup and strategies}
   \begin{columns}[c]
-    \begin{column}{0.47\textwidth}
+    \begin{column}{0.52\textwidth}
+      \small
       \begin{itemize}
-        \item No drones, and no benefit in destroying working ones to test an algorithm
-        \item 2D point-mass dynamics with flocking, built on an open-source simulator
-        \item \(N\) drones localize \(K = 2N\) targets with noisy sensing
-        \item Same seed \(\Rightarrow\) same start, noise seeds, and failed drone for all strategies
+        \item Paired 2D simulation: no hardware needed, and no drones destroyed to test an algorithm
+        \item \(N\) drones localize \(K = 2N\) targets with noisy sensing; the same seed gives the same start, noise, and failed drone for all strategies
+        \item \textbf{Non-cooperative:} targets split evenly at the start; no messages and no recovery
+        \item \textbf{Centralized:} a station solves a linear assignment every 0.4 s and reassigns the task of a drone silent for 1.2 s
+        \item \textbf{Decentralized auction:} drones bid and agree with their neighbors on one winner per task; survivors outbid a failed drone or wait for its lease to expire
       \end{itemize}
     \end{column}
-    \begin{column}{0.51\textwidth}
+    \begin{column}{0.46\textwidth}
       \centering
       \resizebox{\linewidth}{!}{\input{scenario.tex}}
 
@@ -87,39 +88,18 @@
 \end{frame}
 
 % ---------------------------------------------------------------------------
-\begin{frame}{Three allocation strategies}
-  \begin{itemize}
-    \item \textbf{Non-cooperative:} targets split evenly at the start; no messages and no recovery
-    \item \textbf{Centralized:} a station receives reports every 0.4 s, solves a linear assignment problem, and reassigns the task of a drone silent for 1.2 s
-    \item \textbf{Decentralized consensus-based auction:} drones bid on their cheapest task, agree on one winner per task by exchanging tables with their neighbors, and take over a failed drone's task by outbidding it or when its lease expires
-  \end{itemize}
-  \vspace{0.6em}
-  Both cooperative strategies use the same battery-weighted cost and hold one task per drone
-\end{frame}
-
-% ---------------------------------------------------------------------------
-\begin{frame}{Failures and recovery}
-  \begin{itemize}
-    \item \textbf{Random} or \textbf{targeted} (most connected) drone fails once a third of the targets are localized, the same milestone for every strategy, so it always interrupts work in progress
-    \item \textbf{Coordinator} failure tests the centralized fallback; the other strategies are unchanged controls
-  \end{itemize}
-  \vspace{0.3em}
-  \centering
-  \resizebox{0.72\linewidth}{!}{\input{recovery.tex}}
-\end{frame}
-
-% ---------------------------------------------------------------------------
-\begin{frame}{Experiment and analysis}
+\begin{frame}{Method: failures, experiment, and analysis}
   \small
+  \textbf{Failures:} a \textbf{random} or \textbf{targeted} (most connected) drone fails once a third of the targets are localized; \textbf{coordinator} failure tests the centralized fallback
+
+  \vspace{0.6em}
   \begin{columns}[T]
     \begin{column}{0.5\textwidth}
       \textbf{Design}
       \begin{itemize}
         \item 3 strategies, decentralized at \(R_c \in \{2, 4, 8\}\)
-        \item \(N \in \{5, 10, 20\}\)
-        \item 4 failure conditions, 40 seeds
-        \item Main experiment: 2,400 paired trials
-        \item Second experiment: station range limited to 25, 20, or 15 units, and 20\% or 40\% of the drones failing: 5,760 trials
+        \item \(N \in \{5, 10, 20\}\), 4 failure conditions, 40 seeds: 2,400 paired trials
+        \item Second experiment: station range 25, 20, or 15 units, and 20\% or 40\% of the drones failing: 5,760 trials
       \end{itemize}
     \end{column}
     \begin{column}{0.5\textwidth}
@@ -128,93 +108,85 @@
         \item Factorial aligned rank transform ANOVA, seed as a random effect
         \item Holm-corrected paired tests with effect sizes
         \item Second-experiment analyses fixed before running it
-        \item Test-first code, 188 tests in CI, Numba kernels
       \end{itemize}
     \end{column}
   \end{columns}
 \end{frame}
 
 % ---------------------------------------------------------------------------
-\section{Results}
-
 \begin{frame}{RQ1: cooperation matters more than its organization}
-  \centering
-  \includegraphics[width=0.82\linewidth]{figures/rq1_efficiency.pdf}
+  \begin{columns}[c]
+    \begin{column}{0.5\textwidth}
+      \centering
+      \includegraphics[width=\linewidth]{figures/rq1_efficiency.pdf}
+    \end{column}
+    \begin{column}{0.5\textwidth}
+      \centering
+      \includegraphics[width=\linewidth]{figures/communication.pdf}
+    \end{column}
+  \end{columns}
+  \small
   \begin{itemize}
     \item Non-cooperative is slowest at every size (38 s against 15--16 s with 20 drones)
     \item Decentralized is faster with 5 and 20 drones, centralized with 10 drones; differences \(\leq\) 1.2 s
+    \item The price: decentralized sends 10 to 130 times more point-to-point data; \(R_c = 2\) saves traffic but splits the swarm
   \end{itemize}
 \end{frame}
 
 % ---------------------------------------------------------------------------
 \begin{frame}{RQ2: losing one drone costs only a few percent}
   \centering
-  \includegraphics[width=0.72\linewidth]{figures/rq2_failure_cost.pdf}
+  \includegraphics[width=0.66\linewidth]{figures/rq2_failure_cost.pdf}
+  \small
   \begin{itemize}
     \item Both cooperative strategies complete every mission; non-cooperative completes 85--97\% of the targets
     \item Largest mean increase 7.3\%; centralized 1.5\% against decentralized 3.7\% on average (\(p = 0.001\))
+    \item More drone failures alone (up to 40\%) do not favour decentralization
   \end{itemize}
 \end{frame}
 
 % ---------------------------------------------------------------------------
-\begin{frame}{RQ2: losing the coordinator}
+\begin{frame}{RQ2: losing or out of reach of the coordinator}
   \begin{columns}[c]
-    \begin{column}{0.5\textwidth}
+    \begin{column}{0.36\textwidth}
       \centering
       \includegraphics[width=\linewidth]{figures/rq2_coordinator.pdf}
     \end{column}
-    \begin{column}{0.48\textwidth}
-      \begin{itemize}
-        \item Centralized missions take 7\%, 30\%, and 33\% longer with 5, 10, and 20 drones
-        \item The fallback still completes every mission
-        \item The decentralized auction has no coordinator to lose
-      \end{itemize}
-    \end{column}
-  \end{columns}
-\end{frame}
-
-% ---------------------------------------------------------------------------
-\begin{frame}{RQ2: when the station cannot reach the drones}
-  \begin{columns}[c]
-    \begin{column}{0.68\textwidth}
+    \begin{column}{0.62\textwidth}
       \centering
-      \includegraphics[width=\linewidth,height=0.8\textheight,keepaspectratio]{figures/harsh_station_range.pdf}
-    \end{column}
-    \begin{column}{0.31\textwidth}
-      \footnotesize
-      \begin{itemize}
-        \item Range 25 covers the targets: as good as unlimited
-        \item Range 20 or 15: decentralized faster at every size, by up to 11 s, or 23 s with 40\% failing
-        \item Decentralized stays at 12.9--16.3 s in every condition; centralized spans 13.5--39.1 s
-        \item More drone failures alone do not favour decentralization
-      \end{itemize}
+      \includegraphics[width=\linewidth,height=0.5\textheight,keepaspectratio]{figures/harsh_station_range.pdf}
     \end{column}
   \end{columns}
-\end{frame}
-
-% ---------------------------------------------------------------------------
-\begin{frame}{The price of decentralization: communication}
-  \centering
-  \includegraphics[width=0.82\linewidth]{figures/communication.pdf}
+  \small
   \begin{itemize}
-    \item 10 to 130 times more point-to-point data than centralized
-    \item A short range (\(R_c = 2\)) saves traffic but splits the swarm, causing false re-auctions
+    \item Coordinator lost: centralized missions take 7\%, 30\%, and 33\% longer with 5, 10, and 20 drones, but still complete
+    \item Station range 20 or 15: decentralized faster at every size, by up to 11 s, or 23 s with 40\% failing; range 25 is as good as unlimited
+    \item Decentralized stays at 12.9--16.3 s in every condition; centralized spans 13.5--39.1 s
   \end{itemize}
 \end{frame}
 
 % ---------------------------------------------------------------------------
-\section{Discussion}
-
-\begin{frame}{Answers to the research questions}
+\begin{frame}{Conclusion and future work}
+  \begin{block}{Main finding}
+    The benefit of decentralized allocation is its robustness to a lost or out-of-range coordinator, not a faster recovery from drone loss
+  \end{block}
+  \small
   \begin{itemize}
-    \item \textbf{RQ1:} H1 is supported only with 10 drones; both cooperative strategies are 1.3 to 2.6 times faster than non-cooperative allocation
-    \item \textbf{RQ2, drone loss:} H2 is not supported against centralized allocation, even with 40\% of the drones failing; completion is higher only against non-cooperative allocation
-    \item \textbf{RQ2, coordination failures:} H2 is supported: when the coordinator is lost or out of range, decentralization pays off
+    \item \textbf{H1} supported only with 10 drones; both cooperative strategies are 1.3 to 2.6 times faster than non-cooperative allocation
+    \item \textbf{H2} not supported for drone loss against centralized allocation, even with 40\% failing; supported when the coordinator is lost or out of range
   \end{itemize}
+  \vspace{0.3em}
+  \textbf{Future work:} lossy links and relaying to the station, several tasks per drone, experiments on hardware
+\end{frame}
+
+\begin{frame}[standout]
+  Questions?
 \end{frame}
 
 % ---------------------------------------------------------------------------
-\begin{frame}{Validity, limitations, and ethics}
+\appendix
+
+\begin{frame}{Backup: validity, limitations, and ethics}
   \begin{columns}[T]
     \begin{column}{0.5\textwidth}
       \textbf{Validity and limitations}
@@ -222,6 +194,7 @@
         \item Fair paired comparison, but results depend on our implementation choices
         \item 2D, small arena, lossless messages, no relaying to the station
         \item Sensitivity (10 seeds): centralized faster in every variant; failure-cost ranking opposite to the main experiment but inconclusive
+        \item Test-first code, 188 tests in CI
       \end{itemize}
     \end{column}
     \begin{column}{0.5\textwidth}
@@ -236,21 +209,9 @@
 \end{frame}
 
 % ---------------------------------------------------------------------------
-\begin{frame}{Conclusion and future work}
-  \begin{block}{Main finding}
-    The benefit of decentralized allocation is its robustness to a lost or out-of-range coordinator, not a faster recovery from drone loss
-  \end{block}
-  \vspace{0.6em}
-  \textbf{Future work}
-  \begin{itemize}
-    \item Lossy links and relaying to the station
-    \item Several tasks per drone
-    \item Experiments on hardware
-  \end{itemize}
-\end{frame}
-
-\begin{frame}[standout]
-  Questions?
+\begin{frame}{Backup: recovery after a drone failure}
+  \centering
+  \resizebox{0.8\linewidth}{!}{\input{recovery.tex}}
 \end{frame}
 
 \end{document}
