@@ -78,21 +78,21 @@
 % ---------------------------------------------------------------------------
 \begin{frame}{Method: setup and strategies}
   \begin{columns}[c]
-    \begin{column}{0.52\textwidth}
+    \begin{column}{0.58\textwidth}
       \small
       \begin{itemize}
-        \item 2D simulation, so no drones are destroyed: \(N\) drones localize \(K = 2N\) targets with noisy sensing; paired seeds give every strategy the same start, noise, and failed drone
+        \item 2D simulation, so no drones are destroyed: \(N\) drones localize \(K = 2N\) targets; paired seeds give every strategy the same start, noise, and failed drone
         \item \textbf{Non-cooperative:} even split at the start; no messages, no recovery
-        \item \textbf{Centralized:} a station reassigns every 0.4 s and takes over the task of a drone silent for 1.2 s
-        \item \textbf{Decentralized auction:} neighbors agree on one winner per task [3]; survivors outbid a failed drone or wait for its lease to expire
+        \item \textbf{Centralized:} a station reassigns every 0.4 s and frees the task of a drone silent for 1.2 s
+        \item \textbf{Decentralized auction:} neighbors agree on one winner per task [3]; a failed drone loses its task when outbid or when its lease expires
       \end{itemize}
     \end{column}
-    \begin{column}{0.46\textwidth}
+    \begin{column}{0.40\textwidth}
       \centering
       \resizebox{\linewidth}{!}{\input{scenario.tex}}
 
       \vspace{0.3em}
-      {\scriptsize Seed 0 with \(N = 10\), to scale: sensing radius \(R_s\) (solid) and communication radii \(R_c\) (dashed)}
+      {\scriptsize Seed 0 with \(N = 10\), to scale: sensing radius \(R_s\) (solid) and communication radii \(R_c\)\footnote[frame]{Communication radius: drones closer than \(R_c\) units exchange messages directly} (dashed)}
     \end{column}
   \end{columns}
 \end{frame}
