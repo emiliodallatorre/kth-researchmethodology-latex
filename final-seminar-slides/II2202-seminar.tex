@@ -5,6 +5,7 @@
 \usepackage[default]{sourcesanspro}
 \usepackage{amsmath}
 \usepackage{appendixnumberbeamer}
+\usepackage{multimedia}
 \usepackage{booktabs}
 \usepackage{graphicx}
 \usepackage{tikz}
@@ -119,6 +120,29 @@
         \item Holm-corrected paired tests with effect sizes
         \item Second-experiment analyses fixed before running it
       \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+% Optional: skip if short on time. The video plays inside the slide with pdfpc or Okular;
+% it must stay at videos/ next to the PDF.
+\begin{frame}{Method: one trial, three strategies}
+  \begin{columns}[c]
+    \begin{column}{0.5\textwidth}
+      \centering
+      \movie[width=6.8cm,height=5.1cm,poster,showcontrols]{\includegraphics[width=6.8cm,height=5.1cm]{figures/strategies-comparison-poster.jpg}}{videos/strategies-comparison.mp4}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \small
+      \begin{itemize}
+        \item Seed 0, 10 drones; the most connected drone fails after a third of the targets
+        \item \textbf{Non-cooperative:} its target is never reassigned (19 of 20 localized)
+        \item \textbf{Centralized:} reassigned after 1.12 s; done in 13.2 s
+        \item \textbf{Decentralized (\(R_c = 8\)):} reclaimed after 1.52 s; done in 15.7 s
+      \end{itemize}
+      \vspace{0.3em}
+      {\scriptsize Shared simulated clock, 1.5\(\times\) speed. Fallback: \href{run:videos/strategies-comparison.mp4}{open the video file}}
     \end{column}
   \end{columns}
 \end{frame}
