@@ -22,7 +22,7 @@
 \subtitle{II2202 final seminar}
 \author{Emilio Dalla Torre \and Andy Duly}
 \institute{KTH Royal Institute of Technology}
-\date{Autumn 2026}
+\date{5 December 2026}
 
 \begin{document}
 
@@ -31,10 +31,10 @@
 % ---------------------------------------------------------------------------
 \begin{frame}{Problem: why it matters}
   \begin{itemize}
-    \item Swarms of small FPV drones can cover large areas and continue when single drones are lost
+    \item Swarms of small first-person-view (FPV) drones can cover large areas and continue when single drones are lost
     \item The swarm must divide the targets among its drones and recover when a drone fails
-    \item \textbf{Centralized allocation:} good assignments from a global view, but a single point of failure
-    \item \textbf{Decentralized auctions:} no coordinator, but possibly worse assignments and more messages
+    \item \textbf{Centralized allocation:} good assignments from a global view, but a single point of failure [1]
+    \item \textbf{Decentralized auctions:} no coordinator, but possibly worse assignments and more messages [2, 3]
   \end{itemize}
   \vspace{0.6em}
   \begin{block}{Gap}
@@ -73,7 +73,7 @@
         \item 2D simulation, so no drones are destroyed: \(N\) drones localize \(K = 2N\) targets with noisy sensing; paired seeds give every strategy the same start, noise, and failed drone
         \item \textbf{Non-cooperative:} even split at the start; no messages, no recovery
         \item \textbf{Centralized:} a station reassigns every 0.4 s and takes over the task of a drone silent for 1.2 s
-        \item \textbf{Decentralized auction:} neighbors agree on one winner per task; survivors outbid a failed drone or wait for its lease to expire
+        \item \textbf{Decentralized auction:} neighbors agree on one winner per task [3]; survivors outbid a failed drone or wait for its lease to expire
       \end{itemize}
     \end{column}
     \begin{column}{0.46\textwidth}
@@ -127,7 +127,7 @@
   \small
   \begin{itemize}
     \item Non-cooperative is slowest at every size (38 s against 15--16 s with 20 drones)
-    \item Decentralized is faster with 5 and 20 drones, centralized with 10 drones; differences \(\leq\) 1.2 s
+    \item \textbf{H1 partly supported:} centralized is faster only with 10 drones, decentralized with 5 and 20; differences \(\leq\) 1.2 s
     \item The price: decentralized sends 10 to 130 times more point-to-point data; \(R_c = 2\) saves traffic but splits the swarm
   \end{itemize}
 \end{frame}
@@ -138,8 +138,8 @@
   \includegraphics[width=0.66\linewidth]{figures/rq2_failure_cost.pdf}
   \small
   \begin{itemize}
+    \item \textbf{H2 not supported against centralized:} its failure cost is 1.5\% against 3.7\% for decentralized on average (\(p = 0.001\)); largest mean increase 7.3\%
     \item Both cooperative strategies complete every mission; non-cooperative completes 85--97\% of the targets
-    \item Largest mean increase 7.3\%; centralized 1.5\% against decentralized 3.7\% on average (\(p = 0.001\))
     \item More drone failures alone (up to 40\%) do not favour decentralization
   \end{itemize}
 \end{frame}
@@ -158,7 +158,7 @@
   \end{columns}
   \small
   \begin{itemize}
-    \item Coordinator lost: centralized missions take 7\%, 30\%, and 33\% longer with 5, 10, and 20 drones, but still complete
+    \item \textbf{H2 supported for coordination failures.} Coordinator lost: centralized missions take 7\%, 30\%, and 33\% longer with 5, 10, and 20 drones, but still complete
     \item Station range 20 or 15: decentralized faster at every size, by up to 11 s, or 23 s with 40\% failing; range 25 is as good as unlimited
     \item Decentralized stays at 12.9--16.3 s in every condition; centralized spans 13.5--39.1 s
   \end{itemize}
@@ -171,11 +171,14 @@
   \end{block}
   \small
   \begin{itemize}
-    \item \textbf{H1} supported only with 10 drones; both cooperative strategies are 1.3 to 2.6 times faster than non-cooperative allocation
-    \item \textbf{H2} not supported for drone loss against centralized allocation, even with 40\% failing; supported when the coordinator is lost or out of range
+    \item \textbf{H1} supported only with 10 drones; cooperation makes missions 1.3 to 2.6 times faster
+    \item \textbf{H2} not supported for drone loss, even with 40\% failing; supported for coordination failures
   \end{itemize}
   \vspace{0.3em}
-  \textbf{Future work:} lossy links and relaying to the station, several tasks per drone, experiments on hardware
+  \textbf{Limitations:} 2D point masses, instant and lossless messages, no relaying to the station, one task per drone
+
+  \vspace{0.3em}
+  \textbf{Future work:} lossy links, which change how auctions compare [4], relaying to the station, several tasks per drone, experiments on hardware
 \end{frame}
 
 \begin{frame}[standout]
@@ -207,7 +210,7 @@
     \begin{column}{0.54\textwidth}
       \small
       \begin{itemize}
-        \item Built on the open-source \texttt{swarm-drone-sim}, pinned and unmodified
+        \item Built on \texttt{swarm-drone-sim} [5], pinned and unmodified
         \item 2D point masses, \(v_{\max} = 2.5\) units/s, damped seek plus separation, alignment, and cohesion; a safety layer keeps drones apart
         \item \(N\) drones on a jittered lattice, \(K = 2N\) fixed targets 20 units away
         \item Within \(R_s = 1.2\): one fix per step, noise \(\sigma = 0.5\); a task is done after 25 fused fixes (uncertainty 0.1)
@@ -289,6 +292,18 @@
 \begin{frame}{Backup: recovery after a drone failure}
   \centering
   \resizebox{0.8\linewidth}{!}{\input{recovery.tex}}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+\begin{frame}{References}
+  \scriptsize
+  \begin{enumerate}
+    \item[{[1]}] H. Aziz, A. Pal, A. Pourmiri, F. Ramezani, and B. Sims, ``Task allocation using a team of robots,'' \emph{Current Robotics Reports}, 2022. doi: 10.1007/s43154-022-00087-4
+    \item[{[2]}] M. B. Dias, R. Zlot, N. Kalra, and A. Stentz, ``Market-based multirobot coordination: A survey and analysis,'' \emph{Proceedings of the IEEE}, vol. 94, no. 7, pp. 1257--1270, 2006. doi: 10.1109/JPROC.2006.876939
+    \item[{[3]}] H.-L. Choi, L. Brunet, and J. P. How, ``Consensus-based decentralized auctions for robust task allocation,'' \emph{IEEE Transactions on Robotics}, 2009. doi: 10.1109/TRO.2009.2022423
+    \item[{[4]}] M. Otte, M. Kuhlman, and D. Sofge, ``Auctions for multi-robot task allocation in communication limited environments,'' \emph{Autonomous Robots}, 2020. doi: 10.1007/s10514-019-09828-5
+    \item[{[5]}] E. Çalık, ``swarm-drone-sim: Deterministic 2D drone swarm simulator,'' GitHub repository, commit f15e73d, accessed November 2026. \url{https://github.com/EmirhanCalik/swarm-drone-sim}
+  \end{enumerate}
 \end{frame}
 
 \end{document}
