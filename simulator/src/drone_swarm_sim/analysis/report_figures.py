@@ -6,7 +6,8 @@ Usage, from ``simulator/``::
         --main results/main/trials.csv --sensitivity results/sensitivity --output results/report-figures
 
 Each figure is written as PDF (for LaTeX) and PNG. Intervals are 95% t intervals of the mean
-over seeds. Mission time, distance and failure cost use only completed missions; the
+over seeds. Swarm size is discrete, so means are drawn as markers with error bars and are not
+joined by lines. Mission time, distance and failure cost use only completed missions; the
 matched-seed analysis in ``analysis/`` is the reference for inference.
 """
 
@@ -85,7 +86,8 @@ def _plot_by_size(axis, data: pd.DataFrame, metric: str, strategies: tuple[str, 
         summary = summarize(_variant(data, strategy), metric, ["N"]).set_index("N").reindex(sizes)
         x = np.log2(sizes) + offset
         axis.errorbar(x, summary["mean"] * scale, yerr=summary["ci"] * scale, color=COLORS[strategy],
-                      marker=MARKERS[strategy], capsize=3, elinewidth=1.2, label=LABELS[strategy])
+                      marker=MARKERS[strategy], linestyle="none", capsize=3, elinewidth=1.2,
+                      label=LABELS[strategy])
         if label_ends:
             axis.annotate(LABELS[strategy].split(" (")[0], (x[-1], summary["mean"].iloc[-1] * scale),
                           xytext=(6, 0), textcoords="offset points", va="center", fontsize=8, color=TEXT)
@@ -180,15 +182,15 @@ def figure_communication(data: pd.DataFrame, output: Path) -> pd.DataFrame:
                                             ("M_comm_transmission_bytes", "Broadcast transmissions"))):
         nominal[f"{column}_mb"] = nominal[column] / 1e6
         series = [("centralized", None)] + [("decentralized", radius) for radius in (2.0, 4.0, 8.0)]
-        for strategy, radius in series:
+        for offset, (strategy, radius) in zip(np.linspace(-0.09, 0.09, len(series)), series):
             subset = (nominal[nominal["strategy"] == strategy] if radius is None
                       else nominal[(nominal["strategy"] == strategy) & (nominal["R_c"] == radius)])
             summary = summarize(subset, f"{column}_mb", ["N"]).set_index("N").reindex(sizes)
             color = COLORS[strategy] if radius is None else RADIUS_COLORS[radius]
             marker = MARKERS[strategy] if radius is None else RADIUS_MARKERS[radius]
             label = "Centralized" if radius is None else f"Decentralized, $R_c={radius:g}$"
-            axis.errorbar(np.log2(sizes), summary["mean"], yerr=summary["ci"], color=color,
-                          marker=marker, capsize=3, elinewidth=1.2, label=label)
+            axis.errorbar(np.log2(sizes) + offset, summary["mean"], yerr=summary["ci"], color=color,
+                          marker=marker, linestyle="none", capsize=3, elinewidth=1.2, label=label)
             rows.append(summary.assign(strategy=strategy, R_c=radius, measure=column).reset_index())
         axis.set_yscale("log")
         axis.set_xticks(np.log2(sizes), [str(size) for size in sizes])
@@ -212,8 +214,8 @@ def figure_range(data: pd.DataFrame, output: Path) -> pd.DataFrame:
         for offset, radius in zip((-0.06, 0, 0.06), (2.0, 4.0, 8.0)):
             summary = summarize(nominal[nominal["R_c"] == radius], column, ["N"]).set_index("N").reindex(sizes)
             axis.errorbar(np.log2(sizes) + offset, summary["mean"], yerr=summary["ci"],
-                          color=RADIUS_COLORS[radius], marker=RADIUS_MARKERS[radius], capsize=3,
-                          elinewidth=1.2, label=f"$R_c={radius:g}$")
+                          color=RADIUS_COLORS[radius], marker=RADIUS_MARKERS[radius], linestyle="none",
+                          capsize=3, elinewidth=1.2, label=f"$R_c={radius:g}$")
             rows.append(summary.assign(R_c=radius, metric=column).reset_index())
         axis.set_xticks(np.log2(sizes), [str(size) for size in sizes])
         axis.set(title=title, xlabel="Swarm size $N$ (drones)", ylabel=ylabel)
