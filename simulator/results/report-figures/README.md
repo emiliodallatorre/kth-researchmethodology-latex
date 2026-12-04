@@ -6,7 +6,7 @@ Built from `../main/trials.csv` and `../sensitivity/` with:
 uv run python -m drone_swarm_sim.analysis.report_figures --main results/main/trials.csv --sensitivity results/sensitivity --output results/report-figures
 ```
 
-Each figure is available as PDF (for LaTeX) and PNG, with the plotted values in a CSV of the same name. Error bars are 95% t intervals of the mean over seeds (40 in the main batch, 10 in the sensitivity batches). Mission time, distance and failure cost use completed missions only; decentralized results are at the reference radius `R_c = 8` unless stated.
+Each figure is available as PDF (for LaTeX) and PNG, with the plotted values in a CSV of the same name. Means are drawn as markers, not joined by lines, because swarm size is discrete. Error bars are 95% t intervals of the mean over seeds (40 in the main batch, 10 in the sensitivity batches). Mission time, distance and failure cost use completed missions only; decentralized results are at the reference radius `R_c = 8` unless stated.
 
 | Figure | Content | Research question |
 |---|---|---|

@@ -2,9 +2,9 @@
 
 \subsection{Background and rationale}
 
-First-person-view (FPV) drones are small, highly maneuverable multirotors typically steered via real-time onboard video. While individual FPV platforms are agile and cheap, operating them as an autonomous or semi-autonomous swarm gives wider spatial coverage and redundancy, so the mission can continue when individual vehicles are lost. In applications such as infrastructure inspection and disaster response, the swarm must divide the targets among its drones, keep them safely separated, and recover when a drone fails or loses its link.
+Small drones, such as multirotors, are agile and cheap. Operating them as an autonomous or semi-autonomous swarm gives wider spatial coverage and redundancy, so the mission can continue when individual vehicles are lost. In applications such as infrastructure inspection and disaster response, the swarm must divide the targets among its drones, keep them safely separated, and recover when a drone fails or loses its link.
 
-Small FPV swarms are limited in payload and computing power, and their communication links are lossy. A centralized assignment can fail the whole mission if the base station or coordinator drops out, whereas decentralized auction and consensus mechanisms handle task assignment and failure recovery locally. It is therefore useful to quantify the trade-off between the efficiency of centralized assignment and the resilience of decentralized assignment, together with the communication cost of each, under the same failure conditions.
+Small drone swarms are limited in payload and computing power, and their communication links can lose messages; we assume reliable links and leave lossy communication to future work. A centralized assignment can fail the whole mission if the base station or coordinator drops out, whereas decentralized auction and consensus mechanisms handle task assignment and failure recovery locally. It is therefore useful to quantify the trade-off between the efficiency of centralized assignment and the resilience of decentralized assignment, together with the communication cost of each, under the same failure conditions.
 
 \subsection{Theory and related work}
 
@@ -20,15 +20,15 @@ Existing studies therefore tend to evaluate one family of methods, to compare me
 
 \subsection{Research problem, aim, and research questions}
 
-Our research problem is to understand how decentralized auction-based task allocation compares with centralized and non-cooperative strategies regarding mission efficiency and resilience to drone loss in FPV swarms, under identical sensing and localization conditions.
+Our research problem is to understand how decentralized auction-based task allocation compares with centralized and non-cooperative strategies regarding mission efficiency and resilience to drone loss in small drone swarms, under identical sensing and localization conditions.
 
-A central coordinator computes good assignments with complete situational awareness, but forms a single point of failure and demands network bandwidth. Decentralized auction-based strategies eliminate the single point of failure through local negotiation, yet can produce worse assignments and impose message overhead as the swarm grows. Our aim was to implement a controlled simulation framework for an FPV drone swarm and to empirically compare non-cooperative, centralized, and decentralized auction-based task allocation in terms of mission efficiency and resilience to random, targeted, and coordinator failures, while recording workload balance and communication overhead as supporting measures.
+A central coordinator computes good assignments with complete situational awareness, but forms a single point of failure and demands network bandwidth. Decentralized auction-based strategies eliminate the single point of failure through local negotiation, yet can produce worse assignments and impose message overhead as the swarm grows. Our aim was to implement a controlled simulation framework for a small drone swarm and to empirically compare non-cooperative, centralized, and decentralized auction-based task allocation in terms of mission efficiency and resilience to random, targeted, and coordinator failures, while recording workload balance and communication overhead as supporting measures.
 
 We investigate two research questions:
 
-\textbf{RQ1 (efficiency):} How do decentralized auction-based, centralized, and non-cooperative task-allocation strategies compare in mission efficiency under nominal operating conditions in FPV swarms?
+\textbf{RQ1 (efficiency):} How do decentralized auction-based, centralized, and non-cooperative task-allocation strategies compare in mission efficiency under nominal operating conditions in small drone swarms?
 
-\textbf{RQ2 (resilience):} How do decentralized auction-based, centralized, and non-cooperative task-allocation strategies compare in resilience to random and targeted drone failures, and to the failure of the coordinator, in FPV swarms?
+\textbf{RQ2 (resilience):} How do decentralized auction-based, centralized, and non-cooperative task-allocation strategies compare in resilience to random and targeted drone failures, and to the failure of the coordinator, in small drone swarms?
 
 \textbf{H1:} Under nominal conditions, centralized allocation achieves the shortest mission-completion time.
 

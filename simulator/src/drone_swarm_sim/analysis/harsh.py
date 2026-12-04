@@ -3,6 +3,9 @@
 Usage:
     python -m drone_swarm_sim.analysis.harsh --input results/main-harsh/trials.csv \
         --output results/main-harsh/analysis
+
+To redraw the figures from their saved tables, without the trials:
+    python -m drone_swarm_sim.analysis.harsh --replot results/main-harsh/analysis/figures
 """
 
 import argparse
@@ -186,10 +189,17 @@ def run(data: pd.DataFrame, output: Path) -> dict[str, Any]:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--input", type=Path, required=True)
-    parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--input", type=Path)
+    parser.add_argument("--output", type=Path)
     parser.add_argument("--allow-dirty", action="store_true")
+    parser.add_argument("--replot", type=Path, metavar="FIGURES_DIR",
+                        help="only redraw the figures from the CSV tables saved in this directory")
     args = parser.parse_args()
+    if args.replot is not None:
+        replot(args.replot)
+        return
+    if args.input is None or args.output is None:
+        parser.error("--input and --output are required unless --replot is given")
     data = load(args.input, allow_dirty=args.allow_dirty)
     status = run(data, args.output)
     figures(data, args.output / "figures")
@@ -199,37 +209,86 @@ def main() -> None:
 
 def figures(data: pd.DataFrame, output: Path) -> None:
     """Station-range and failure-count figures (PDF, PNG and the plotted values as CSV)."""
-    import matplotlib
-    matplotlib.use("Agg")
-    import matplotlib.pyplot as plt
+    from drone_swarm_sim.analysis.report_figures import mean_ci
 
-    from drone_swarm_sim.analysis.report_figures import COLORS, MARKERS, MUTED, _style, mean_ci
-
-    _style()
     output.mkdir(parents=True, exist_ok=True)
     dec = f"{DECENTRALIZED} {REFERENCE_RADIUS:g}"
     sizes = sorted(data["N"].unique())
 
     # Mission time against station range, nominal and with 40% of the drones failing.
     rows = []
+    for level in ("nominal", "multiple 0.4"):
+        for size in sizes:
+            subset = data[(data["N"] == size) & (data["level"] == level)]
+            for name in [f"centralized {station}" for station in STATION_LEVELS] + [dec]:
+                mean, half, count = mean_ci(subset.loc[subset["variant"] == name, "T_mission"])
+                rows.append({"N": size, "level": level, "variant": name, "mean": mean, "ci": half, "n": count})
+    station = pd.DataFrame(rows)
+    station.to_csv(output / "harsh_station_range.csv", index=False)
+
+    # Failure cost against the number of failed drones, unlimited station.
+    rows = []
+    levels = ("random", "multiple 0.2", "multiple 0.4")
+    for size in sizes:
+        subset = data[data["N"] == size]
+        counts = [1] + [failure_count(int(size), fraction) for fraction in (0.2, 0.4)]
+        for name in ("centralized unlimited", dec):
+            for level, count in zip(levels, counts):
+                mean, half, n = mean_ci(subset.loc[(subset["variant"] == name) & (subset["level"] == level),
+                                                   "C_fail"])
+                rows.append({"N": size, "level": level, "failed_drones": count, "variant": name,
+                             "mean": mean, "ci": half, "n": n})
+    failures = pd.DataFrame(rows)
+    failures.to_csv(output / "harsh_failures.csv", index=False)
+
+    plot_figures(station, failures, output)
+
+
+def replot(directory: Path) -> None:
+    """Redraw both figures from the CSV tables that :func:`figures` saved in ``directory``."""
+    plot_figures(pd.read_csv(directory / "harsh_station_range.csv"),
+                 pd.read_csv(directory / "harsh_failures.csv"), directory)
+
+
+def plot_figures(station: pd.DataFrame, failures: pd.DataFrame, output: Path) -> None:
+    """Draw the station-range and failure-count figures from their summary tables.
+
+    Means are drawn as markers with 95% intervals, not joined by lines, because the station
+    ranges and failure levels are discrete conditions.
+    """
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    from drone_swarm_sim.analysis.report_figures import COLORS, MARKERS, MUTED, _style
+
+    _style()
+    output.mkdir(parents=True, exist_ok=True)
+    dec = f"{DECENTRALIZED} {REFERENCE_RADIUS:g}"
+    sizes = sorted(station["N"].unique())
+
+    def lookup(table: pd.DataFrame, **keys: Any) -> tuple[float, float]:
+        row = table
+        for key, value in keys.items():
+            row = row[row[key] == value]
+        return float(row["mean"].iloc[0]), float(row["ci"].iloc[0])
+
     figure, axes = plt.subplots(2, len(sizes), figsize=(8.2, 4.8), squeeze=False)
     for row_index, level in enumerate(("nominal", "multiple 0.4")):
         for column, size in enumerate(sizes):
             ax = axes[row_index][column]
-            subset = data[(data["N"] == size) & (data["level"] == level)]
-            centralized = [mean_ci(subset.loc[subset["variant"] == f"centralized {name}", "T_mission"])
+            centralized = [lookup(station, N=size, level=level, variant=f"centralized {name}")
                            for name in STATION_LEVELS]
-            decentralized = mean_ci(subset.loc[subset["variant"] == dec, "T_mission"])
+            decentralized = lookup(station, N=size, level=level, variant=dec)
             positions = np.arange(len(STATION_LEVELS))
             ax.axhspan(decentralized[0] - decentralized[1], decentralized[0] + decentralized[1],
                        color=COLORS["decentralized"], alpha=0.18, linewidth=0)
             ax.axhline(decentralized[0], color=COLORS["decentralized"], linestyle="--", linewidth=1.6,
                        label="Decentralized ($R_c=8$)")
             ax.errorbar(positions, [item[0] for item in centralized], yerr=[item[1] for item in centralized],
-                        color=COLORS["centralized"], marker=MARKERS["centralized"], capsize=3,
-                        label="Centralized")
+                        color=COLORS["centralized"], marker=MARKERS["centralized"], linestyle="none",
+                        capsize=3, label="Centralized")
             ax.set_xticks(positions, ["∞", "25", "20", "15"])
-            ax.set_ylim(bottom=0)
             if row_index == 0:
                 ax.set_title(f"$N = {size}$")
             if row_index == 1:
@@ -237,14 +296,9 @@ def figures(data: pd.DataFrame, output: Path) -> None:
             if column == 0:
                 ax.set_ylabel(("Nominal" if level == "nominal" else "40% of drones fail")
                               + "\nmission time (s)")
-            for name, (mean, half, count) in zip(STATION_LEVELS, centralized):
-                rows.append({"N": size, "level": level, "variant": f"centralized {name}",
-                             "mean": mean, "ci": half, "n": count})
-            rows.append({"N": size, "level": level, "variant": dec, "mean": decentralized[0],
-                         "ci": decentralized[1], "n": decentralized[2]})
     for row_index, level in enumerate(("nominal", "multiple 0.4")):
-        top = max(item["mean"] + (item["ci"] if np.isfinite(item["ci"]) else 0)
-                  for item in rows if item["level"] == level)
+        subset = station[station["level"] == level]
+        top = float((subset["mean"] + subset["ci"].fillna(0)).max())
         for ax in axes[row_index]:
             ax.set_ylim(0, top * 1.08)
         for ax in axes[row_index][1:]:
@@ -254,29 +308,51 @@ def figures(data: pd.DataFrame, output: Path) -> None:
     for suffix in ("pdf", "png"):
         figure.savefig(output / f"harsh_station_range.{suffix}")
     plt.close(figure)
-    pd.DataFrame(rows).to_csv(output / "harsh_station_range.csv", index=False)
 
-    # Failure cost against the number of failed drones, unlimited station.
-    rows = []
+    # One-row version for slides: nominal mission time against station range.
+    nominal = station[station["level"] == "nominal"]
+    top = float((nominal["mean"] + nominal["ci"].fillna(0)).max())
+    figure, axes = plt.subplots(1, len(sizes), figsize=(8.2, 2.6), sharey=True, squeeze=False)
+    for column, size in enumerate(sizes):
+        ax = axes[0][column]
+        centralized = [lookup(station, N=size, level="nominal", variant=f"centralized {name}")
+                       for name in STATION_LEVELS]
+        decentralized = lookup(station, N=size, level="nominal", variant=dec)
+        positions = np.arange(len(STATION_LEVELS))
+        ax.axhspan(decentralized[0] - decentralized[1], decentralized[0] + decentralized[1],
+                   color=COLORS["decentralized"], alpha=0.18, linewidth=0)
+        ax.axhline(decentralized[0], color=COLORS["decentralized"], linestyle="--", linewidth=1.6,
+                   label="Decentralized ($R_c=8$), no station")
+        ax.errorbar(positions, [item[0] for item in centralized], yerr=[item[1] for item in centralized],
+                    color=COLORS["centralized"], marker=MARKERS["centralized"], linestyle="none",
+                    capsize=3, label="Centralized")
+        ax.set_xticks(positions, ["∞", "25", "20", "15"])
+        ax.set_ylim(0, top * 1.08)
+        ax.set_title(f"$N = {size}$")
+        ax.set_xlabel("Station range (units)")
+        if column == 0:
+            ax.set_ylabel("Mission time (s)")
+    axes[0][0].legend(loc="lower left", fontsize=7)
+    figure.tight_layout()
+    for suffix in ("pdf", "png"):
+        figure.savefig(output / f"harsh_station_range_nominal.{suffix}")
+    plt.close(figure)
+
     levels = ("random", "multiple 0.2", "multiple 0.4")
     figure, axes = plt.subplots(1, len(sizes), figsize=(8.2, 2.7), sharey=True, squeeze=False)
     for column, size in enumerate(sizes):
         ax = axes[0][column]
-        subset = data[data["N"] == size]
-        counts = [1] + [failure_count(int(size), fraction) for fraction in (0.2, 0.4)]
+        counts = [int(failures[(failures["N"] == size) & (failures["level"] == level)]["failed_drones"].iloc[0])
+                  for level in levels]
         for offset, (name, strategy) in zip((-0.08, 0.08), (("centralized unlimited", "centralized"),
                                                             (dec, "decentralized"))):
-            stats_ = [mean_ci(subset.loc[(subset["variant"] == name) & (subset["level"] == level), "C_fail"])
-                      for level in levels]
+            stats_ = [lookup(failures, N=size, level=level, variant=name) for level in levels]
             ax.errorbar(np.arange(3) + offset, [item[0] for item in stats_], yerr=[item[1] for item in stats_],
-                        color=COLORS[strategy], marker=MARKERS[strategy], capsize=3,
+                        color=COLORS[strategy], marker=MARKERS[strategy], linestyle="none", capsize=3,
                         label="Centralized (unlimited station)" if strategy == "centralized"
                         else "Decentralized ($R_c=8$)")
-            for level, count, (mean, half, n) in zip(levels, counts, stats_):
-                rows.append({"N": size, "level": level, "failed_drones": count, "variant": name,
-                             "mean": mean, "ci": half, "n": n})
         ax.axhline(0, color=MUTED, linewidth=0.8)
-        ax.set_xticks(np.arange(3), [f"1 drone", f"20% ({counts[1]})", f"40% ({counts[2]})"])
+        ax.set_xticks(np.arange(3), ["1 drone", f"20% ({counts[1]})", f"40% ({counts[2]})"])
         ax.set_title(f"$N = {size}$")
         ax.set_xlabel("Failed drones")
         if column == 0:
@@ -286,8 +362,6 @@ def figures(data: pd.DataFrame, output: Path) -> None:
     for suffix in ("pdf", "png"):
         figure.savefig(output / f"harsh_failures.{suffix}")
     plt.close(figure)
-    pd.DataFrame(rows).to_csv(output / "harsh_failures.csv", index=False)
-
 
 if __name__ == "__main__":
     main()

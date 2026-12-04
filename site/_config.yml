@@ -1,7 +1,7 @@
-title: Task allocation in FPV drone swarms
+title: Task allocation in small drone swarms
 description: >-
   II2202 Research Methodology project at KTH: decentralized auction-based task
-  allocation and resilience to drone failure in FPV swarms
+  allocation and resilience to drone failure in small drone swarms
 repository: emiliodallatorre/kth-researchmethodology-latex
 markdown: kramdown
 exclude:

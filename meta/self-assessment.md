@@ -6,6 +6,8 @@ The report source was split into separate files on 2 December 2026 without chang
 
 On 2 December 2026, the bibliography was migrated to BibTeX using the same sources and citation keys. The assessment and page metrics below predate that change; pagination has not been rechecked.
 
+On 4 December 2026, the figures were regenerated with means drawn as markers rather than joined by lines, and "FPV" was replaced with "small drone swarms" in the title, abstract, introduction, and ethics paragraph, because the study does not depend on FPV-specific properties. On the same day, Section 1.1 was changed to state that we assume reliable links and leave lossy communication to future work, which resolves its conflict with the lossless message model. The assessment below predates these changes.
+
 On 2 December 2026, the author confirmed that the Section 1.2 claims attributed below to abstract-only checks had been checked against the full papers. Section 1.2 was also edited for style; the assessment below predates these changes.
 
 - **Date:** 30 November 2026
