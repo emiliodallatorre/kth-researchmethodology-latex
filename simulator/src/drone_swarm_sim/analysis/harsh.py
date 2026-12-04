@@ -309,6 +309,35 @@ def plot_figures(station: pd.DataFrame, failures: pd.DataFrame, output: Path) ->
         figure.savefig(output / f"harsh_station_range.{suffix}")
     plt.close(figure)
 
+    # One-row version for slides: nominal mission time against station range.
+    nominal = station[station["level"] == "nominal"]
+    top = float((nominal["mean"] + nominal["ci"].fillna(0)).max())
+    figure, axes = plt.subplots(1, len(sizes), figsize=(8.2, 2.6), sharey=True, squeeze=False)
+    for column, size in enumerate(sizes):
+        ax = axes[0][column]
+        centralized = [lookup(station, N=size, level="nominal", variant=f"centralized {name}")
+                       for name in STATION_LEVELS]
+        decentralized = lookup(station, N=size, level="nominal", variant=dec)
+        positions = np.arange(len(STATION_LEVELS))
+        ax.axhspan(decentralized[0] - decentralized[1], decentralized[0] + decentralized[1],
+                   color=COLORS["decentralized"], alpha=0.18, linewidth=0)
+        ax.axhline(decentralized[0], color=COLORS["decentralized"], linestyle="--", linewidth=1.6,
+                   label="Decentralized ($R_c=8$), no station")
+        ax.errorbar(positions, [item[0] for item in centralized], yerr=[item[1] for item in centralized],
+                    color=COLORS["centralized"], marker=MARKERS["centralized"], linestyle="none",
+                    capsize=3, label="Centralized")
+        ax.set_xticks(positions, ["∞", "25", "20", "15"])
+        ax.set_ylim(0, top * 1.08)
+        ax.set_title(f"$N = {size}$")
+        ax.set_xlabel("Station range (units)")
+        if column == 0:
+            ax.set_ylabel("Mission time (s)")
+    axes[0][0].legend(loc="lower left", fontsize=7)
+    figure.tight_layout()
+    for suffix in ("pdf", "png"):
+        figure.savefig(output / f"harsh_station_range_nominal.{suffix}")
+    plt.close(figure)
+
     levels = ("random", "multiple 0.2", "multiple 0.4")
     figure, axes = plt.subplots(1, len(sizes), figsize=(8.2, 2.7), sharey=True, squeeze=False)
     for column, size in enumerate(sizes):
