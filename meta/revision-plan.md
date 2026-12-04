@@ -22,6 +22,7 @@ Estimate now C (C1 B–C, C2 B, C3 B–C, C4 C, C5 B–C, C6 C). A B needs crite
 - [x] Appendix C table: source, feedback, our response, section (10 entries). Add Canvas feedback, and any suggestion we did not follow with the reason, when available
 - [ ] Add the second revision round to Appendix C: related-work rewrite after the self-assessment, and the decision to keep hypothesis 2 as written (a reasoned non-change)
 - [ ] Keep a running feedback log for the seminar and the self-reflection
+- [ ] In the change statement of the final submission, name the title change from "FPV swarms" to "small drone swarms" (made 4 December because the study does not depend on FPV-specific properties) and the regenerated figures without connecting lines
 
 ## 1. Research problem, questions, and related work
 
