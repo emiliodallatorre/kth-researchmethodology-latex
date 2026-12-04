@@ -5,8 +5,6 @@
 \usepackage[default]{sourcesanspro}
 \usepackage{amsmath}
 \usepackage{appendixnumberbeamer}
-\usepackage{multimedia}
-\usepackage{attachfile2}
 \usepackage{booktabs}
 \usepackage{graphicx}
 \usepackage{tikz}
@@ -126,26 +124,9 @@
 \end{frame}
 
 % ---------------------------------------------------------------------------
-% Optional: skip if short on time. The video plays inside the slide with pdfpc or Okular
-% when videos/ is next to the PDF; a copy is also embedded as a file attachment.
-\begin{frame}{Method: one trial, three strategies}
-  \begin{columns}[c]
-    \begin{column}{0.5\textwidth}
-      \centering
-      \movie[width=6.8cm,height=5.1cm,showcontrols]{\includegraphics[width=6.8cm,height=5.1cm]{figures/strategies-comparison-poster.jpg}}{videos/strategies-comparison.mp4}
-    \end{column}
-    \begin{column}{0.48\textwidth}
-      \small
-      \begin{itemize}
-        \item Seed 0, 10 drones; the most connected drone fails after a third of the targets
-        \item \textbf{Non-cooperative:} its target is never reassigned (19 of 20 localized)
-        \item \textbf{Centralized:} reassigned after 1.12 s; done in 13.2 s
-        \item \textbf{Decentralized (\(R_c = 8\)):} reclaimed after 1.52 s; done in 15.7 s
-      \end{itemize}
-      \vspace{0.3em}
-      {\scriptsize Shared simulated clock, 1.5\(\times\) speed. Fallback: \textattachfile[mimetype=video/mp4,description={Strategy comparison video},color=0 0.278 0.569]{videos/strategies-comparison.mp4}{open the copy embedded in this PDF}}
-    \end{column}
-  \end{columns}
+% Optional: play simulator/results/showcase/comparison-targeted-n10-seed0-rc8.mp4 from a separate player.
+\begin{frame}[standout]
+  Video
 \end{frame}
 
 % ---------------------------------------------------------------------------
