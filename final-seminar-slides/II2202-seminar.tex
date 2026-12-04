@@ -8,7 +8,7 @@
 \usepackage{booktabs}
 \usepackage{graphicx}
 \usepackage{tikz}
-\usetikzlibrary{arrows.meta}
+\usetikzlibrary{arrows.meta,positioning}
 
 \definecolor{kthblue}{HTML}{004791}
 \setbeamercolor{frametitle}{bg=kthblue}
@@ -184,6 +184,84 @@
 
 % ---------------------------------------------------------------------------
 \appendix
+
+\begin{frame}{Backup: how the simulator works}
+  \begin{columns}[c]
+    \begin{column}{0.44\textwidth}
+      \centering
+      \resizebox{\linewidth}{!}{\begin{tikzpicture}[font=\footnotesize,
+        box/.style={draw=kthblue,fill=kthblue!8,rounded corners=2pt,minimum width=2.6cm,minimum height=1cm,align=center},
+        arr/.style={-{Stealth},thick,kthblue!70}]
+        \node[box] (a) at (0,1.8) {\textbf{Allocate}\\strategy assigns tasks};
+        \node[box] (m) at (4.0,1.8) {\textbf{Move}\\point mass, flocking};
+        \node[box] (s) at (4.0,-0.4) {\textbf{Sense}\\noisy fixes within \(R_s\)};
+        \node[box] (c) at (0,-0.4) {\textbf{Communicate}\\links within \(R_c\)};
+        \draw[arr] (a) -- (m);
+        \draw[arr] (m) -- (s);
+        \draw[arr] (s) -- (c);
+        \draw[arr] (c) -- (a);
+        \node[align=center,text=black!70] at (2.0,0.7) {one step\\\(\Delta t = 0.08\) s};
+        \node[align=center,text=red!70!black,font=\scriptsize] at (2.0,-1.4) {failures are injected at the start of a step};
+      \end{tikzpicture}}
+    \end{column}
+    \begin{column}{0.54\textwidth}
+      \small
+      \begin{itemize}
+        \item Built on the open-source \texttt{swarm-drone-sim}, pinned and unmodified
+        \item 2D point masses, \(v_{\max} = 2.5\) units/s, damped seek plus separation, alignment, and cohesion; a safety layer keeps drones apart
+        \item \(N\) drones on a jittered lattice, \(K = 2N\) fixed targets 20 units away
+        \item Within \(R_s = 1.2\): one fix per step, noise \(\sigma = 0.5\); a task is done after 25 fused fixes (uncertainty 0.1)
+        \item Messages are instant and lossless; traffic is counted as JSON bytes
+      \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+\begin{frame}{Backup: how the consensus-based auction works}
+  \begin{columns}[c]
+    \begin{column}{0.47\textwidth}
+      \centering
+      \begin{tikzpicture}[font=\scriptsize,
+        dr/.style={circle,draw=kthblue,fill=kthblue!15,minimum size=0.6cm,font=\footnotesize\bfseries},
+        ent/.style={draw=black!40,fill=white,rounded corners=1pt,minimum width=1.35cm,minimum height=0.45cm},
+        win/.style={ent,draw=teal!70!black,fill=teal!12}]
+        \node[dr] (A) at (0,0) {A};
+        \node[dr] (B) at (1.8,0) {B};
+        \node[dr] (C) at (3.6,0) {C};
+        \draw[black!45,dashed,thick] (A) -- (B) (B) -- (C);
+        \node[above=1pt of A] {bids 4.1};
+        \node[above=1pt of C] {bids 3.2};
+        \node[anchor=east,text=black!60] at (-0.8,-1) {bid};
+        \node[ent] at (0,-1) {k: A, 4.1};
+        \node[ent] at (1.8,-1) {k: pending};
+        \node[ent] at (3.6,-1) {k: C, 3.2};
+        \node[anchor=east,text=black!60] at (-0.8,-1.7) {round 1};
+        \node[ent] at (0,-1.7) {k: A, 4.1};
+        \node[win] at (1.8,-1.7) {k: C, 3.2};
+        \node[win] at (3.6,-1.7) {k: C, 3.2};
+        \node[anchor=east,text=black!60] at (-0.8,-2.4) {round 2};
+        \node[win] at (0,-2.4) {k: C, 3.2};
+        \node[win] at (1.8,-2.4) {k: C, 3.2};
+        \node[win] at (3.6,-2.4) {k: C, 3.2};
+        \node[text=black!70] at (1.8,-3.05) {A is outbid and drops task k};
+        \node[text=black!50,font=\tiny] at (1.8,-3.5) {Illustrative bids; A and C are not in range};
+      \end{tikzpicture}
+    \end{column}
+    \begin{column}{0.51\textwidth}
+      \footnotesize
+      \begin{itemize}
+        \item Each drone keeps a table: status, owner, bid, epoch, and lease of every task
+        \item \textbf{Bid:} an idle drone claims its cheapest open task; cost is distance divided by remaining battery share
+        \item \textbf{Consensus:} drones send neighbors the entries they lack and keep the higher priority (completed, newer epoch, lower bid, lower ID)
+        \item \textbf{Leases:} renewed every 5 steps; a lease 15 steps old reopens the task in a new epoch, which recovers a failed drone's task
+        \item A disconnected drone looks failed, so its task may be re-auctioned
+      \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ---------------------------------------------------------------------------
 
 \begin{frame}{Backup: validity, limitations, and ethics}
   \begin{columns}[T]
