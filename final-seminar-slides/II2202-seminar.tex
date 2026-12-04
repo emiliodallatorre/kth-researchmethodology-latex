@@ -70,11 +70,10 @@
     \begin{column}{0.52\textwidth}
       \small
       \begin{itemize}
-        \item Paired 2D simulation: no hardware needed, and no drones destroyed to test an algorithm
-        \item \(N\) drones localize \(K = 2N\) targets with noisy sensing; the same seed gives the same start, noise, and failed drone for all strategies
-        \item \textbf{Non-cooperative:} targets split evenly at the start; no messages and no recovery
-        \item \textbf{Centralized:} a station solves a linear assignment every 0.4 s and reassigns the task of a drone silent for 1.2 s
-        \item \textbf{Decentralized auction:} drones bid and agree with their neighbors on one winner per task; survivors outbid a failed drone or wait for its lease to expire
+        \item 2D simulation, so no drones are destroyed: \(N\) drones localize \(K = 2N\) targets with noisy sensing; paired seeds give every strategy the same start, noise, and failed drone
+        \item \textbf{Non-cooperative:} even split at the start; no messages, no recovery
+        \item \textbf{Centralized:} a station reassigns every 0.4 s and takes over the task of a drone silent for 1.2 s
+        \item \textbf{Decentralized auction:} neighbors agree on one winner per task; survivors outbid a failed drone or wait for its lease to expire
       \end{itemize}
     \end{column}
     \begin{column}{0.46\textwidth}
