@@ -35,7 +35,7 @@ Estimate now C (C1 B–C, C2 B, C3 B–C, C4 C, C5 B–C, C6 C). A B needs crite
 - [ ] Ground H2 in a source that predicts it, or state that it follows from the single-point-of-failure argument (Aziz et al.)
 - [x] Decision (30 November): hypothesis 2 stays as written; the limited-station result is presented as a planned extension beyond it
 - [ ] Motivate the limited station in Section 1.2 (paragraph 3) or 1.3 as an extension beyond H2, as the decision above requires
-- [ ] Align the background with the scope: Section 1.1 calls FPV links lossy, the model assumes lossless messages (one clause: "lossy, which we leave to future work")
+- [x] Align the background with the scope: Section 1.1 calls FPV links lossy, the model assumes lossless messages (one clause: "lossy, which we leave to future work") (landed 4 December: Section 1.1 now states the reliable-link assumption and defers lossy communication to future work)
 
 ## 2. Methodology
 
