@@ -1,3 +1,4 @@
+% !LW recipe = latexmk (lualatex)
 \documentclass[11pt,a4paper]{extarticle}
 
 % Compile with LuaLaTeX. The page geometry, type size, spacing, and headings
@@ -50,10 +51,18 @@
   {\color{responsegray}\fontsize{10.5}{11.8}\selectfont #1\par}\vspace{12pt}%
 }
 
+% Compact bullet lists for the draft notes.
+\setlist[itemize]{leftmargin=*,topsep=2pt,itemsep=1pt,parsep=0pt}
+\setlist[itemize,2]{leftmargin=1.2em}
+
 \newcolumntype{L}[1]{>{\RaggedRight\arraybackslash}p{#1}}
 \newcolumntype{Y}{>{\RaggedRight\arraybackslash}X}
 \setlength{\tabcolsep}{5pt}
 \renewcommand{\arraystretch}{1.15}
+
+% Template guidance is hidden so the page count reflects the main text only.
+% Comment out the next line to show the grey guidance text again.
+\renewcommand{\guidance}[1]{}
 
 \begin{document}
 
@@ -62,11 +71,11 @@
 \vspace{6pt}
 
 \begin{tabularx}{\textwidth}{>{\columncolor{tablegray}\bfseries}L{1.25in}Y}
-Opponent & [Your full name] \\
-KTH email address & [username]@kth.se \\
-Group reviewed & [group number / names] \\
-Report title & [title of report] \\
-Date & [YYYY-MM-DD] \\
+  Opponent          & Emilio Dalla Torre                                                 \\
+  KTH email address & emiliodt@kth.se                                                    \\
+  Group reviewed    & Giorgio Barocco (gbarocco@kth.se) and Paolo Salvi (salvi@kth.se)   \\
+  Report title      & Small Community Recovery under Graph Sampling                      \\
+  Date              & 2026-12-12                                                         \\
 \end{tabularx}
 \vspace{8pt}
 
@@ -74,57 +83,130 @@ Date & [YYYY-MM-DD] \\
 
 \guidance{The recommended length of this report is 2-3 pages of main text, excluding the optional appendix and AI-use declaration. Prioritize substantive scientific issues over a section-by-section catalog of minor comments. Your written opposition and your oral follow-up are assessed together.}
 
-\section*{1. AI use and authorship declaration}
-add later
-
 \section*{2. Research Summary}
 \guidance{Describe the project in your own words, using not more than 200 words, and mention to what extent you were familiar with the topic or methodology from before (which is helpful information when assessing your comments). In particular, you should identify (a) the central research problems/questions, (b) the method and main sources of evidence, (c) the most important result in your opinion, and (d) the main conclusion/takeaway. This should not be a rewrite of the abstract but show that you understand the logic of the project (or lack of logic) and your ability to decide what is important and what is not.}
-\responsebig{[Write your research summary here.]}
+\responsebig{%
+\begin{itemize}
+  \item \textbf{Familiarity:} the topic was new to me; I had no previous experience with graph sampling or large-graph analysis
+  \item \textbf{(a) Question:} does sampling nodes before community detection lose small (micro) communities more often than large (macro) ones, and how does this depend on the sampler (RQ1; RQ2: Spread vs.\ Random Walk) and on the detector (RQ3: Leiden vs.\ Infomap)?
+  \item \textbf{(b) Method:} 60 LFR graphs (5000--10000 nodes, $\mu=0.3$) are sampled with three samplers at 20\% and 50\% budgets, as induced subgraphs. A community survives if it is covered and its sampled members match a detected group with Jaccard $\ge\tau$. The ``penalty'' is the macro--micro gap on the sample minus the gap on the complete graph. Results are paired graph-level contrasts, replicated on 1200 new graphs
+  \item \textbf{(c) Most important result:} the size bias comes from an interaction between detector and sampling: at 10000 nodes the penalty is $+20.3$ pp with Leiden and $-8.6$ pp with Infomap. Second, Spread covers more micro communities than Random Walk but recovers fewer (Fig.~3)
+  \item \textbf{(d) Takeaway:} whether small communities are preserved must be measured per community, against a complete-graph reference, and for a given detector and recovery criterion; coverage or NMI/ARI alone is not enough
+\end{itemize}}
 
 \section*{3. Overall Scientific Assessment}
 \subsection*{3.1 Strongest Aspect Worth Preserving}
 \guidance{Identify one specific scientific strength. Motivate why it is a strength and point to the exact location in the report.}
-\response{[Write here. Include page/section/figure/table reference.]}
+\response{%
+\begin{itemize}
+  \item \textbf{Strength:} survival is measured per community, communities absent from the sample count as lost, and the complete graph serves as a reference, so the outcome is the \emph{additional} penalty $P_a=g_a(G_s)-g_a(G)$ (Sec.~1.2, p.~3; Sec.~2.4, pp.~6--7; footnote~2)
+  \item \textbf{Why:} a global score computed on the sampled nodes cannot see communities that disappeared. Without the baseline, Leiden's existing micro deficit of 3.8--21.7 pp (p.~8) would have been attributed to sampling. Separating coverage from recovery (Fig.~3) is also what reveals the Spread result
+  % CUT? The template asks for one strength; this third item adds a second one
+  \item \textbf{Other strengths:} the graph is the unit of analysis and contrasts are paired, which avoids pseudo-replication over seeds, and the reporting is honest, including the 1200-graph replication (pp.~15--16)
+\end{itemize}}
 
 \subsection*{3.2 Alignment from Question to Conclusion}
 \guidance{Select one central research question and trace the chain: research question $\rightarrow$ method/data collection $\rightarrow$ result $\rightarrow$ conclusion. Evaluate whether each link is well aligned and whether the stated conclusion is proportional to the evidence.}
-\responsebig{[Write here. Use exact references to the relevant parts of the report.]}
+\responsebig{%
+\begin{itemize}
+  \item \textbf{Question traced:} RQ3 (does the detector amplify the sampling bias?), together with Hypothesis~2 (Sec.~1.3, p.~3)
+  \item \textbf{RQ $\rightarrow$ method: well aligned.} Both detectors run on the same samples and graphs, and the contrast is paired within each graph (Sec.~2.3--2.4). One limitation is that each detector has a single configuration (Leiden with modularity at resolution~1, two-level Infomap), so the effect of the algorithm cannot be separated from that of its objective, as the authors acknowledge (p.~9)
+  \item \textbf{Method $\rightarrow$ result: robust.} The contrasts are $+34.9$, $+35.0$ and $+28.9$ pp (Table~4), with Wilcoxon $p<0.001$, and they are reproduced on 400 new graphs per size (Table~6)
+  \item \textbf{Result $\rightarrow$ conclusion: partly disproportionate.} The Conclusion and Abstract report ``28.9 to 35.0 points larger with Leiden'' without qualification. However, at $\tau=0.7$ and 10000 nodes the effect is inconclusive with 20 graphs (CI $[-1.0,+11.6]$, p.~14) and only $+1.8$ pp with 400 graphs (p.~15). Part of it is also a ceiling effect, since Infomap starts at 100\% micro recovery
+  \item \textbf{Verdict:} the direction (Leiden worse) is supported, but the magnitude holds only at $\tau=0.5$, and the report should say so
+\end{itemize}}
 
 \section*{4. Three Prioritized Issues}
 \guidance{Identify at least three substantive issues while reading the report, rank them by scientific importance, and describe the top three-ranked ones in this section. The “severity” of the issues will depend on the quality of the report you are asked to review and is not part of how we assess your opposition, but rather how you prioritize and motivate your choices, as well as the constructiveness of your feedback. If possible, one issue should concern methodology or research design, and one should concern results, interpretation, validity, or conclusions. The third could, for instance, concern literature, reproducibility, ethics/sustainability, scientific communication, or another substantive matter.}
 
 \subsection*{4.1 Highest priority issue}
 \guidance{Give an exact page, section, figure, table, equation, and/or paragraph reference.}
-\response{\textbf{Location:} [e.g., p. 6, Section 2.3, Figure 2]}
+\response{\textbf{Location:} Sec.~2.4, p.~7 (pooling rule); Table~4; Figs.~1 and~2; Abstract; Conclusion, p.~11.}
 \guidance{State the specific scientific concern and/or opportunity for improvement. Do not write a generic comment that could apply to any report.}
-\response{\textbf{Issue:} [Write here.]}
+\response{\textbf{Issue:} the primary answers to RQ1 and RQ2 are averaged over the detector, even though the detector effect reverses sign.
+\begin{itemize}
+  \item RQ1: the $+5.9$ pp at 10000 nodes is the mean of $+20.3$ (Leiden) and $-8.6$ (Infomap), although Hypothesis~2 itself predicts that the penalty depends on the detector
+  \item RQ2: read approximately from Fig.~2 and averaged over budgets, Spread minus Walk is about $+1$ to $+8$ pp with Infomap at every size, but about $-14$ to $-16$ pp with Leiden. The negative pooled mean therefore comes from Leiden, whose micro recovery on Spread samples is close to zero at 20\% (Fig.~5)
+  \item Bounded rates: Infomap starts at 100\%, while Leiden's micro baseline drops to 77.6\%. Trends across sizes may therefore reflect how much room there is to lose rather than the size of the effect
+\end{itemize}}
 \guidance{Explain why it matters, such as the effect on validity, interpretation, reproducibility, scientific argument, or usefulness of the conclusions.}
-\response{\textbf{Why it matters:} [Write here.]}
+\response{\textbf{Why it matters:}
+\begin{itemize}
+  \item The headline claims (Abstract, Conclusion) do not describe any real pipeline: an Infomap user would draw the opposite conclusion about Spread
+  \item This undermines the report's own advice to choose the sampler together with the detector (Sec.~4.4)
+\end{itemize}}
 \guidance{Propose a concrete improvement or formulate a question that would help the authors clarify or strengthen the work.}
-\response{\textbf{Recommended action:} [Write here.]}
+\response{\textbf{Recommended action:}
+\begin{itemize}
+  \item Report the RQ1 and RQ2 contrasts per detector in Table~4 and open the Abstract with the interaction, keeping the pooled means as secondary results
+  \item Report relative loss, or fit a community-level logistic model, to account for ceiling and floor effects
+  \item \emph{Question:} ``For an Infomap user, would you recommend Spread or Random Walk?''
+\end{itemize}}
 
 \subsection*{4.2 Second priority issue}
 \guidance{Give an exact page, section, figure, table, equation, and/or paragraph reference.}
-\response{\textbf{Location:} [e.g., p. 6, Section 2.3, Figure 2]}
+\response{\textbf{Location:} Sec.~1.2, p.~3 (size classes); Table~1; Sec.~2.4, p.~6 ($J^*$); Sec.~4.2, p.~10.}
 \guidance{State the specific scientific concern and/or opportunity for improvement. Do not write a generic comment that could apply to any report.}
-\response{\textbf{Issue:} [Write here.]}
+\response{\textbf{Issue:} neither the micro/macro definition nor the recovery criterion is neutral with respect to the detector.
+\begin{itemize}
+  \item The threshold $l_C<\sqrt{2L}$ is modularity's resolution limit, so ``micro'' is defined by a known weakness of Leiden, and the RQ3 result is partly built into the design
+  \item The cutoff changes with $n$: roughly $\le$45, 55 and 64 nodes at the three sizes (my estimate). The number of communities in each class is never reported; the report only mentions ``as few as four'' micro communities at 5000 nodes (p.~10)
+  \item The limit also grows after sampling: the cutoff becomes about $l_C<\sqrt{2L}/b$, five times higher at 20\%, so many ``macro'' communities behave like micro ones for Leiden (cf.\ Leiden macro recovery in Fig.~5)
+  \item $J^*$ counts an equal two-way merge as recovered at $\tau=0.5$ (and a three-way merge at $\tau=0.3$), so it is lenient towards exactly the failure under study
+\end{itemize}}
 \guidance{Explain why it matters, such as the effect on validity, interpretation, reproducibility, scientific argument, or usefulness of the conclusions.}
-\response{\textbf{Why it matters:} [Write here.]}
+\response{\textbf{Why it matters:} this affects the construct validity of ``small community'' and the fairness of RQ3. With 4--8 micro communities per small graph, micro rates are coarse and noisy, which is one plausible cause of the weak RQ2 result at 5000 nodes. The modularity explanation in Sec.~4.1 is asserted rather than shown.}
 \guidance{Propose a concrete improvement or formulate a question that would help the authors clarify or strengthen the work.}
-\response{\textbf{Recommended action:} [Write here.]}
+\response{\textbf{Recommended action:}
+\begin{itemize}
+  \item Tabulate the micro and macro counts and node-size ranges, and show survival as a function of community size
+  \item Add a class definition that does not depend on the detector, and run Leiden with a resolution sweep or with CPM to isolate the effect of the resolution limit
+  \item \emph{Question:} ``Is it surprising that the modularity detector loses the communities defined by modularity's limit?''
+\end{itemize}}
 
 \subsection*{4.3 Third priority issue}
 \guidance{Give an exact page, section, figure, table, equation, and/or paragraph reference.}
-\response{\textbf{Location:} [e.g., p. 6, Section 2.3, Figure 2]}
+\response{\textbf{Location:} Sec.~2.3, step~2, p.~5; Table~2; Sec.~1.2, p.~2; Sec.~3, pp.~8--9 (mean degree); Sec.~4.1, p.~10.}
 \guidance{State the specific scientific concern and/or opportunity for improvement. Do not write a generic comment that could apply to any report.}
-\response{\textbf{Issue:} [Write here.]}
+\response{\textbf{Issue:} the negative verdict on Spread rests on a single configuration, chosen ad hoc and used outside its intended setting.
+\begin{itemize}
+  \item $q=0.03$ and $k=b\langle k\rangle$ were set by the authors and never varied
+  \item Wang et al.\ use Spread to select seeds on the full graph, whereas here detection runs on the induced subgraph, which Spread makes sparse by design (mean degree at 20\%: 2.8, against 4.0 for Random Node and 7.0 for Random Walk)
+  \item The node budgets are equal but the edge budgets are very unequal, and there is only one sample per graph and sampler
+  \item The ``scattered nodes'' mechanism (Sec.~4.1) could be tested with the existing samples but is left to future work
+\end{itemize}}
 \guidance{Explain why it matters, such as the effect on validity, interpretation, reproducibility, scientific argument, or usefulness of the conclusions.}
-\response{\textbf{Why it matters:} [Write here.]}
+\response{\textbf{Why it matters:} the Conclusion reads as a verdict on Spread Sampling in general, while the evidence covers one configuration, used outside its intended setting and mainly with Leiden. With other parameters, the sign could change.}
 \guidance{Propose a concrete improvement or formulate a question that would help the authors clarify or strengthen the work.}
-\response{\textbf{Recommended action:} [Write here.]}
+\response{\textbf{Recommended action:}
+\begin{itemize}
+  \item Run a small sensitivity grid over $q$ and $k$ on a subset of graphs, and report the retained edges next to Table~4
+  \item Using the existing samples, report the internal edges and connected components of each $C_s$, and recovery conditional on fragmentation
+  \item Rephrase H1 to refer to ``Spread as an induced-subgraph sampler''. \emph{Question:} ``How was $q=0.03$ chosen?''
+\end{itemize}}
 
 \section*{5. Literature, references, and scientific communication}
 \guidance{Consider the abstract, organization, related work, definitions, figures/tables, references, and reproducibility, and comment on issues that materially affect the report’s quality or the reader's ability to evaluate the work. If you found no major issues, state that briefly (it will not negatively affect the grading of your opposition work). Put minor spelling, punctuation, formatting, or labeling corrections in the appendix instead.}
-\response{[Write one concise paragraph here.]}
+\response{%
+\begin{itemize}
+  \item \textbf{Organisation:} the report is well organised, with precise definitions (footnote~2) and informative figures
+  \item \textbf{Literature:} the report does not cite the LFR comparison by Lancichinetti \& Fortunato (2009), which already shows Infomap's advantage, work on resolution-tunable objectives (Reichardt \& Bornholdt 2006; Traag et al.\ 2011), or Leskovec \& Faloutsos (2006) on sampling [Verify before citing.]
+  \item \textbf{Reproducibility:} there is no link to code or data, Spread is described only in prose, and it is unclear which Leiden backend NetworkX used [double-check]
+  % CUT? The first sentence is a judgement on style; the second sentence carries the scientific point
+  \item \textbf{Balance:} pp.~13--14 explain confidence intervals, the bootstrap and the Wilcoxon test at textbook level, while class counts and retained edges are missing. The nine contrasts are reported with individual intervals and no comment on multiple comparisons
+\end{itemize}}
+
+\section*{Appendix: Minor comments}
+\response{%
+\begin{itemize}
+  \item p.~3: missing spaces in ``themacrominusmicro'' and ``resolutionlimit''; p.~13: ``forming a the typical curve''
+  \item p.~5: the text mentions ``four steps'', but Fig.~6 shows seven; Fig.~5 is cited before Fig.~4 (p.~9)
+  \item p.~11: the cross-reference to Sec.~4.3 (ethics) seems wrong; there are underline artefacts in the captions of Tables~4 and~6
+  \item ``Structural fairness'' is defined (p.~3) but never used; Fig.~1 has value labels only at 10000 nodes
+\end{itemize}}
+
+\section*{AI-use declaration}
+% Statement b) of the template, which applies because the text received AI language feedback
+\response{I used generative AI \emph{only} for language feedback, such as spelling, grammar, and enhanced clarity. I did \emph{not} use generative AI tools to generate the critique, evaluate the other group’s report, or draft the text.}
 
 \end{document}
