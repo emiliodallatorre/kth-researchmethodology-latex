@@ -1,0 +1,130 @@
+\documentclass[11pt,a4paper]{extarticle}
+
+% Compile with LuaLaTeX. The page geometry, type size, spacing, and headings
+% are chosen to make page density close to the corresponding Word template.
+\usepackage[a4paper,top=0.75in,bottom=0.70in,left=0.80in,right=0.80in,headheight=12pt,footskip=22pt]{geometry}
+\usepackage{fontspec}
+\usepackage[default]{sourcesanspro}
+\usepackage{xcolor}
+\definecolor{headingblue}{HTML}{1F4E79}
+\definecolor{guidancegray}{HTML}{595959}
+\definecolor{responsegray}{HTML}{505050}
+\definecolor{tablegray}{HTML}{F1F3F5}
+\usepackage{tabularx,array,colortbl}
+\usepackage{ragged2e}
+\usepackage{lastpage}
+\usepackage{fancyhdr}
+\usepackage{enumitem}
+\usepackage{titlesec}
+\usepackage{setspace}
+\usepackage{microtype}
+\usepackage{parskip}
+\usepackage{etoolbox}
+
+% Page style: footer matches the Word template's "1 (4)" convention.
+\pagestyle{fancy}
+\fancyhf{}
+\renewcommand{\headrulewidth}{0pt}
+\renewcommand{\footrulewidth}{0pt}
+\fancyfoot[R]{\fontsize{8}{9}\selectfont \thepage\ (\pageref{LastPage})}
+
+% Body text and paragraph spacing.
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0pt}
+\setstretch{1.03}
+
+% Section heading styles.
+\titleformat{\section}{\color{headingblue}\bfseries\fontsize{14}{16}\selectfont}{}{0pt}{}
+\titlespacing*{\section}{0pt}{10pt}{4pt}
+\titleformat{\subsection}{\color{headingblue}\bfseries\fontsize{12}{14}\selectfont}{}{0pt}{}
+\titlespacing*{\subsection}{0pt}{7pt}{4pt}
+
+% Template guidance and response placeholders.
+\newcommand{\guidance}[1]{%
+  {\color{guidancegray}\itshape\fontsize{9}{10.2}\selectfont #1\par}\vspace{5pt}%
+}
+\newcommand{\response}[1]{%
+  {\color{responsegray}\fontsize{10.5}{11.8}\selectfont #1\par}\vspace{5pt}%
+}
+\newcommand{\responsebig}[1]{%
+  {\color{responsegray}\fontsize{10.5}{11.8}\selectfont #1\par}\vspace{12pt}%
+}
+
+\newcolumntype{L}[1]{>{\RaggedRight\arraybackslash}p{#1}}
+\newcolumntype{Y}{>{\RaggedRight\arraybackslash}X}
+\setlength{\tabcolsep}{5pt}
+\renewcommand{\arraystretch}{1.15}
+
+\begin{document}
+
+{\bfseries\fontsize{14}{16}\selectfont Written Opposition Report\par}
+{\itshape\fontsize{11}{13}\selectfont Individual assignment\par}
+\vspace{6pt}
+
+\begin{tabularx}{\textwidth}{>{\columncolor{tablegray}\bfseries}L{1.25in}Y}
+Opponent & [Your full name] \\
+KTH email address & [username]@kth.se \\
+Group reviewed & [group number / names] \\
+Report title & [title of report] \\
+Date & [YYYY-MM-DD] \\
+\end{tabularx}
+\vspace{8pt}
+
+\guidance{\textbf{TEMPLATE GUIDANCE - DELETE BEFORE SUBMISSION.} The purpose of this report is to demonstrate your ability to critically read another group's scientific work, identify strengths and weaknesses, and to prepare a focused oral opposition. Note that you are not expected to be an expert on the topic of the report that you are reading or to find weaknesses that could affect the other group’s grades negatively. Your performance as an opponent only counts as evidence towards Criterion 8 in the assessment of your own performance. The teacher may ask you to explain any part of this written opposition during the final presentation, so be prepared not only to ask questions but also to answer some.}
+
+\guidance{The recommended length of this report is 2-3 pages of main text, excluding the optional appendix and AI-use declaration. Prioritize substantive scientific issues over a section-by-section catalog of minor comments. Your written opposition and your oral follow-up are assessed together.}
+
+\section*{1. AI use and authorship declaration}
+add later
+
+\section*{2. Research Summary}
+\guidance{Describe the project in your own words, using not more than 200 words, and mention to what extent you were familiar with the topic or methodology from before (which is helpful information when assessing your comments). In particular, you should identify (a) the central research problems/questions, (b) the method and main sources of evidence, (c) the most important result in your opinion, and (d) the main conclusion/takeaway. This should not be a rewrite of the abstract but show that you understand the logic of the project (or lack of logic) and your ability to decide what is important and what is not.}
+\responsebig{[Write your research summary here.]}
+
+\section*{3. Overall Scientific Assessment}
+\subsection*{3.1 Strongest Aspect Worth Preserving}
+\guidance{Identify one specific scientific strength. Motivate why it is a strength and point to the exact location in the report.}
+\response{[Write here. Include page/section/figure/table reference.]}
+
+\subsection*{3.2 Alignment from Question to Conclusion}
+\guidance{Select one central research question and trace the chain: research question $\rightarrow$ method/data collection $\rightarrow$ result $\rightarrow$ conclusion. Evaluate whether each link is well aligned and whether the stated conclusion is proportional to the evidence.}
+\responsebig{[Write here. Use exact references to the relevant parts of the report.]}
+
+\section*{4. Three Prioritized Issues}
+\guidance{Identify at least three substantive issues while reading the report, rank them by scientific importance, and describe the top three-ranked ones in this section. The “severity” of the issues will depend on the quality of the report you are asked to review and is not part of how we assess your opposition, but rather how you prioritize and motivate your choices, as well as the constructiveness of your feedback. If possible, one issue should concern methodology or research design, and one should concern results, interpretation, validity, or conclusions. The third could, for instance, concern literature, reproducibility, ethics/sustainability, scientific communication, or another substantive matter.}
+
+\subsection*{4.1 Highest priority issue}
+\guidance{Give an exact page, section, figure, table, equation, and/or paragraph reference.}
+\response{\textbf{Location:} [e.g., p. 6, Section 2.3, Figure 2]}
+\guidance{State the specific scientific concern and/or opportunity for improvement. Do not write a generic comment that could apply to any report.}
+\response{\textbf{Issue:} [Write here.]}
+\guidance{Explain why it matters, such as the effect on validity, interpretation, reproducibility, scientific argument, or usefulness of the conclusions.}
+\response{\textbf{Why it matters:} [Write here.]}
+\guidance{Propose a concrete improvement or formulate a question that would help the authors clarify or strengthen the work.}
+\response{\textbf{Recommended action:} [Write here.]}
+
+\subsection*{4.2 Second priority issue}
+\guidance{Give an exact page, section, figure, table, equation, and/or paragraph reference.}
+\response{\textbf{Location:} [e.g., p. 6, Section 2.3, Figure 2]}
+\guidance{State the specific scientific concern and/or opportunity for improvement. Do not write a generic comment that could apply to any report.}
+\response{\textbf{Issue:} [Write here.]}
+\guidance{Explain why it matters, such as the effect on validity, interpretation, reproducibility, scientific argument, or usefulness of the conclusions.}
+\response{\textbf{Why it matters:} [Write here.]}
+\guidance{Propose a concrete improvement or formulate a question that would help the authors clarify or strengthen the work.}
+\response{\textbf{Recommended action:} [Write here.]}
+
+\subsection*{4.3 Third priority issue}
+\guidance{Give an exact page, section, figure, table, equation, and/or paragraph reference.}
+\response{\textbf{Location:} [e.g., p. 6, Section 2.3, Figure 2]}
+\guidance{State the specific scientific concern and/or opportunity for improvement. Do not write a generic comment that could apply to any report.}
+\response{\textbf{Issue:} [Write here.]}
+\guidance{Explain why it matters, such as the effect on validity, interpretation, reproducibility, scientific argument, or usefulness of the conclusions.}
+\response{\textbf{Why it matters:} [Write here.]}
+\guidance{Propose a concrete improvement or formulate a question that would help the authors clarify or strengthen the work.}
+\response{\textbf{Recommended action:} [Write here.]}
+
+\section*{5. Literature, references, and scientific communication}
+\guidance{Consider the abstract, organization, related work, definitions, figures/tables, references, and reproducibility, and comment on issues that materially affect the report’s quality or the reader's ability to evaluate the work. If you found no major issues, state that briefly (it will not negatively affect the grading of your opposition work). Put minor spelling, punctuation, formatting, or labeling corrections in the appendix instead.}
+\response{[Write one concise paragraph here.]}
+
+\end{document}
