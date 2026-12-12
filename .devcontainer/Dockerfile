@@ -4,7 +4,7 @@ FROM ghcr.io/astral-sh/uv:0.11.32 AS uv
 
 FROM mcr.microsoft.com/devcontainers/base:ubuntu-24.04 AS base
 
-# LaTeX, R with the ARTool dependencies from the Ubuntu archive and FFmpeg for simulator videos.
+# LaTeX (with latexindent from texlive-extra-utils), R with the ARTool dependencies from the Ubuntu archive and FFmpeg for simulator videos.
 # uv is copied from its official multi-architecture image and provides Python 3.11 for the simulator.
 COPY --from=uv /uv /uvx /usr/local/bin/
 
@@ -14,6 +14,7 @@ RUN apt-get update \
         texlive-latex-extra \
         texlive-fonts-extra \
         texlive-luatex \
+        texlive-extra-utils \
         texlive-science \
         r-base-core \
         r-cran-car \
@@ -28,7 +29,8 @@ RUN apt-get update \
         r-cran-tibble \
         r-cran-tidyr \
         ffmpeg \
-    && rm -rf /var/lib/apt/lists/*
+    && rm -rf /var/lib/apt/lists/* \
+    && latexindent --version
 
 FROM base
 
