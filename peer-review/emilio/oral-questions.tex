@@ -1,0 +1,74 @@
+% !LW recipe = latexmk (lualatex)
+\documentclass[11pt,a4paper]{extarticle}
+
+% Compile with LuaLaTeX. The page geometry, type size, spacing, and headings
+% are chosen to make page density close to the corresponding Word template.
+\usepackage[a4paper,top=0.75in,bottom=0.70in,left=0.80in,right=0.80in,headheight=12pt,footskip=22pt]{geometry}
+\usepackage{fontspec}
+\usepackage[default]{sourcesanspro}
+\usepackage{xcolor}
+\definecolor{headingblue}{HTML}{1F4E79}
+\definecolor{guidancegray}{HTML}{595959}
+\definecolor{responsegray}{HTML}{505050}
+\definecolor{tablegray}{HTML}{F1F3F5}
+\usepackage{tabularx,array,colortbl}
+\usepackage{ragged2e}
+\usepackage{lastpage}
+\usepackage{fancyhdr}
+\usepackage{enumitem}
+\usepackage{titlesec}
+\usepackage{setspace}
+\usepackage{microtype}
+\usepackage{parskip}
+\usepackage{etoolbox}
+
+% Page style: footer matches the Word template's "1 (4)" convention.
+\pagestyle{fancy}
+\fancyhf{}
+\renewcommand{\headrulewidth}{0pt}
+\renewcommand{\footrulewidth}{0pt}
+\fancyfoot[R]{\fontsize{8}{9}\selectfont \thepage\ (\pageref{LastPage})}
+
+% Body text and paragraph spacing.
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0pt}
+\setstretch{1.03}
+
+% Section heading style.
+\titleformat{\section}{\color{headingblue}\bfseries\fontsize{14}{16}\selectfont}{}{0pt}{}
+\titlespacing*{\section}{0pt}{10pt}{4pt}
+
+% Response text, as in the written opposition.
+\newcommand{\response}[1]{%
+  {\color{responsegray}\fontsize{10.5}{11.8}\selectfont #1\par}\vspace{5pt}%
+}
+
+\setlist[enumerate]{leftmargin=*,topsep=2pt,itemsep=8pt,parsep=0pt}
+
+\newcolumntype{L}[1]{>{\RaggedRight\arraybackslash}p{#1}}
+\newcolumntype{Y}{>{\RaggedRight\arraybackslash}X}
+\setlength{\tabcolsep}{5pt}
+\renewcommand{\arraystretch}{1.15}
+
+\begin{document}
+
+{\bfseries\fontsize{14}{16}\selectfont Oral presentation questions\par}
+{\itshape\fontsize{11}{13}\selectfont Individual assignment\par}
+\vspace{6pt}
+
+\begin{tabularx}{\textwidth}{>{\columncolor{tablegray}\bfseries}L{1.25in}Y}
+  Opponent       & Emilio Dalla Torre                                               \\
+  Group reviewed & Giorgio Barocco (gbarocco@kth.se) and Paolo Salvi (salvi@kth.se) \\
+  Report title   & Small Community Recovery under Graph Sampling                    \\
+\end{tabularx}
+\vspace{8pt}
+
+\section*{Questions}
+\response{%
+\begin{enumerate}
+  \item \textbf{Coverage vs.\ reassembly trade-off:} one of your most striking findings is that Spread Sampling achieved very high coverage of micro communities yet often recovered fewer of them than Random Walk due to sparser induced subgraphs. How do you think about that tension between representing small communities in a sample and preserving enough internal connectivity for a detector to actually reconstruct them?
+  \item \textbf{Choice of recovery metric and baselines:} you moved away from partition-level scores like NMI or ARI in favor of per-community coverage and Jaccard overlap against the ground truth, while fixing size classes on the complete graph. What motivated those specific design choices, and how might your takeaways shift if someone evaluated recovery against the complete-graph partition instead (for instance, on real-world graphs)?
+  \item \textbf{Detector dynamics and practical takeaways:} Leiden and Infomap behaved very differently both before sampling and across sampling budgets---to the point where the overall macro--micro recovery gap averaged across detectors hides opposing trends. If a practitioner has to sample a large graph and run community detection under tight compute budgets, what is the main practical lesson you hope they take away from your results?
+\end{enumerate}}
+
+\end{document}
